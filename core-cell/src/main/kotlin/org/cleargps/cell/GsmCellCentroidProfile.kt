@@ -24,7 +24,7 @@ object GsmCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.GSM ||
-                anchor.rssiDbm !in -160..0 ||
+                anchor.rssiDbm !in -113..-51 ||
                 (anchor.timingAdvanceSymbols != null && anchor.timingAdvanceSymbols !in 0..219)
             ) return@mapNotNull null
 
