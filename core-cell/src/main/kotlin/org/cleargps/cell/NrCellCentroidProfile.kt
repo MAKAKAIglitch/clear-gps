@@ -22,9 +22,9 @@ object NrCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.NR ||
-                anchor.ssRsrpDbm !in -160..0 ||
-                (anchor.ssRsrqDb != null && anchor.ssRsrqDb !in -60..30) ||
-                (anchor.ssSinrDb != null && anchor.ssSinrDb !in -40..60) ||
+                anchor.ssRsrpDbm !in -156..-31 ||
+                (anchor.ssRsrqDb != null && anchor.ssRsrqDb !in -43..20) ||
+                (anchor.ssSinrDb != null && anchor.ssSinrDb !in -23..40) ||
                 (anchor.timingAdvanceCommandIndex != null &&
                     anchor.timingAdvanceCommandIndex !in 0..3_846)
             ) return@mapNotNull null
