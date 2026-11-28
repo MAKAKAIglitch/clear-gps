@@ -22,18 +22,14 @@ object LteCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.LTE ||
-                anchor.rsrpDbm !in -140..-43 ||
-                (anchor.rsrqDb != null && anchor.rsrqDb !in -60..30) ||
-                (anchor.sinrDb != null && anchor.sinrDb !in -20..30) ||
-                (anchor.timingAdvanceCommandIndex != null &&
-                    anchor.timingAdvanceCommandIndex !in 0..1_282)
+                anchor.rsrpDbm !in -140..-43
             ) return@mapNotNull null
 
             val rsrpQuality = ((anchor.rsrpDbm + 140.0) / 97.0).coerceIn(0.0, 1.0)
-            val rsrqQuality = anchor.rsrqDb?.let {
+            val rsrqQuality = anchor.rsrqDb?.takeIf { it in -20..-3 }?.let {
                 ((it + 20.0) / 17.0).coerceIn(0.0, 1.0)
             }
-            val sinrQuality = anchor.sinrDb?.let {
+            val sinrQuality = anchor.sinrDb?.takeIf { it in -20..30 }?.let {
                 ((it + 20.0) / 50.0).coerceIn(0.0, 1.0)
             }
             val signalWeight = 0.60 + 0.85 * rsrpQuality +
