@@ -104,6 +104,21 @@ class WifiBandCentroidProfileTest {
     }
 
     @Test
+    fun clusterAcrossAntimeridianProducesNearbyCenter() {
+        val nearWest = listOf(
+            anchor("west-a", 0.0, 0.0, 2_412).copy(longitude = 179.9998),
+            anchor("west-b", 10.0, 0.0, 2_412).copy(longitude = 179.9999)
+        )
+        val nearEast = listOf(
+            anchor("east-a", 20.0, 0.0, 2_412).copy(longitude = -179.9999),
+            anchor("east-b", 30.0, 0.0, 2_412).copy(longitude = -179.9998)
+        )
+        val estimate = Wifi24GHzCentroidProfile.estimate(nearWest + nearEast)
+        assertNotNull(estimate)
+        assertTrue(kotlin.math.abs(estimate!!.longitude) > 179.9)
+    }
+
+    @Test
     fun fewerThanTwoMappedAccessPointsDoNotCreateACenter() {
         val estimate = Wifi24GHzCentroidProfile.estimate(
             listOf(anchor("single", 0.0, 0.0, 2_412))
