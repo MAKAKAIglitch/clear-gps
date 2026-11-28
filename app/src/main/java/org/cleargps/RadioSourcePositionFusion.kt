@@ -1,6 +1,13 @@
 package org.cleargps
 
 import java.security.MessageDigest
+import org.cleargps.cell.CellIdentity
+import org.cleargps.cell.CellTechnology
+import org.cleargps.cell.CellTechnologyCentroidEstimate
+import org.cleargps.cell.GsmCellCentroidProfile
+import org.cleargps.cell.WcdmaCellCentroidProfile
+import org.cleargps.cell.LteCellCentroidProfile
+import org.cleargps.cell.NrCellCentroidProfile
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -14,8 +21,6 @@ import kotlin.math.sqrt
  * uncertainty floor and includes the spread between matched sites.
  */
 internal object LocalCellSitePositionEstimator {
-    private const val EARTH_RADIUS_METERS = 6_371_000.0
-    private const val MINIMUM_HANDSET_UNCERTAINTY_METERS = 5_000.0
     private var lastSiteSignature: String? = null
     private var firstObservedAtElapsedRealtimeNanos: Long? = null
 
@@ -29,39 +34,140 @@ internal object LocalCellSitePositionEstimator {
         evidence: List<Pair<RadioSignal, CellSiteRecord>>,
         nowMillis: Long = System.currentTimeMillis()
     ): RadioEstimate? {
-        data class Anchor(
+        data class MatchedCell(
             val signal: RadioSignal,
             val site: CellSiteRecord,
-            val uncertainty: Double,
-            val weight: Double
+            val identity: CellIdentity
         )
 
         val valid = evidence.mapNotNull { (signal, site) ->
-            val identity = signal.cellMetadata?.toIdentity() ?: return@mapNotNull null
-            if (signal.type != "cell" || !identity.mncLengthKnown || identity !in site.members ||
+            val metadata = signal.cellMetadata ?: return@mapNotNull null
+            val identity = metadata.toIdentity()
+            if (signal.type != "cell" || !identity.mncLengthKnown ||
+                identity.technology != metadata.technology || identity !in site.members ||
                 !site.latitude.isFinite() || site.latitude !in -90.0..90.0 ||
                 !site.longitude.isFinite() || site.longitude !in -180.0..180.0 ||
                 !site.uncertaintyMeters.isFinite() || site.uncertaintyMeters <= 0.0 ||
                 !site.confidenceScore.isFinite() || site.confidenceScore !in 0.0..1.0 ||
                 (site.confidenceScore <= 0.0 && !site.lockedByUser)
             ) return@mapNotNull null
-
-            val uncertainty = max(MINIMUM_HANDSET_UNCERTAINTY_METERS, site.uncertaintyMeters)
-            val signalWeight = (0.4 + (signal.rssi + 120).coerceIn(0, 80) / 100.0)
-                .coerceIn(0.4, 1.2)
-            val siteConfidence = if (site.lockedByUser) 1.0 else site.confidenceScore
-            val weight = signalWeight * siteConfidence / uncertainty.pow(2.0)
-            if (!weight.isFinite() || weight <= 0.0) return@mapNotNull null
-            Anchor(signal, site, uncertainty, weight)
-        }.distinctBy { it.site.id }.take(16)
+            MatchedCell(signal, site, identity)
+        }.distinctBy { "${it.identity.stableKey}|${it.site.id}" }
 
         if (valid.isEmpty()) {
             reset()
             return null
         }
-        val signature = valid.map { "${it.site.id}:${it.site.calculatedAtMillis}" }
+
+        // Each profile receives a list containing only its own RAT. No GSM/WCDMA/LTE/NR
+        // signal metrics are normalized into one shared score or blended into one centroid.
+        val gsmEstimate = GsmCellCentroidProfile.estimate(
+            valid.asSequence().filter { it.identity.technology == CellTechnology.GSM }
+                .map { item ->
+                    val metadata = item.signal.cellMetadata!!
+                    GsmCellCentroidProfile.Anchor(
+                        identity = item.identity,
+                        siteId = item.site.id,
+                        latitude = item.site.latitude,
+                        longitude = item.site.longitude,
+                        coordinateUncertaintyMeters = item.site.uncertaintyMeters,
+                        siteConfidence = item.site.confidenceScore,
+                        lockedByUser = item.site.lockedByUser,
+                        rssiDbm = item.signal.rssi,
+                        timingAdvanceSymbols = metadata.timingAdvanceValue
+                            ?.takeIf { metadata.timingAdvanceUnit == "gsm-symbols" }
+                    )
+                }.toList()
+        )
+        val wcdmaEstimate = WcdmaCellCentroidProfile.estimate(
+            valid.asSequence().filter { it.identity.technology == CellTechnology.WCDMA }
+                .mapNotNull { item ->
+                    val rscp = item.signal.cellMetadata?.rscpDbm ?: return@mapNotNull null
+                    val metadata = item.signal.cellMetadata
+                    WcdmaCellCentroidProfile.Anchor(
+                        identity = item.identity,
+                        siteId = item.site.id,
+                        latitude = item.site.latitude,
+                        longitude = item.site.longitude,
+                        coordinateUncertaintyMeters = item.site.uncertaintyMeters,
+                        siteConfidence = item.site.confidenceScore,
+                        lockedByUser = item.site.lockedByUser,
+                        rscpDbm = rscp,
+                        ecNoDb = metadata?.ecNoDb
+                    )
+                }.toList()
+        )
+        val lteEstimate = LteCellCentroidProfile.estimate(
+            valid.asSequence().filter { it.identity.technology == CellTechnology.LTE }
+                .mapNotNull { item ->
+                    val metadata = item.signal.cellMetadata ?: return@mapNotNull null
+                    val rsrp = metadata.rsrpDbm ?: return@mapNotNull null
+                    LteCellCentroidProfile.Anchor(
+                        identity = item.identity,
+                        siteId = item.site.id,
+                        latitude = item.site.latitude,
+                        longitude = item.site.longitude,
+                        coordinateUncertaintyMeters = item.site.uncertaintyMeters,
+                        siteConfidence = item.site.confidenceScore,
+                        lockedByUser = item.site.lockedByUser,
+                        rsrpDbm = rsrp,
+                        rsrqDb = metadata.rsrqDb,
+                        sinrDb = metadata.sinrDb,
+                        timingAdvanceCommandIndex = metadata.timingAdvanceValue
+                            ?.takeIf { metadata.timingAdvanceUnit == "lte-command-index" }
+                    )
+                }.toList()
+        )
+        val nrEstimate = NrCellCentroidProfile.estimate(
+            valid.asSequence().filter { it.identity.technology == CellTechnology.NR }
+                .mapNotNull { item ->
+                    val metadata = item.signal.cellMetadata ?: return@mapNotNull null
+                    val ssRsrp = metadata.rsrpDbm ?: return@mapNotNull null
+                    NrCellCentroidProfile.Anchor(
+                        identity = item.identity,
+                        siteId = item.site.id,
+                        latitude = item.site.latitude,
+                        longitude = item.site.longitude,
+                        coordinateUncertaintyMeters = item.site.uncertaintyMeters,
+                        siteConfidence = item.site.confidenceScore,
+                        lockedByUser = item.site.lockedByUser,
+                        ssRsrpDbm = ssRsrp,
+                        ssRsrqDb = metadata.rsrqDb,
+                        ssSinrDb = metadata.sinrDb,
+                        timingAdvanceCommandIndex = metadata.timingAdvanceValue
+                            ?.takeIf { metadata.timingAdvanceUnit == "nr-command-index" }
+                    )
+                }.toList()
+        )
+
+        // Pick one complete RAT-specific result. Never average 2G, 3G, 4G and 5G centres.
+        val selected = listOfNotNull(gsmEstimate, wcdmaEstimate, lteEstimate, nrEstimate)
+            .minWithOrNull(
+                compareBy<CellTechnologyCentroidEstimate> { it.accuracyMeters }
+                    .thenByDescending { it.confidenceScore }
+                    .thenByDescending { it.anchorCount }
+                    .thenBy { it.profileId }
+            ) ?: run {
+                reset()
+                return null
+            }
+
+        val selectedCells = valid.asSequence()
+            .filter { it.identity.technology == selected.technology }
+            .filter { it.identity.stableKey in selected.matchedIdentityKeys }
+            .distinctBy { it.site.id }
+            .toList()
+        if (selectedCells.isEmpty()) {
+            reset()
+            return null
+        }
+
+        val signature = selected.profileId + "|" + selectedCells
+            .map { "${it.site.id}:${it.site.calculatedAtMillis}:${it.identity.stableKey}" }
             .sorted().joinToString("|")
-        val observedAt = valid.mapNotNull { it.signal.observedAtElapsedRealtimeNanos }.minOrNull()
+        val observedAt = selectedCells.mapNotNull {
+            it.signal.observedAtElapsedRealtimeNanos
+        }.minOrNull()
         val measurementTime = synchronized(this) {
             if (signature != lastSiteSignature) {
                 lastSiteSignature = signature
@@ -71,61 +177,28 @@ internal object LocalCellSitePositionEstimator {
             }
             firstObservedAtElapsedRealtimeNanos
         }
-        val totalWeight = valid.sumOf { it.weight }
-        if (!totalWeight.isFinite() || totalWeight <= 0.0) return null
 
-        var x = 0.0
-        var y = 0.0
-        var z = 0.0
-        valid.forEach { anchor ->
-            val latitude = Math.toRadians(anchor.site.latitude)
-            val longitude = Math.toRadians(anchor.site.longitude)
-            x += cos(latitude) * cos(longitude) * anchor.weight
-            y += cos(latitude) * sin(longitude) * anchor.weight
-            z += sin(latitude) * anchor.weight
-        }
-        val horizontal = kotlin.math.sqrt(x * x + y * y)
-        if (!horizontal.isFinite() || (horizontal < 1e-12 && kotlin.math.abs(z) < 1e-12)) return null
-        val latitude = Math.toDegrees(atan2(z, horizontal))
-        val longitude = Math.toDegrees(atan2(y, x))
-        val spreadSquared = valid.sumOf { anchor ->
-            val distance = distanceMeters(latitude, longitude, anchor.site.latitude, anchor.site.longitude)
-            anchor.weight * distance * distance
-        } / totalWeight
-        val siteUncertaintySquared = valid.sumOf {
-            it.weight * it.uncertainty * it.uncertainty
-        } / totalWeight
-        val accuracy = max(
-            MINIMUM_HANDSET_UNCERTAINTY_METERS,
-            kotlin.math.sqrt(spreadSquared + siteUncertaintySquared)
-        ).coerceAtMost(100_000.0)
-        val identifiers = valid.map { "cell|${it.signal.identifier}" }.toSet()
+        val digestInput = (selected.profileId + "|" +
+            selectedCells.map { it.site.stableKey }.sorted().joinToString("|"))
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest(valid.map { it.site.stableKey }.sorted().joinToString("|").toByteArray())
+            .digest(digestInput.toByteArray())
             .take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
         return RadioEstimate(
-            latitude = latitude,
-            longitude = longitude,
-            accuracyMeters = accuracy,
+            latitude = selected.latitude,
+            longitude = selected.longitude,
+            accuracyMeters = selected.accuracyMeters,
             updatedAt = nowMillis,
-            fingerprint = "local-cell-sites:$digest",
+            fingerprint = "local-cell-sites:${selected.profileId}:$digest",
             fallbackUsed = true,
-            matchedCount = valid.size,
+            matchedCount = selected.anchorCount,
             matchedRadioTypes = setOf("cell"),
-            matchedRadioIdentifiers = identifiers,
+            matchedRadioIdentifiers = selectedCells.map {
+                "cell|${it.signal.identifier}"
+            }.toSet(),
             measurementElapsedRealtimeNanos = measurementTime,
             contributingSources = setOf("cell-sites-local")
         )
-    }
-
-    private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(((lon2 - lon1 + 540.0) % 360.0) - 180.0)
-        val a = (sin(dLat / 2.0).let { it * it } +
-            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-            sin(dLon / 2.0).let { it * it }).coerceIn(0.0, 1.0)
-        return EARTH_RADIUS_METERS * 2.0 * kotlin.math.asin(kotlin.math.sqrt(a))
     }
 }
 
