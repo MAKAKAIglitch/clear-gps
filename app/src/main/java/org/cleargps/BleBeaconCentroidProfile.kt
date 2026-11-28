@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  * those values are not interchangeable with a measured RSSI at 1 metre.
  */
 internal object BleBeaconCentroidProfile {
-    private const val EARTH_METERS_PER_DEGREE = 111_320.0
+    private const val EARTH_RADIUS_METERS = 6_371_000.0
     private const val DEFAULT_PATH_LOSS_EXPONENT = 2.2
     private const val MIN_ANCHORS = 3
     private const val MAX_RANGE_METERS = 30.0
@@ -76,7 +76,7 @@ internal object BleBeaconCentroidProfile {
 
         val originLat = anchors.map { it.latitude }.average()
         val originLon = anchors.map { it.longitude }.average()
-        val longitudeScale = EARTH_METERS_PER_DEGREE * cos(Math.toRadians(originLat))
+        val longitudeScale = EARTH_RADIUS_METERS * cos(Math.toRadians(originLat))
         if (!longitudeScale.isFinite() || abs(longitudeScale) < 1.0) return null
 
         val points = anchors.mapNotNull { anchor ->
@@ -97,7 +97,7 @@ internal object BleBeaconCentroidProfile {
             Point(
                 anchor = anchor,
                 x = Math.toRadians(anchor.longitude - originLon) * longitudeScale,
-                y = Math.toRadians(anchor.latitude - originLat) * EARTH_METERS_PER_DEGREE,
+                y = Math.toRadians(anchor.latitude - originLat) * EARTH_RADIUS_METERS,
                 distance = distance,
                 sigmaMeters = sqrt(combinedSigmaSquared),
                 baseWeight = weight
@@ -192,7 +192,7 @@ internal object BleBeaconCentroidProfile {
         }
         if (maximumAnchorDistance > MAX_RANGE_METERS * 1.75) return null
 
-        val latitude = originLat + Math.toDegrees(position.second / EARTH_METERS_PER_DEGREE)
+        val latitude = originLat + Math.toDegrees(position.second / EARTH_RADIUS_METERS)
         val longitude = originLon + Math.toDegrees(position.first / longitudeScale)
         if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
             !longitude.isFinite() || longitude !in -180.0..180.0
