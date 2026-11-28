@@ -19,8 +19,8 @@ object WcdmaCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.WCDMA ||
-                anchor.rscpDbm !in -140..0 ||
-                (anchor.ecNoDb != null && anchor.ecNoDb !in -40..10)
+                anchor.rscpDbm !in -120..-24 ||
+                (anchor.ecNoDb != null && anchor.ecNoDb !in -24..1)
             ) return@mapNotNull null
 
             val rscpQuality = ((anchor.rscpDbm + 120.0) / 96.0).coerceIn(0.0, 1.0)
