@@ -146,7 +146,10 @@ class LocalCellSitePositionEstimatorTest {
             mnc = identity.mnc,
             mncLengthKnown = identity.mncLengthKnown,
             areaCode = identity.areaCode,
-            cellId = identity.cellId
+            cellId = identity.cellId,
+            rsrpDbm = if (identity.technology == CellTechnology.LTE ||
+                identity.technology == CellTechnology.NR) -95 else null,
+            rscpDbm = if (identity.technology == CellTechnology.WCDMA) -90 else null
         )
     )
 
