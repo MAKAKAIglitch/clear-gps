@@ -34,6 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.roundToInt
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
@@ -67,6 +68,48 @@ private data class BleScanPayload(
     val protocols: Set<String>,
     val details: List<String>
 )
+
+/** Bounded packet window for robust per-beacon RSSI aggregation. */
+private class BleRssiAccumulator {
+    private val samples = ArrayList<Int>(32)
+    private var latestTimestampNanos: Long? = null
+    private var referenceRssiAtOneMeterDbm: Int? = null
+
+    fun add(rssi: Int, timestampNanos: Long?, referenceRssi: Int?) {
+        if (samples.size < 48) samples += rssi
+        if (timestampNanos != null && timestampNanos > 0L) {
+            latestTimestampNanos = maxOf(latestTimestampNanos ?: 0L, timestampNanos)
+        }
+        if (referenceRssi != null && referenceRssi in -100..-20) {
+            referenceRssiAtOneMeterDbm = referenceRssi
+        }
+    }
+
+    fun toSignal(identifier: String): RadioSignal {
+        val sorted = samples.sorted()
+        val median = if (sorted.isEmpty()) -115.0 else {
+            val middle = sorted.size / 2
+            if (sorted.size % 2 == 0) (sorted[middle - 1] + sorted[middle]) / 2.0
+            else sorted[middle].toDouble()
+        }
+        val deviations = sorted.map { kotlin.math.abs(it - median) }.sorted()
+        val mad = if (deviations.isEmpty()) 6.0 else {
+            val middle = deviations.size / 2
+            if (deviations.size % 2 == 0) {
+                (deviations[middle - 1] + deviations[middle]) / 2.0
+            } else deviations[middle].toDouble()
+        }
+        return RadioSignal(
+            type = "ble",
+            identifier = identifier,
+            rssi = median.roundToInt(),
+            observedAtElapsedRealtimeNanos = latestTimestampNanos,
+            bleReferenceRssiAtOneMeterDbm = referenceRssiAtOneMeterDbm,
+            bleRssiMadDb = mad,
+            bleSampleCount = sorted.size.coerceAtLeast(1)
+        )
+    }
+}
 
 private data class ScanSnapshot(
     val signals: List<RadioSignal>,
@@ -1736,7 +1779,7 @@ class RadioGeolocationRepository(private val context: Context) {
 
         lastBleScanStartedAtElapsedMs = nowElapsedMs
         val freshScan = suspendCancellableCoroutine<BleScanPayload> { continuation ->
-            val seen = linkedMapOf<String, RadioSignal>()
+            val seen = linkedMapOf<String, BleRssiAccumulator>()
             val seenProtocols = linkedSetOf<String>()
             val seenDetails = linkedSetOf<String>()
             val resultLock = Any()
@@ -1745,7 +1788,7 @@ class RadioGeolocationRepository(private val context: Context) {
             lateinit var callback: ScanCallback
 
             fun snapshot(): BleScanPayload = synchronized(resultLock) {
-                BleScanPayload(seen.values.toList(), seenProtocols.toSet(), seenDetails.toList())
+                BleScanPayload(seen.map { (identifier, accumulator) -> accumulator.toSignal(identifier) }, seenProtocols.toSet(), seenDetails.toList())
             }
 
             // Scan failure and timeout can race. Only the first completion may resume the
@@ -1837,6 +1880,11 @@ class RadioGeolocationRepository(private val context: Context) {
                     }
 
                     val measuredAt = result.timestampNanos.takeIf { it > 0L }
+                    val referenceRssiByIdentifier = stableIdentities
+                        .filter { it.protocol in setOf("ibeacon", "altbeacon", "sembeacon") }
+                        .mapNotNull { frame ->
+                            frame.calibratedTxPowerDbm?.let { frame.identifier to it }
+                        }.toMap()
                     synchronized(resultLock) {
                         if (!completed.get()) {
                             seenProtocols.addAll(protocolNames)
@@ -1845,13 +1893,15 @@ class RadioGeolocationRepository(private val context: Context) {
                                     .forEach { if (seenDetails.size < 8) seenDetails.add(it.take(180)) }
                             }
                             identifiers.forEach { identifier ->
-                                val previous = seen[identifier]
-                                if (previous == null || result.rssi > previous.rssi) {
-                                    seen[identifier] = RadioSignal(
-                                        "ble", identifier, result.rssi,
-                                        observedAtElapsedRealtimeNanos = measuredAt
-                                    )
+                                val accumulator = seen[identifier] ?: run {
+                                    if (seen.size >= 128) return@forEach
+                                    BleRssiAccumulator().also { seen[identifier] = it }
                                 }
+                                accumulator.add(
+                                    rssi = result.rssi,
+                                    timestampNanos = measuredAt,
+                                    referenceRssi = referenceRssiByIdentifier[identifier]
+                                )
                             }
                         }
                     }
