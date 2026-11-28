@@ -114,9 +114,10 @@ internal object WifiBandCentroidProfile {
     }
 
     private fun estimateBand(input: List<Anchor>, band: Band): Estimate? {
-        if (input.size < MIN_ANCHORS) return null
+        val uniqueAnchors = input.distinctBy { it.identifier.lowercase() }
+        if (uniqueAnchors.size < MIN_ANCHORS) return null
         val config = settings.getValue(band)
-        val candidates = input.map { anchor ->
+        val candidates = uniqueAnchors.map { anchor ->
             val agePenalty = (anchor.ageMillis / DAY_MS.toDouble() * 0.35).coerceAtMost(750.0)
             val effectiveAccuracy = (anchor.accuracyMeters + agePenalty).coerceIn(20.0, 50_000.0)
             val accuracyWeight = (100.0 / effectiveAccuracy).pow(0.8).coerceIn(0.12, 3.5)
