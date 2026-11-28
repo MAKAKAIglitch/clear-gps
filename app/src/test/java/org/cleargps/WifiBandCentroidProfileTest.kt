@@ -1,0 +1,124 @@
+package org.cleargps
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class WifiBandCentroidProfileTest {
+    private val now = 1_800_000_000_000L
+    private val baseLat = 52.0
+    private val baseLon = 5.0
+
+    private fun anchor(
+        id: String,
+        xMeters: Double,
+        yMeters: Double,
+        frequency: Int,
+        rssi: Int = -55,
+        source: String = "manual-edit",
+        accuracy: Double = 12.0,
+        age: Long = 1_000L
+    ) = WifiBandCentroidProfile.Anchor(
+        identifier = id,
+        latitude = baseLat + yMeters / 111_320.0,
+        longitude = baseLon + xMeters / (111_320.0 * kotlin.math.cos(Math.toRadians(baseLat))),
+        accuracyMeters = accuracy,
+        rssiDbm = rssi,
+        frequencyMhz = frequency,
+        ageMillis = age,
+        positionSource = source
+    )
+
+    private fun square(frequency: Int, prefix: String, offsetX: Double = 0.0) = listOf(
+        anchor("${prefix}a", offsetX, 0.0, frequency),
+        anchor("${prefix}b", offsetX + 30.0, 0.0, frequency),
+        anchor("${prefix}c", offsetX, 30.0, frequency),
+        anchor("${prefix}d", offsetX + 30.0, 30.0, frequency)
+    )
+
+    @Test
+    fun frequencyRangesMapToTheThreeWifiProfiles() {
+        assertEquals(WifiBandCentroidProfile.Band.GHZ_2_4,
+            WifiBandCentroidProfile.Band.fromFrequencyMhz(2_412))
+        assertEquals(WifiBandCentroidProfile.Band.GHZ_5,
+            WifiBandCentroidProfile.Band.fromFrequencyMhz(5_180))
+        assertEquals(WifiBandCentroidProfile.Band.GHZ_6,
+            WifiBandCentroidProfile.Band.fromFrequencyMhz(5_955))
+        assertNull(WifiBandCentroidProfile.Band.fromFrequencyMhz(900))
+        assertNull(WifiBandCentroidProfile.Band.fromFrequencyMhz(60_000))
+    }
+
+    @Test
+    fun eachBandProducesItsOwnIndependentEstimate() {
+        val input = square(2_412, "24-") +
+            square(5_180, "5-", 1_000.0) +
+            square(5_955, "6-", 2_000.0)
+
+        val evaluation = WifiBandCentroidProfile.estimate(input)
+
+        assertEquals(3, evaluation.bandEstimates.size)
+        assertEquals(
+            setOf(
+                WifiBandCentroidProfile.Band.GHZ_2_4,
+                WifiBandCentroidProfile.Band.GHZ_5,
+                WifiBandCentroidProfile.Band.GHZ_6
+            ),
+            evaluation.bandEstimates.map { it.band }.toSet()
+        )
+        evaluation.bandEstimates.forEach { estimate ->
+            val prefix = when (estimate.band) {
+                WifiBandCentroidProfile.Band.GHZ_2_4 -> "24-"
+                WifiBandCentroidProfile.Band.GHZ_5 -> "5-"
+                WifiBandCentroidProfile.Band.GHZ_6 -> "6-"
+            }
+            assertTrue(estimate.matchedIdentifiers.all { it.startsWith(prefix) })
+        }
+    }
+
+    @Test
+    fun namedProfileRejectsOtherBands() {
+        val mixed = square(2_412, "24-") + square(5_180, "5-")
+
+        val estimate = Wifi5GHzCentroidProfile.estimate(mixed)
+
+        assertNotNull(estimate)
+        assertEquals(WifiBandCentroidProfile.Band.GHZ_5, estimate!!.band)
+        assertTrue(estimate.matchedIdentifiers.all { it.startsWith("5-") })
+        assertNull(Wifi6GHzCentroidProfile.estimate(mixed))
+    }
+
+    @Test
+    fun isolatedDistantOutlierIsRejected() {
+        val input = square(5_180, "near-") +
+            listOf(anchor("far-outlier", 5_000.0, 5_000.0, 5_180, rssi = -95))
+
+        val estimate = Wifi5GHzCentroidProfile.estimate(input)
+
+        assertNotNull(estimate)
+        assertEquals(4, estimate!!.anchorCount)
+        assertTrue(estimate.matchedIdentifiers.none { it == "far-outlier" })
+        assertTrue(abs(estimate.longitude - baseLon) < 0.001)
+    }
+
+    @Test
+    fun fewerThanTwoMappedAccessPointsDoNotCreateACenter() {
+        val estimate = Wifi24GHzCentroidProfile.estimate(
+            listOf(anchor("single", 0.0, 0.0, 2_412))
+        )
+        assertNull(estimate)
+    }
+
+    @Test
+    fun unsupportedFrequencyAndFutureDatedObservationAreIgnored() {
+        val valid = square(2_412, "valid-")
+        val invalid = anchor("wrong-band", 0.0, 0.0, 900) +
+            anchor("future", 0.0, 0.0, 2_412, age = -1L)
+        val evaluation = WifiBandCentroidProfile.estimate(valid + invalid)
+        assertEquals(1, evaluation.bandEstimates.size)
+        assertEquals(WifiBandCentroidProfile.Band.GHZ_2_4, evaluation.selected?.band)
+        assertTrue(evaluation.selected!!.matchedIdentifiers.all { it.startsWith("valid-") })
+    }
+}
