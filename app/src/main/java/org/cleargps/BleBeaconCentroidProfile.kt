@@ -18,6 +18,8 @@ import kotlin.math.sqrt
  * those values are not interchangeable with a measured RSSI at 1 metre.
  */
 internal object BleBeaconCentroidProfile {
+    const val PROFILE_ID = "ble-beacon-centroid"
+    const val RADIO_TYPE = "ble"
     private const val EARTH_RADIUS_METERS = 6_371_000.0
     private const val DEFAULT_PATH_LOSS_EXPONENT = 2.2
     private const val MIN_ANCHORS = 3
@@ -55,6 +57,7 @@ internal object BleBeaconCentroidProfile {
         val baseWeight: Double
     )
 
+    /** Accepts BLE beacon anchors only; this profile has no Wi-Fi or cellular inputs. */
     fun estimate(input: List<Anchor>): Estimate? {
         val anchors = input.asSequence()
             .distinctBy { it.identifier }
