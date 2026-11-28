@@ -46,12 +46,6 @@ data class RadioSignal(
     /** Android's stable Wi-Fi 7 Multi-Link Device address, when the scan API exposes it. */
     val wifiMldMac: String? = null,
     val cellMetadata: CellSignalMetadata? = null,
-    /** Protocol-calibrated RSSI at 1 m; populated only for iBeacon and AltBeacon. */
-    val bleReferenceRssiAtOneMeterDbm: Int? = null,
-    /** Median absolute deviation of RSSI samples in the latest BLE scan window. */
-    val bleRssiMadDb: Double? = null,
-    /** Number of advertisements contributing to the current BLE RSSI median. */
-    val bleSampleCount: Int = 1
 )
 
 data class BeaconDbRefinementCandidate(
@@ -898,46 +892,6 @@ internal fun estimateRadioAnchorPosition(
             WeightedRadioAnchor(signal, point, lat, lon, accuracy, weight)
         }.toList()
     if (candidates.isEmpty()) return null
-
-    // When at least three calibrated, geometrically useful BLE anchors are available,
-    // solve the receiver position from RSSI-derived ranges instead of averaging beacon
-    // coordinates. Uncalibrated BLE devices continue through the conservative fallback.
-    val bleCentroid = BleBeaconCentroidProfile.estimate(
-        candidates.asSequence()
-            .filter { it.signal.type == "ble" && it.signal.bleReferenceRssiAtOneMeterDbm != null }
-            .map { candidate ->
-                BleBeaconCentroidProfile.Anchor(
-                    identifier = candidate.signal.identifier,
-                    latitude = candidate.latitude,
-                    longitude = candidate.longitude,
-                    rssiDbm = candidate.signal.rssi,
-                    referenceRssiAtOneMeterDbm = candidate.signal.bleReferenceRssiAtOneMeterDbm!!,
-                    rssiMadDb = candidate.signal.bleRssiMadDb ?: 6.0,
-                    sampleCount = candidate.signal.bleSampleCount,
-                    coordinateAccuracyMeters = candidate.accuracyMeters
-                )
-            }
-            .toList()
-    )
-    if (bleCentroid != null) {
-        val matched = candidates.filter { it.signal.type == "ble" &&
-            it.signal.identifier in bleCentroid.matchedIdentifiers }
-        return RadioEstimate(
-            latitude = bleCentroid.latitude,
-            longitude = bleCentroid.longitude,
-            accuracyMeters = bleCentroid.accuracyMeters,
-            updatedAt = now,
-            fingerprint = radioSignalHash(matched.map { it.signal }),
-            fallbackUsed = true,
-            matchedCount = bleCentroid.anchorCount,
-            matchedRadioTypes = setOf("ble"),
-            matchedRadioIdentifiers = bleCentroid.matchedIdentifiers.map { "ble|\u0024{canonicalRadioIdentifier(it)}" }.toSet(),
-            measurementElapsedRealtimeNanos = matched.mapNotNull {
-                it.signal.observedAtElapsedRealtimeNanos
-            }.minOrNull(),
-            contributingSources = setOf("ble-beacon-centroid")
-        )
-    }
 
     val typeCaps = mapOf("wifi" to 6.0, "cell" to 2.5, "ble" to 3.0)
     val rawTypeWeights = candidates.groupBy { it.signal.type }.mapValues { (_, group) ->
