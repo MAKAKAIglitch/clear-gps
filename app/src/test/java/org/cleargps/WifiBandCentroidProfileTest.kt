@@ -112,6 +112,66 @@ class WifiBandCentroidProfileTest {
     }
 
     @Test
+    fun databaseAdapterPassesOnlyWifiAnchorsIntoWifiProfile() {
+        val nowMillis = 1_800_000_000_000L
+        val wifi = square(2_412, "wifi-")
+        val matches = wifi.mapIndexed { index, item ->
+            val signal = RadioSignal(
+                type = "wifi",
+                identifier = item.identifier,
+                rssi = item.rssiDbm,
+                frequency = item.frequencyMhz
+            )
+            val point = RadioPointRecord(
+                id = index.toLong() + 1,
+                type = "wifi",
+                identifier = item.identifier,
+                label = item.identifier,
+                ssid = "",
+                notes = "",
+                latitude = item.latitude,
+                longitude = item.longitude,
+                accuracyMeters = item.accuracyMeters,
+                rssi = item.rssiDbm,
+                peakRssi = item.rssiDbm,
+                frequency = item.frequencyMhz,
+                firstSeen = nowMillis - 1_000L,
+                lastSeen = nowMillis - 1_000L,
+                sightings = 3,
+                positionSource = "manual-edit"
+            )
+            signal to point
+        } + listOf(
+            RadioSignal("cell", "cell-1", -70, 0) to RadioPointRecord(
+                id = 100,
+                type = "cell",
+                identifier = "cell-1",
+                label = "cell",
+                ssid = "",
+                notes = "",
+                latitude = 52.1,
+                longitude = 5.1,
+                accuracyMeters = 100.0,
+                rssi = -70,
+                peakRssi = -65,
+                frequency = 0,
+                firstSeen = nowMillis - 1_000L,
+                lastSeen = nowMillis - 1_000L,
+                sightings = 3,
+                positionSource = "manual-edit"
+            )
+        )
+
+        val estimate = estimateWifiBandCentroidPosition(matches, nowMillis)
+
+        assertNotNull(estimate)
+        assertEquals(setOf("wifi"), estimate!!.matchedRadioTypes)
+        assertEquals(4, estimate.matchedCount)
+        assertTrue(estimate.matchedRadioIdentifiers.all { it.startsWith("wifi|") })
+        assertEquals(setOf(Wifi24GHzCentroidProfile.PROFILE_ID), estimate.contributingSources)
+    }
+
+    @Test
     fun unsupportedFrequencyAndFutureDatedObservationAreIgnored() {
         val valid = square(2_412, "valid-")
         val invalid = listOf(
