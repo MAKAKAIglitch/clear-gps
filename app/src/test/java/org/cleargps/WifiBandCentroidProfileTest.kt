@@ -114,8 +114,10 @@ class WifiBandCentroidProfileTest {
     @Test
     fun unsupportedFrequencyAndFutureDatedObservationAreIgnored() {
         val valid = square(2_412, "valid-")
-        val invalid = anchor("wrong-band", 0.0, 0.0, 900) +
+        val invalid = listOf(
+            anchor("wrong-band", 0.0, 0.0, 900),
             anchor("future", 0.0, 0.0, 2_412, age = -1L)
+        )
         val evaluation = WifiBandCentroidProfile.estimate(valid + invalid)
         assertEquals(1, evaluation.bandEstimates.size)
         assertEquals(WifiBandCentroidProfile.Band.GHZ_2_4, evaluation.selected?.band)
