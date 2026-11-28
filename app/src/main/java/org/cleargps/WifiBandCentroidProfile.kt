@@ -197,7 +197,10 @@ internal object WifiBandCentroidProfile {
 
     private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val meanLatitude = Math.toRadians((lat1 + lat2) / 2.0)
-        val dx = Math.toRadians(lon2 - lon1) * EARTH_METERS_PER_DEGREE * kotlin.math.cos(meanLatitude)
+        var longitudeDelta = lon2 - lon1
+        if (longitudeDelta > 180.0) longitudeDelta -= 360.0
+        if (longitudeDelta < -180.0) longitudeDelta += 360.0
+        val dx = Math.toRadians(longitudeDelta) * EARTH_METERS_PER_DEGREE * kotlin.math.cos(meanLatitude)
         val dy = Math.toRadians(lat2 - lat1) * EARTH_METERS_PER_DEGREE
         return sqrt(dx * dx + dy * dy)
     }
