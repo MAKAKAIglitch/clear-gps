@@ -892,6 +892,7 @@ internal fun estimateWifiBandCentroidPosition(
     val matchedSignals = wifiMatches.map { it.first }
         .filter { it.identifier in selected.matchedIdentifiers &&
             WifiBandCentroidProfile.Band.fromFrequencyMhz(it.frequency) == selected.band }
+        .distinctBy { it.identifier.lowercase(Locale.ROOT) }
     if (matchedSignals.size < 2) return null
     val fingerprint = radioSignalHash(matchedSignals)
     return RadioEstimate(
