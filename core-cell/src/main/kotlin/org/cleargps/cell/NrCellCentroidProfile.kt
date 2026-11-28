@@ -22,18 +22,14 @@ object NrCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.NR ||
-                anchor.ssRsrpDbm !in -156..-31 ||
-                (anchor.ssRsrqDb != null && anchor.ssRsrqDb !in -43..20) ||
-                (anchor.ssSinrDb != null && anchor.ssSinrDb !in -23..40) ||
-                (anchor.timingAdvanceCommandIndex != null &&
-                    anchor.timingAdvanceCommandIndex !in 0..3_846)
+                anchor.ssRsrpDbm !in -156..-31
             ) return@mapNotNull null
 
             val rsrpQuality = ((anchor.ssRsrpDbm + 156.0) / 125.0).coerceIn(0.0, 1.0)
-            val rsrqQuality = anchor.ssRsrqDb?.let {
+            val rsrqQuality = anchor.ssRsrqDb?.takeIf { it in -43..20 }?.let {
                 ((it + 43.0) / 63.0).coerceIn(0.0, 1.0)
             }
-            val sinrQuality = anchor.ssSinrDb?.let {
+            val sinrQuality = anchor.ssSinrDb?.takeIf { it in -23..40 }?.let {
                 ((it + 23.0) / 63.0).coerceIn(0.0, 1.0)
             }
             val signalWeight = 0.60 + 0.85 * rsrpQuality +
