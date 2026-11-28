@@ -20,20 +20,20 @@ class CellTechnologyCentroidProfilesTest {
         )
         val wcdma = WcdmaCellCentroidProfile.estimate(
             listOf(
-                wcdmaAnchor(11, 100_000.0, 0.0, -72, -8),
-                wcdmaAnchor(12, 101_000.0, 0.0, -82, -13)
+                wcdmaAnchor(11, 0.0, 100_000.0, -72, -8),
+                wcdmaAnchor(12, 1_000.0, 100_000.0, -82, -13)
             )
         )
         val lte = LteCellCentroidProfile.estimate(
             listOf(
-                lteAnchor(21, 200_000.0, 0.0, -88, -9, 14, 640),
-                lteAnchor(22, 201_000.0, 0.0, -96, -13, 4, 700)
+                lteAnchor(21, 0.0, 200_000.0, -88, -9, 14, 640),
+                lteAnchor(22, 1_000.0, 200_000.0, -96, -13, 4, 700)
             )
         )
         val nr = NrCellCentroidProfile.estimate(
             listOf(
-                nrAnchor(31, 300_000.0, 0.0, -91, -12, 18, 3846),
-                nrAnchor(32, 301_000.0, 0.0, -101, -17, 7, 1200)
+                nrAnchor(31, 0.0, 300_000.0, -91, -12, 18, 3846),
+                nrAnchor(32, 1_000.0, 300_000.0, -101, -17, 7, 1200)
             )
         )
 
