@@ -103,10 +103,7 @@ private class BleRssiAccumulator {
             type = "ble",
             identifier = identifier,
             rssi = median.roundToInt(),
-            observedAtElapsedRealtimeNanos = latestTimestampNanos,
-            bleReferenceRssiAtOneMeterDbm = referenceRssiAtOneMeterDbm,
-            bleRssiMadDb = mad,
-            bleSampleCount = sorted.size.coerceAtLeast(1)
+            observedAtElapsedRealtimeNanos = latestTimestampNanos
         )
     }
 }
