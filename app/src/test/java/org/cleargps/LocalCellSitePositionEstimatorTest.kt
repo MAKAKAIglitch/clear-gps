@@ -92,7 +92,10 @@ class LocalCellSitePositionEstimatorTest {
         )
         assertTrue(estimate.fingerprint.contains("cell-gsm-2g-centroid") ||
             estimate.fingerprint.contains("cell-lte-4g-centroid"))
-        assertTrue(estimate.latitude == gsmSite.latitude || estimate.latitude == lteSite.latitude)
+        assertTrue(
+            kotlin.math.abs(estimate.latitude - gsmSite.latitude) < 1e-9 ||
+                kotlin.math.abs(estimate.latitude - lteSite.latitude) < 1e-9
+        )
     }
 
     @Test
