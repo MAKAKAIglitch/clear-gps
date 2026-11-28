@@ -172,7 +172,7 @@ internal object WifiBandCentroidProfile {
             it.weight * it.accuracyMeters.pow(2.0)
         } / weightSum
         val averageRssi = inliers.sumOf { it.anchor.rssiDbm * it.weight } / weightSum
-        val weakPenalty = ((config.weakSignalPenaltyDb - -averageRssi).coerceAtLeast(0.0) * 5.0)
+        val weakPenalty = ((-averageRssi - config.weakSignalPenaltyDb).coerceAtLeast(0.0) * 5.0)
         val discardedPenalty = (candidates.size - inliers.size) * 100.0
         val accuracy = (sqrt(spreadSquared + coordinateErrorSquared) + weakPenalty + discardedPenalty)
             .coerceIn(50.0, 50_000.0)
