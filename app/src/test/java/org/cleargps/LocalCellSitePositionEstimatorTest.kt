@@ -70,6 +70,32 @@ class LocalCellSitePositionEstimatorTest {
     }
 
     @Test
+    fun selectedCellEstimateNeverBlendsDifferentRadioAccessTechnologies() {
+        val gsmIdentity = identity(CellTechnology.GSM, 111L)
+        val lteIdentity = identity(CellTechnology.LTE, 222L)
+        val gsmSite = site(gsmIdentity, 1L).copy(latitude = 60.0, longitude = 24.0)
+        val lteSite = site(lteIdentity, 2L).copy(latitude = 65.0, longitude = 25.0)
+
+        val estimate = LocalCellSitePositionEstimator.estimate(
+            listOf(signal(gsmIdentity) to gsmSite, signal(lteIdentity) to lteSite)
+        )
+
+        assertNotNull(estimate)
+        estimate!!
+        assertEquals(1, estimate.matchedRadioIdentifiers.map {
+            it.substringBefore(':')
+        }.distinct().size)
+        assertTrue(
+            estimate.matchedRadioIdentifiers.all {
+                it.startsWith("cell|gsm:") || it.startsWith("cell|lte:")
+            }
+        )
+        assertTrue(estimate.fingerprint.contains("cell-gsm-2g-centroid") ||
+            estimate.fingerprint.contains("cell-lte-4g-centroid"))
+        assertTrue(estimate.latitude == gsmSite.latitude || estimate.latitude == lteSite.latitude)
+    }
+
+    @Test
     fun mismatchedIdentityAndUnknownMncWidthAreNotUsed() {
         val liveIdentity = identity()
         val otherIdentity = liveIdentity.copy(cellId = 54321L)
@@ -97,12 +123,15 @@ class LocalCellSitePositionEstimatorTest {
         assertNull(LocalCellSitePositionEstimator.estimate(listOf(signal(identity) to zeroConfidence)))
     }
 
-    private fun identity() = CellIdentity(
-        technology = CellTechnology.LTE,
+    private fun identity(
+        technology: CellTechnology = CellTechnology.LTE,
+        cellId: Long = 12345L
+    ) = CellIdentity(
+        technology = technology,
         mcc = "250",
         mnc = "01",
         areaCode = 100L,
-        cellId = 12345L,
+        cellId = cellId,
         mncLengthKnown = true
     )
 
@@ -121,9 +150,9 @@ class LocalCellSitePositionEstimatorTest {
         )
     )
 
-    private fun site(identity: CellIdentity) = CellSiteRecord(
-        id = 1L,
-        stableKey = "site-1",
+    private fun site(identity: CellIdentity, siteId: Long = 1L) = CellSiteRecord(
+        id = siteId,
+        stableKey = "site-$siteId",
         latitude = 60.0,
         longitude = 24.0,
         uncertaintyMeters = 75.0,
