@@ -859,6 +859,60 @@ private data class WeightedRadioAnchor(
  * Conservative fallback used for imported/manual radio-point coordinates when no matching
  * recorded scan fingerprint exists. RSSI only nudges the weight; it is not treated as distance.
  */
+/**
+ * Converts only Wi-Fi point matches into three independent band profiles.
+ * If a Wi-Fi band has no defensible cluster, it returns no Wi-Fi estimate;
+ * cellular and BLE anchors are evaluated separately by the caller.
+ */
+internal fun estimateWifiBandCentroidPosition(
+    matches: List<Pair<RadioSignal, RadioPointRecord>>,
+    now: Long = System.currentTimeMillis()
+): RadioEstimate? {
+    val wifiMatches = matches.filter { it.first.type == "wifi" }
+    if (wifiMatches.isEmpty()) return null
+    val anchors = wifiMatches.mapNotNull { (signal, point) ->
+        val latitude = point.latitude ?: return@mapNotNull null
+        val longitude = point.longitude ?: return@mapNotNull null
+        val age = now - point.lastSeen
+        if (age !in 0..radioAnchorMaxAgeMillis("wifi")) return@mapNotNull null
+        val accuracy = (point.accuracyMeters ?: 250.0)
+            .takeIf { it.isFinite() && it > 0.0 } ?: 250.0
+        WifiBandCentroidProfile.Anchor(
+            identifier = signal.identifier,
+            latitude = latitude,
+            longitude = longitude,
+            accuracyMeters = accuracy,
+            rssiDbm = signal.rssi,
+            frequencyMhz = signal.frequency,
+            ageMillis = age,
+            positionSource = point.positionSource
+        )
+    }
+    val selected = WifiBandCentroidProfile.estimate(anchors).selected ?: return null
+    val matchedSignals = wifiMatches.map { it.first }
+        .filter { it.identifier in selected.matchedIdentifiers &&
+            WifiBandCentroidProfile.Band.fromFrequencyMhz(it.frequency) == selected.band }
+    if (matchedSignals.size < 2) return null
+    val fingerprint = radioSignalHash(matchedSignals)
+    return RadioEstimate(
+        latitude = selected.latitude,
+        longitude = selected.longitude,
+        accuracyMeters = selected.accuracyMeters,
+        updatedAt = now,
+        fingerprint = fingerprint,
+        fallbackUsed = true,
+        matchedCount = selected.anchorCount,
+        matchedRadioTypes = setOf("wifi"),
+        matchedRadioIdentifiers = matchedSignals.map {
+            "wifi|\u0024{canonicalRadioIdentifier(it.identifier)}"
+        }.toSet(),
+        measurementElapsedRealtimeNanos = matchedSignals.mapNotNull {
+            it.observedAtElapsedRealtimeNanos
+        }.minOrNull(),
+        contributingSources = setOf(selected.band.id)
+    )
+}
+
 internal fun estimateRadioAnchorPosition(
     matches: List<Pair<RadioSignal, RadioPointRecord>>,
     now: Long = System.currentTimeMillis()
@@ -1967,7 +2021,14 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 }
             }
         }
-        val anchorEstimate = estimateRadioAnchorPosition(matches, now)
+        // Wi-Fi gets its own 2.4/5/6 GHz profile. It is never mixed with BLE or cell anchors.
+        // Non-Wi-Fi radios retain their existing independent conservative fallback.
+        val wifiAnchorEstimate = estimateWifiBandCentroidPosition(matches, now)
+        val nonWifiAnchorEstimate = estimateRadioAnchorPosition(
+            matches.filterNot { it.first.type == "wifi" },
+            now
+        )
+        val anchorEstimate = wifiAnchorEstimate ?: nonWifiAnchorEstimate
         val fallbackEstimateDurationMillis =
             ((System.nanoTime() - fallbackStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(
