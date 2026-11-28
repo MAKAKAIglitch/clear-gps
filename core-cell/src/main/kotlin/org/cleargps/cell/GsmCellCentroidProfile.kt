@@ -1,7 +1,5 @@
 package org.cleargps.cell
 
-import kotlin.math.exp
-
 /** GSM/2G-only profile. Uses GSM RSSI; timing advance stays in native symbol units. */
 object GsmCellCentroidProfile {
     const val PROFILE_ID = "cell-gsm-2g-centroid"
@@ -24,8 +22,7 @@ object GsmCellCentroidProfile {
     fun estimate(input: List<Anchor>): CellTechnologyCentroidEstimate? {
         val geometryAnchors = input.mapNotNull { anchor ->
             if (anchor.identity.technology != CellTechnology.GSM ||
-                anchor.rssiDbm !in -113..-51 ||
-                (anchor.timingAdvanceSymbols != null && anchor.timingAdvanceSymbols !in 0..219)
+                anchor.rssiDbm !in -113..-51
             ) return@mapNotNull null
 
             val normalizedRssi = ((anchor.rssiDbm - RSSI_MIN_DBM) /
