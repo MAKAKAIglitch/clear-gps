@@ -874,7 +874,10 @@ internal fun estimateWifiBandCentroidPosition(
         val latitude = point.latitude ?: return@mapNotNull null
         val longitude = point.longitude ?: return@mapNotNull null
         val age = now - point.lastSeen
-        if (age !in 0..radioAnchorMaxAgeMillis("wifi")) return@mapNotNull null
+        if (age !in 0..radioAnchorMaxAgeMillis("wifi") ||
+            point.positionSource.equals("local-radio-estimate", ignoreCase = true) ||
+            point.positionSource.equals("radio-estimate", ignoreCase = true)
+        ) return@mapNotNull null
         val accuracy = (point.accuracyMeters ?: 250.0)
             .takeIf { it.isFinite() && it > 0.0 } ?: 250.0
         WifiBandCentroidProfile.Anchor(
