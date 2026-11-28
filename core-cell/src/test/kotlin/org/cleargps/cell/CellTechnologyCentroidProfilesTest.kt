@@ -113,7 +113,7 @@ class CellTechnologyCentroidProfilesTest {
     }
 
     @Test
-    fun invalidTechnologySpecificMeasurementsAreNotUsed() {
+    fun invalidPrimarySignalMeasurementsAreNotUsed() {
         assertNull(
             WcdmaCellCentroidProfile.estimate(
                 listOf(wcdmaAnchor(1, 0.0, 0.0, -150, -8))
@@ -121,12 +121,43 @@ class CellTechnologyCentroidProfilesTest {
         )
         assertNull(
             LteCellCentroidProfile.estimate(
-                listOf(lteAnchor(1, 0.0, 0.0, -90).copy(timingAdvanceCommandIndex = 1_283))
+                listOf(lteAnchor(1, 0.0, 0.0, -20))
             )
         )
         assertNull(
             NrCellCentroidProfile.estimate(
-                listOf(nrAnchor(1, 0.0, 0.0, -90).copy(timingAdvanceCommandIndex = 3_847))
+                listOf(nrAnchor(1, 0.0, 0.0, -20))
+            )
+        )
+        assertNull(
+            GsmCellCentroidProfile.estimate(
+                listOf(gsmAnchor(1, 0.0, 0.0, -20))
+            )
+        )
+    }
+
+    @Test
+    fun invalidOptionalMetricsDoNotDiscardAValidPrimaryMeasurement() {
+        assertNotNull(
+            GsmCellCentroidProfile.estimate(
+                listOf(gsmAnchor(1, 0.0, 0.0, -60).copy(timingAdvanceSymbols = 220))
+            )
+        )
+        assertNotNull(
+            WcdmaCellCentroidProfile.estimate(
+                listOf(wcdmaAnchor(1, 0.0, 0.0, -80, -25))
+            )
+        )
+        assertNotNull(
+            LteCellCentroidProfile.estimate(
+                listOf(lteAnchor(1, 0.0, 0.0, -90)
+                    .copy(rsrqDb = -100, sinrDb = 100, timingAdvanceCommandIndex = 1_283))
+            )
+        )
+        assertNotNull(
+            NrCellCentroidProfile.estimate(
+                listOf(nrAnchor(1, 0.0, 0.0, -90)
+                    .copy(ssRsrqDb = 50, ssSinrDb = 100, timingAdvanceCommandIndex = 3_847))
             )
         )
     }
