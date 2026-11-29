@@ -305,7 +305,12 @@ internal object CellCentroidGeometry {
         val deltaLatitude = Math.toRadians(candidate.anchor.latitude - origin.anchor.latitude)
         val x = EARTH_RADIUS_METERS * deltaLongitude * cos(originLatitude)
         val y = EARTH_RADIUS_METERS * deltaLatitude
-        return SpatialKey(floor(x / cellMeters).toLong(), floor(y / cellMeters).toLong())
+        // Centre each grid cell on the spatial-median origin so nearby points on
+        // opposite sides of the origin do not get split into separate votes.
+        return SpatialKey(
+            floor((x + cellMeters / 2.0) / cellMeters).toLong(),
+            floor((y + cellMeters / 2.0) / cellMeters).toLong()
+        )
     }
 
     private fun sphericalCentreOfCandidates(candidates: List<Candidate>): Pair<Double, Double>? {
