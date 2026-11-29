@@ -481,6 +481,7 @@ fun ClearGpsApp(
     var selectedMapPoint by remember { mutableStateOf<RadioPointRecord?>(null) }
     var selectedMapLocation by remember { mutableStateOf<Pair<MapCoordinate, Double?>?>(null) }
     var pendingTransmitterPointId by remember { mutableStateOf<Long?>(null) }
+    var pendingTransmitterCellSiteId by remember { mutableStateOf<Long?>(null) }
     var selectedTransmitterGroundTruth by remember { mutableStateOf<TransmitterGroundTruth?>(null) }
     var selectedCellSite by remember { mutableStateOf<CellSiteRecord?>(null) }
     var showCellSiteDetails by remember { mutableStateOf(false) }
@@ -3030,9 +3031,16 @@ fun ClearGpsApp(
         mapController.onMapTap = { latitude, longitude ->
             when (mapTapMode) {
                 MapTapMode.PLACE_TRANSMITTER -> {
-                    val pointId = pendingTransmitterPointId
-                    val saved = pointId?.let { database.saveTransmitterGroundTruth(it, latitude, longitude) }
+                    val cellSiteId = pendingTransmitterCellSiteId
+                    val saved = if (cellSiteId != null) {
+                        selectedCellSite?.takeIf { it.id == cellSiteId }?.let {
+                            database.saveCellSiteGroundTruth(cellSiteId, it.stableKey, latitude, longitude)
+                        }
+                    } else {
+                        pendingTransmitterPointId?.let { database.saveTransmitterGroundTruth(it, latitude, longitude) }
+                    }
                     pendingTransmitterPointId = null
+                    pendingTransmitterCellSiteId = null
                     mapTapMode = MapTapMode.NONE
                     if (saved != null) {
                         selectedTransmitterGroundTruth = saved
@@ -4486,11 +4494,16 @@ fun ClearGpsApp(
     if (selectedTransmitterGroundTruth != null) {
         val truth = selectedTransmitterGroundTruth!!
         val center = selectedPointCenter
-        val distanceMeters = center?.let { value ->
+        val siteEstimate = selectedCellSite?.takeIf { truth.radioType == "cell-site" }
+        val centerLatitude = center?.latitude ?: siteEstimate?.latitude
+        val centerLongitude = center?.longitude ?: siteEstimate?.longitude
+        val centerAccuracy = center?.accuracyMeters ?: siteEstimate?.uncertaintyMeters
+        val centerSamples = center?.sampleCount
+        val distanceMeters = if (centerLatitude != null && centerLongitude != null) {
             val result = FloatArray(1)
-            android.location.Location.distanceBetween(truth.latitude, truth.longitude, value.latitude, value.longitude, result)
+            android.location.Location.distanceBetween(truth.latitude, truth.longitude, centerLatitude, centerLongitude, result)
             result[0].toDouble()
-        }
+        } else null
         AlertDialog(
             onDismissRequest = { selectedTransmitterGroundTruth = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -4500,10 +4513,10 @@ fun ClearGpsApp(
                     Text("Тип: " + if (truth.radioType == "wifi") "Wi‑Fi" else "Сотовый передатчик")
                     Text("Идентификатор: " + truth.identifier)
                     Text("Эталон: " + String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude))
-                    if (center != null) {
-                        Text("Расчётный центр наблюдений: " + String.format(Locale.US, "%.6f, %.6f", center.latitude, center.longitude))
+                    if (centerLatitude != null && centerLongitude != null) {
+                        Text("Расчётная координата: " + String.format(Locale.US, "%.6f, %.6f", centerLatitude, centerLongitude))
                         Text("Расхождение: " + (distanceMeters?.let { value -> "${value.toInt()} м" } ?: "—"))
-                        Text("Оценка точности центра: ±${center.accuracyMeters.toInt()} м · ${center.sampleCount} наблюдений")
+                        Text("Оценочная погрешность: ±${centerAccuracy?.toInt() ?: 0} м" + (centerSamples?.let { " · $it наблюдений" } ?: ""))
                     } else {
                         Text("Расчётный центр пока отсутствует — недостаточно наблюдений с координатами.")
                     }
@@ -4519,9 +4532,10 @@ fun ClearGpsApp(
                         put("ground_truth", org.json.JSONObject().apply {
                             put("latitude", truth.latitude); put("longitude", truth.longitude)
                         })
-                        if (center != null) put("calculated_center", org.json.JSONObject().apply {
-                            put("latitude", center.latitude); put("longitude", center.longitude)
-                            put("accuracy_meters", center.accuracyMeters); put("sample_count", center.sampleCount)
+                        if (centerLatitude != null && centerLongitude != null) put("calculated_center", org.json.JSONObject().apply {
+                            put("latitude", centerLatitude); put("longitude", centerLongitude)
+                            put("accuracy_meters", centerAccuracy)
+                            if (centerSamples != null) put("sample_count", centerSamples)
                             put("distance_to_ground_truth_meters", distanceMeters)
                         })
                         put("created_at", truth.createdAt)
@@ -4820,6 +4834,21 @@ fun ClearGpsApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedButton(
+                            onClick = {
+                                pendingTransmitterCellSiteId = site.id
+                                pendingTransmitterPointId = null
+                                showCellSiteDetails = false
+                                mapTapMode = MapTapMode.PLACE_TRANSMITTER
+                                Toast.makeText(context, "Коснись карты в физическом месте этой сотовой площадки.", Toast.LENGTH_LONG).show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Outlined.Place, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Указать эталонное физическое место")
+                        }
                         OutlinedTextField(
                             value = cellSiteLatitudeText,
                             onValueChange = { cellSiteLatitudeText = it },
