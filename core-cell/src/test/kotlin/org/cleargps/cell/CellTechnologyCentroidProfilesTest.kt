@@ -112,6 +112,39 @@ class CellTechnologyCentroidProfilesTest {
         assertTrue(estimate.accuracyMeters >= 5_000.0)
     }
 
+
+    @Test
+    fun denseSpatialClusterDoesNotWinOnlyBecauseItContainsMoreSites() {
+        val anchors = (1..10).map { index ->
+            gsmAnchor(index.toLong(), index * 60.0, 0.0, -80)
+        } + gsmAnchor(11L, 6_000.0, 0.0, -80)
+
+        val estimate = GsmCellCentroidProfile.estimate(anchors)
+
+        assertNotNull(estimate)
+        val xMeters = (estimate!!.longitude - baseLongitude) *
+            111_320.0 * kotlin.math.cos(Math.toRadians(baseLatitude))
+        assertTrue("Two equally strong spatial groups should have comparable votes: $xMeters",
+            xMeters in 2_500.0..3_500.0)
+        assertEquals(11, estimate.anchorCount)
+    }
+
+    @Test
+    fun strongestRssiSpatialGroupPullsCentreDespiteHavingFewerSites() {
+        val anchors = (1..10).map { index ->
+            gsmAnchor(index.toLong(), index * 60.0, 0.0, -105)
+        } + gsmAnchor(11L, 6_000.0, 0.0, -55)
+
+        val estimate = GsmCellCentroidProfile.estimate(anchors)
+
+        assertNotNull(estimate)
+        val xMeters = (estimate!!.longitude - baseLongitude) *
+            111_320.0 * kotlin.math.cos(Math.toRadians(baseLatitude))
+        assertTrue("The stronger-signal area should dominate the centre: $xMeters",
+            xMeters > 4_000.0)
+        assertEquals(11, estimate.anchorCount)
+    }
+
     @Test
     fun invalidPrimarySignalMeasurementsAreNotUsed() {
         assertNull(
