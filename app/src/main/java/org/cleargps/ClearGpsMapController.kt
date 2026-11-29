@@ -112,6 +112,7 @@ class ClearGpsMapController {
     private var showRadioPoints = true
     private val maxRadioPoints = RadioMapPointLimitPolicy.MAX_LIMIT
     var onMapTap: ((Double, Double) -> Boolean)? = null
+    var onPrimaryLocationTap: ((MapCoordinate, Double?) -> Unit)? = null
     /** Multi-hit callback for overlapping radio records; the legacy callback remains supported. */
     var onRadioPointsTap: ((List<Long>) -> Unit)? = null
     var onRadioPointTap: ((Long) -> Unit)? = null
@@ -146,6 +147,27 @@ class ClearGpsMapController {
                         screenPoint.y + hitRadiusPx
                     )
 
+                    val primaryMarkerHit = primaryLocation?.let { coordinate ->
+                        val markerFeatures = try {
+                            mapObject.queryRenderedFeatures(hitBounds, LOCATION_DOT_LAYER, LOCATION_HALO_LAYER)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        markerFeatures.any { feature ->
+                            val geometry = feature.geometry() as? Point ?: return@any false
+                            val projected = mapObject.projection.toScreenLocation(
+                                LatLng(geometry.latitude(), geometry.longitude())
+                            )
+                            val dx = projected.x - screenPoint.x
+                            val dy = projected.y - screenPoint.y
+                            abs(dx) <= hitRadiusPx && abs(dy) <= hitRadiusPx
+                        }.also { hit ->
+                            if (hit) onPrimaryLocationTap?.invoke(coordinate, primaryAccuracyMeters)
+                        }
+                    } == true
+                    if (primaryMarkerHit) {
+                        true
+                    } else {
                     // Clusters take priority over individual features and expand around the
                     // cluster's actual center, not around the user's finger offset.
                     val clusterLayers = listOf(
@@ -277,6 +299,7 @@ class ClearGpsMapController {
                         }
                         }
                     }
+                    }
                 }
             }
             mapClickListener = clickListener
@@ -307,6 +330,7 @@ class ClearGpsMapController {
         viewportBottomPaddingPx = 0
         tapMode = MapTapMode.NONE
         onMapTap = null
+        onPrimaryLocationTap = null
         onRadioPointsTap = null
         onRadioPointTap = null
         onObservationTap = null
