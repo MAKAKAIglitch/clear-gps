@@ -6,7 +6,7 @@ import org.junit.Test
 
 class MapLayerVisibilityTest {
     @Test
-    fun defaultShowsAllLayers() {
+    fun defaultShowsWifiBleAndCalculatedCellSiteLayerByDefault() {
         val state = MapLayerVisibility()
         assertTrue(MapLayerVisibilityPolicy.isRadioTypeVisible("wifi", state))
         assertFalse(MapLayerVisibilityPolicy.isRadioTypeVisible("cell", state))
