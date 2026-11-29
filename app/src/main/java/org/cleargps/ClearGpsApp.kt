@@ -233,7 +233,9 @@ private enum class MapThemeMode(val key: String, val title: String) {
     SYSTEM("system", "Система"), LIGHT("light", "Светлая"), DARK("dark", "Тёмная")
 }
 private enum class MapSourceMode(val key: String, val title: String) {
-    ONLINE("online", "OpenFreeMap"), OFFLINE("offline", "Без внешних тайлов")
+    ONLINE("online", "Схема (OpenFreeMap)"),
+    SATELLITE("satellite", "Спутник (Esri)"),
+    OFFLINE("offline", "Офлайн-холст")
 }
 
 private fun readPublishedMockCoordinate(prefs: android.content.SharedPreferences): MapCoordinate? {
@@ -2899,6 +2901,7 @@ fun ClearGpsApp(
     }
     LaunchedEffect(mapSourceMode) {
         mapController.setOfflineMode(mapSourceMode == MapSourceMode.OFFLINE)
+        mapController.setSatelliteMode(mapSourceMode == MapSourceMode.SATELLITE)
     }
     LaunchedEffect(showRadioPointsOnMap, positionMode.gpsOnly) {
         // Keep the user's layer visibility unchanged when a details sheet is opened;
@@ -4305,8 +4308,12 @@ fun ClearGpsApp(
                 MapAttribution(
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = panelBottomOffset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp),
                     dark = mapIsDark,
+                    sourceMode = mapSourceMode,
                     onClick = {
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))) } catch (_: Exception) { }
+                        val attributionUrl = if (mapSourceMode == MapSourceMode.SATELLITE) {
+                            "https://www.esri.com/en-us/legal/terms/full-master-agreement"
+                        } else "https://www.openstreetmap.org/copyright"
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attributionUrl))) } catch (_: Exception) { }
                     }
                 )
             }
@@ -5186,8 +5193,11 @@ private fun MapLayersBottomSheet(
                     Column(Modifier.weight(1f)) {
                         Text(item.title, fontWeight = FontWeight.Medium)
                         Text(
-                            if (item == MapSourceMode.ONLINE) "HTTPS-тайлы OpenFreeMap; провайдер видит IP и область карты."
-                            else "Офлайн-холст без внешних запросов тайлов.",
+                            when (item) {
+                                MapSourceMode.ONLINE -> "Обычная схема с дорогами, подписями и объектами."
+                                MapSourceMode.SATELLITE -> "Спутниковые тайлы Esri World Imagery; для загрузки нужен интернет."
+                                MapSourceMode.OFFLINE -> "Пустой офлайн-холст без внешних запросов тайлов."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -9166,10 +9176,18 @@ private fun EmptyState(title: String, body: String) {
 }
 
 @Composable
-private fun MapAttribution(modifier: Modifier = Modifier, dark: Boolean, onClick: () -> Unit) {
+private fun MapAttribution(
+    modifier: Modifier = Modifier,
+    dark: Boolean,
+    sourceMode: MapSourceMode,
+    onClick: () -> Unit
+) {
+    val attribution = if (sourceMode == MapSourceMode.SATELLITE) {
+        "Esri · Maxar · Earthstar Geographics · GIS Community"
+    } else "OpenFreeMap · OpenMapTiles · © OpenStreetMap"
     Surface(modifier = modifier, shape = RoundedCornerShape(9.dp),
         color = (if (dark) Color(0xFF222631) else Color.White).copy(alpha = 0.92f), shadowElevation = 2.dp, onClick = onClick) {
-        Text("OpenFreeMap · OpenMapTiles · © OpenStreetMap", modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+        Text(attribution, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
             color = if (dark) Color.White else Color(0xFF253044), style = MaterialTheme.typography.labelSmall)
     }
 }
