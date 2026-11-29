@@ -62,7 +62,8 @@ internal data class RadioPointSort(
 }
 
 internal class RadioRepository(
-    private val database: LocalRadioDatabase
+    private val database: LocalRadioDatabase,
+    private val cellMemoryCache: CellIntelligenceMemoryCache? = null
 ) {
     fun loadLocalPoints(
         query: String = "",
@@ -102,7 +103,8 @@ internal class RadioRepository(
         nowMillis: Long = System.currentTimeMillis(),
         limit: Int = 2_000
     ): List<OpenStreetMapCellSiteObject> =
-        database.listCachedOpenStreetMapCellSiteObjects(nowMillis = nowMillis, limit = limit)
+        cellMemoryCache?.cachedOsmObjects()?.take(limit.coerceIn(1, 5_000))
+            ?: database.listCachedOpenStreetMapCellSiteObjects(nowMillis = nowMillis, limit = limit)
 
     fun calculateCellSites(
         evidence: List<CellSiteEvidenceBundle>,
@@ -122,6 +124,7 @@ internal class RadioRepository(
     ): CellSiteIntelligenceResult {
         val result = calculateCellSites(evidence, estimatorConfig, groupingConfig, additionalCandidates)
         database.saveCellSiteGroups(result.groups, calculatedAtMillis)
+        cellMemoryCache?.invalidate()
         recalculateCellSiteSectors(calculatedAtMillis)
         return result
     }
@@ -212,7 +215,7 @@ internal class RadioRepository(
         calculatedAtMillis: Long = System.currentTimeMillis()
     ): List<CellSiteSectorRecord> {
         require(calculatedAtMillis >= 0L)
-        val sites = database.listCellSites(limit = 5_000)
+        val sites = loadCellSites(limit = 5_000)
         val samplesByIdentity = database.listCellSectorObservationSamples()
             .groupBy { it.identity.stableKey }
         val sectors = sites.flatMap { site ->
@@ -248,20 +251,30 @@ internal class RadioRepository(
             }
         }
         database.saveCellSiteSectors(sectors, calculatedAtMillis)
+        cellMemoryCache?.invalidate()
         return database.listCellSiteSectors()
     }
 
     fun loadCellSiteSectors(limit: Int = 2_000): List<CellSiteSectorRecord> =
-        database.listCellSiteSectors(limit)
+        cellMemoryCache?.cachedSectors(limit) ?: database.listCellSiteSectors(limit)
 
     fun loadCellSites(limit: Int = 2_000): List<CellSiteRecord> =
-        database.listCellSites(limit)
+        cellMemoryCache?.cachedSites(limit) ?: database.listCellSites(limit)
+
+    fun warmCellIntelligenceMemoryCache(
+        mode: CellIntelligenceMemoryMode
+    ): CellIntelligenceMemoryStats? = cellMemoryCache?.warmUp(mode)
+
+    fun invalidateCellIntelligenceMemoryCache() = cellMemoryCache?.invalidate()
 
     fun saveCellSites(
         groups: List<CellSiteGroup>,
         calculatedAtMillis: Long = System.currentTimeMillis()
-    ): CellSitePersistenceResult =
-        database.saveCellSiteGroups(groups, calculatedAtMillis)
+    ): CellSitePersistenceResult {
+        val result = database.saveCellSiteGroups(groups, calculatedAtMillis)
+        cellMemoryCache?.invalidate()
+        return result
+    }
 
     fun loadCellSiteBatches(limit: Int = 50): List<CellSiteBatchRecord> =
         database.listCellSiteBatches(limit)
@@ -273,13 +286,19 @@ internal class RadioRepository(
         uncertaintyMeters: Double
     ): Boolean {
         val saved = database.lockCellSiteCoordinate(siteId, latitude, longitude, uncertaintyMeters)
-        if (saved) recalculateCellSiteSectors()
+        if (saved) {
+            cellMemoryCache?.invalidate()
+            recalculateCellSiteSectors()
+        }
         return saved
     }
 
     fun unlockCellSiteCoordinate(siteId: Long): Boolean {
         val unlocked = database.unlockCellSiteCoordinate(siteId)
-        if (unlocked) recalculateCellSiteSectors()
+        if (unlocked) {
+            cellMemoryCache?.invalidate()
+            recalculateCellSiteSectors()
+        }
         return unlocked
     }
 
