@@ -4891,7 +4891,6 @@ private fun MapScreenPanel(
     val colors = MaterialTheme.colorScheme
     val visibleRadioLayers = listOf(
         layerVisibility.showWifiPoints,
-        layerVisibility.showCellPoints,
         layerVisibility.showBlePoints
     ).count { it }
     Column(
