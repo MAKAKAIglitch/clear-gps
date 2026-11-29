@@ -108,6 +108,7 @@ class ClearGpsMapController {
     private var darkMode = false
     private var offlineMode = false
     private var satelliteMode = false
+    private var hybridMode = false
     private var showRadioPoints = true
     private val maxRadioPoints = RadioMapPointLimitPolicy.MAX_LIMIT
     var onMapTap: ((Double, Double) -> Boolean)? = null
@@ -424,8 +425,23 @@ class ClearGpsMapController {
     }
 
     fun setSatelliteMode(satellite: Boolean) {
-        if (satelliteMode == satellite) return
-        satelliteMode = satellite
+        setBaseMapMode(offlineMode, satellite, false)
+    }
+
+    fun setHybridMode(hybrid: Boolean) {
+        setBaseMapMode(offlineMode, false, hybrid)
+    }
+
+    fun setBaseMapMode(offline: Boolean, satellite: Boolean, hybrid: Boolean) {
+        val normalizedSatellite = satellite && !offline
+        val normalizedHybrid = hybrid && !offline && !normalizedSatellite
+        if (offlineMode == offline &&
+            satelliteMode == normalizedSatellite &&
+            hybridMode == normalizedHybrid
+        ) return
+        offlineMode = offline
+        satelliteMode = normalizedSatellite
+        hybridMode = normalizedHybrid
         if (map != null) applyStyle()
     }
 
@@ -435,8 +451,10 @@ class ClearGpsMapController {
         val background = if (darkMode) "#101318" else "#F5F3EE"
         val offlineStyle = """{"version":8,"name":"Clear GPS private offline canvas","sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"$background"}}]}"""
         val satelliteStyle = """{"version":8,"name":"Clear GPS Esri World Imagery","sources":{"esri-world-imagery":{"type":"raster","tiles":["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"attribution":"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community"}},"layers":[{"id":"esri-world-imagery-layer","type":"raster","source":"esri-world-imagery"}]}"""
+        val hybridStyle = """{"version":8,"name":"Clear GPS Esri Imagery Hybrid","sources":{"esri-world-imagery":{"type":"raster","tiles":["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"attribution":"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community"},"esri-world-transportation":{"type":"raster","tiles":["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"attribution":"Esri World Transportation"},"esri-world-labels":{"type":"raster","tiles":["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"attribution":"Esri World Boundaries and Places"}},"layers":[{"id":"esri-world-imagery-layer","type":"raster","source":"esri-world-imagery"},{"id":"esri-world-transportation-layer","type":"raster","source":"esri-world-transportation"},{"id":"esri-world-labels-layer","type":"raster","source":"esri-world-labels"}]}"""
         val builder = when {
             offlineMode -> Style.Builder().fromJson(offlineStyle)
+            hybridMode -> Style.Builder().fromJson(hybridStyle)
             satelliteMode -> Style.Builder().fromJson(satelliteStyle)
             else -> Style.Builder().fromUri(if (darkMode) DARK_STYLE_URI else LIGHT_STYLE_URI)
         }
