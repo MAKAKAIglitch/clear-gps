@@ -23,25 +23,25 @@ internal enum class CellIntelligenceMemoryMode(
     FAST_START(
         "fast_start", "Быстрый старт",
         "Быстро загружает небольшой индекс площадок и секторов. Минимальный расход RAM.",
-        400, 300, 250, 32L * MIB
+        400, 300, 250, 33_554_432L
     ),
     CELL_INTELLIGENCE(
         "cell_intelligence", "Cell Intelligence",
         "Рабочий режим: основные площадки, сектора и свежие OSM-свидетельства.",
-        2_000, 2_000, 1_000, 96L * MIB
+        2_000, 2_000, 1_000, 100_663_296L
     ),
     FULL_WARMUP(
         "full_warmup", "Полный прогрев",
         "Загружает максимально доступный локальный набор Cell Intelligence в пределах RAM-бюджета.",
-        5_000, 5_000, 5_000, 192L * MIB
+        5_000, 5_000, 5_000, 201_326_592L
     );
 
     companion object {
         fun fromKey(key: String?): CellIntelligenceMemoryMode =
             values().firstOrNull { it.key == key } ?: CELL_INTELLIGENCE
 
-        const val HARD_MAX_BUDGET_BYTES: Long = 256L * MIB
-        private const val MIB = 1024L * 1024L
+        const val HARD_MAX_BUDGET_BYTES: Long = 268_435_456L
+        private const val MIB = 1_048_576L
 
         fun effectiveBudgetBytes(mode: CellIntelligenceMemoryMode, memoryClassMb: Int): Long {
             val heapShare = memoryClassMb.coerceAtLeast(96).toLong() * MIB / 4L
