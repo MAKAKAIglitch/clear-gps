@@ -200,14 +200,14 @@ internal object WifiBandCentroidProfile {
         var longitudeDelta = lon2 - lon1
         if (longitudeDelta > 180.0) longitudeDelta -= 360.0
         if (longitudeDelta < -180.0) longitudeDelta += 360.0
-        val dx = Math.toRadians(longitudeDelta) * EARTH_METERS_PER_DEGREE * kotlin.math.cos(meanLatitude)
-        val dy = Math.toRadians(lat2 - lat1) * EARTH_METERS_PER_DEGREE
+        val dx = Math.toRadians(longitudeDelta) * EARTH_RADIUS_METERS * kotlin.math.cos(meanLatitude)
+        val dy = Math.toRadians(lat2 - lat1) * EARTH_RADIUS_METERS
         return sqrt(dx * dx + dy * dy)
     }
 
     private const val MIN_ANCHORS = 2
     private const val DAY_MS = 86_400_000.0
-    private const val EARTH_METERS_PER_DEGREE = 111_320.0
+    private const val EARTH_RADIUS_METERS = 6_371_000.0
 }
 
 /** Named band profiles make each frequency model independently tunable and testable. */
