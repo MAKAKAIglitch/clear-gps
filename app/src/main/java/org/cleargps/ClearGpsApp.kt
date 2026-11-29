@@ -4016,6 +4016,7 @@ fun ClearGpsApp(
                                 AppTab.SETTINGS -> SettingsScreen(
                                     hapticsEnabled = hapticsEnabled,
                                     hapticsIntensity = hapticsIntensity,
+                                    onTestHaptics = { premiumHaptics.play(PremiumHapticEvent.SUCCESS) },
                                     onHapticsEnabled = { enabled ->
                                         hapticsEnabled = enabled
                                         premiumHaptics.setEnabled(enabled)
@@ -8083,6 +8084,7 @@ private fun ZonesScreen(
 private fun SettingsScreen(
     hapticsEnabled: Boolean, hapticsIntensity: Float,
     onHapticsEnabled: (Boolean) -> Unit, onHapticsIntensity: (Float) -> Unit,
+    onTestHaptics: () -> Unit,
     mode: PositionMode, mapTheme: MapThemeMode, useWifi: Boolean, useCells: Boolean, useBle: Boolean,
     showRadioPoints: Boolean, manualFallbackEnabled: Boolean, databaseFacts: String,
     statusPointCount: Int, statusObservationCount: Int, statusCellSiteCount: Int,
@@ -8125,12 +8127,13 @@ private fun SettingsScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     var showStatusTab by remember { mutableStateOf(false) }
+    var showCapabilitiesTab by remember { mutableStateOf(false) }
+    var showVibrationOptions by remember { mutableStateOf(false) }
     var showSettingsZoneBackupImportConfirm by remember { mutableStateOf(false) }
     var showMapOptions by remember { mutableStateOf(false) }
     var showRadioOptions by remember { mutableStateOf(false) }
     var showAdvancedOptions by remember { mutableStateOf(false) }
     var showDiagnosticOptions by remember { mutableStateOf(false) }
-    var showDeviceCapabilities by remember { mutableStateOf(false) }
     var showPrivacyOptions by remember { mutableStateOf(false) }
     var pendingDiagnosticLogMaxKb by remember(diagnosticLogMaxKb) { mutableStateOf(diagnosticLogMaxKb.toFloat()) }
     var pendingHapticsIntensity by remember(hapticsIntensity) { mutableStateOf(hapticsIntensity) }
@@ -8147,6 +8150,7 @@ private fun SettingsScreen(
     val searchEntries = remember {
         listOf(
             Triple("Статус приложения", "состояние доступность диагностика система источники база", "status"),
+            Triple("Вибрация", "тактильная отдача haptics вибромотор интенсивность", "vibration"),
             Triple("Разрешение BeaconDB", "сеть интернет приватность отправка радиоданных согласие", "privacy"),
             Triple("Автоуточнение Wi-Fi через BeaconDB", "wifi вайфай точки сети автоматическое обновление", "privacy"),
             Triple("OpenCellID", "сотовые вышки мобильная сеть ключ api", "privacy"),
@@ -8197,13 +8201,14 @@ private fun SettingsScreen(
     }
     fun openSearchTarget(target: String) {
         when (target) {
-            "status" -> showStatusTab = true
-            "privacy" -> { showStatusTab = false; showPrivacyOptions = true }
+            "status" -> { showStatusTab = true; showCapabilitiesTab = false }
+            "privacy" -> { showStatusTab = false; showCapabilitiesTab = false; showPrivacyOptions = true }
             "map" -> showMapOptions = true
             "radio" -> showRadioOptions = true
-            "device" -> showDeviceCapabilities = true
+            "device" -> { showStatusTab = false; showCapabilitiesTab = true }
             "advanced" -> showAdvancedOptions = true
-            "diagnostics" -> showDiagnosticOptions = true
+            "diagnostics" -> { showStatusTab = false; showCapabilitiesTab = false; showDiagnosticOptions = true }
+            "vibration" -> { showStatusTab = false; showCapabilitiesTab = false; showVibrationOptions = true }
         }
         pendingSearchTarget = target
         settingsSearchQuery = ""
@@ -8230,23 +8235,33 @@ private fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Surface(
-                modifier = Modifier.weight(1f).clickable { showStatusTab = false },
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = true; showStatusTab = false },
                 shape = RoundedCornerShape(14.dp),
-                color = if (!showStatusTab) colors.secondaryContainer else Color.Transparent
+                color = if (showCapabilitiesTab) colors.secondaryContainer else Color.Transparent
             ) {
                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text("Параметры", style = MaterialTheme.typography.labelLarge,
-                        color = if (!showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                    Text("Возможности", style = MaterialTheme.typography.labelLarge,
+                        color = if (showCapabilitiesTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
             }
             Surface(
-                modifier = Modifier.weight(1f).clickable { showStatusTab = true },
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = true },
                 shape = RoundedCornerShape(14.dp),
                 color = if (showStatusTab) colors.secondaryContainer else Color.Transparent
             ) {
                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                     Text("Статус", style = MaterialTheme.typography.labelLarge,
                         color = if (showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                }
+            }
+            Surface(
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = false },
+                shape = RoundedCornerShape(14.dp),
+                color = if (!showCapabilitiesTab && !showStatusTab) colors.secondaryContainer else Color.Transparent
+            ) {
+                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text("Параметры", style = MaterialTheme.typography.labelLarge,
+                        color = if (!showCapabilitiesTab && !showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
             }
         }
@@ -8280,41 +8295,9 @@ private fun SettingsScreen(
                 mapSourceTitle = statusMapSourceTitle,
                 cellMemoryModeTitle = statusCellMemoryModeTitle
             )
+        } else if (showCapabilitiesTab) {
+            DeviceCapabilitiesPanel()
         } else {
-
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = colors.surfaceContainerLow
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Premium Haptics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Точная тактильная отдача для навигации, переключателей и получения первой геопозиции. Паттерны автоматически адаптируются к возможностям вибромотора.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
-                )
-                SettingSwitch(
-                    "Тактильная отдача",
-                    "Включить короткие, выразительные отклики интерфейса и фиксации.",
-                    hapticsEnabled,
-                    onHapticsEnabled
-                )
-                Text("Интенсивность · ${(pendingHapticsIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = pendingHapticsIntensity,
-                    onValueChange = { pendingHapticsIntensity = it },
-                    onValueChangeFinished = { onHapticsIntensity(pendingHapticsIntensity) },
-                    valueRange = 0.25f..1f,
-                    steps = 2,
-                    enabled = hapticsEnabled,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "Используются системный вибромотор и короткие тактильные сигнатуры. Звук и сетевые запросы не используются.",
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
-                )
-            }
-        }
 
         OutlinedTextField(
             value = settingsSearchQuery,
@@ -8377,7 +8360,7 @@ private fun SettingsScreen(
                                                     "position" -> "Режим положения"
                                                     "map" -> "Карта и оформление"
                                                     "radio" -> "Радиопоиск и частота фикса"
-                                                    "device" -> "Возможности устройства"
+                                                    "device" -> "Возможности"
                                                     "advanced" -> "Дополнительно и данные"
                                                     else -> "Прочее и диагностика"
                                                 },
@@ -8729,28 +8712,6 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Возможности устройства",
-            summary = "GNSS, AGC, частотные диапазоны, барометр, Wi-Fi RTT и датчики движения",
-            expanded = showDeviceCapabilities,
-            onClick = { showDeviceCapabilities = !showDeviceCapabilities },
-            onPositioned = { recordSectionPosition("device", it.toFloat()) }
-        )
-        AnimatedVisibility(
-            visible = showDeviceCapabilities,
-            enter = fadeIn(animationSpec = tween(180)) + expandVertically(
-                expandFrom = Alignment.Top,
-                animationSpec = tween(220)
-            ),
-            exit = fadeOut(animationSpec = tween(120)) + shrinkVertically(
-                shrinkTowards = Alignment.Top,
-                animationSpec = tween(180)
-            )
-        ) {
-            DeviceCapabilitiesPanel()
-        
-        }
-
-        SettingsSectionToggle(
             title = "Дополнительно и данные",
             summary = "Резервный ориентир, разрешения и локальная база",
             expanded = showAdvancedOptions,
@@ -8847,6 +8808,66 @@ private fun SettingsScreen(
                 }
             }
         
+        }
+
+        SettingsSectionToggle(
+            title = "Вибрация",
+            summary = "Тактильный отклик интерфейса и проверка вибромотора",
+            expanded = showVibrationOptions,
+            onClick = { showVibrationOptions = !showVibrationOptions },
+            onPositioned = { recordSectionPosition("vibration", it.toFloat()) }
+        )
+        AnimatedVisibility(
+            visible = showVibrationOptions,
+            enter = fadeIn(animationSpec = tween(180)) + expandVertically(
+                expandFrom = Alignment.Top,
+                animationSpec = tween(220)
+            ),
+            exit = fadeOut(animationSpec = tween(120)) + shrinkVertically(
+                shrinkTowards = Alignment.Top,
+                animationSpec = tween(180)
+            )
+        ) {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Короткие тактильные сигналы для нажатий, переключений и получения фикса.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    SettingSwitch(
+                        "Вибрация интерфейса",
+                        "Включить тактильный отклик приложения.",
+                        hapticsEnabled,
+                        onHapticsEnabled
+                    )
+                    Text("Интенсивность · ${(pendingHapticsIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Slider(
+                        value = pendingHapticsIntensity,
+                        onValueChange = { pendingHapticsIntensity = it },
+                        onValueChangeFinished = { onHapticsIntensity(pendingHapticsIntensity) },
+                        valueRange = 0.25f..1f,
+                        steps = 2,
+                        enabled = hapticsEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = onTestHaptics,
+                        enabled = hapticsEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Outlined.Vibration, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Проверить вибрацию")
+                    }
+                    Text(
+                        "Используется системный вибромотор. Настройка вибрации приложения независима от системного звука.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         SettingsSectionToggle(
