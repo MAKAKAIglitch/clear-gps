@@ -19,7 +19,7 @@ data class MapLayerVisibility(
 internal object MapLayerVisibilityPolicy {
     fun isRadioTypeVisible(type: String, visibility: MapLayerVisibility): Boolean = when (type) {
         "wifi" -> visibility.showWifiPoints
-        "cell" -> visibility.showCellPoints
+        "cell" -> false // Cellular observations are represented by calculated CellSiteRecord centers.
         "ble" -> visibility.showBlePoints
         else -> false
     }
