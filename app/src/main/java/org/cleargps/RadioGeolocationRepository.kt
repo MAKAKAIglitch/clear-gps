@@ -276,23 +276,24 @@ class RadioGeolocationRepository(private val context: Context) {
             )
         }
 
-        // BeaconDB is queried only by the explicit button. Normal radio scans can consume its
-        // short-lived cache when the user independently enabled this source for position fusion.
+        // Build one normalized radio snapshot for both the short-lived cache and the
+        // network fallback. BeaconDB is a geolocation service, not a downloadable database.
+        val beaconCellSignals = snapshot.signals.filter { it.type == "cell" }
+        val beaconRequest = BeaconDbRequest(
+            cells = beaconCellSignals.mapNotNull {
+                BeaconDbProtocol.cellFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
+            },
+            wifiAccessPoints = snapshot.signals.mapNotNull {
+                BeaconDbProtocol.wifiFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
+            },
+            bluetoothBeacons = snapshot.signals.mapNotNull {
+                BeaconDbProtocol.bluetoothFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
+            }
+        ).normalized()
+        val beaconUnsupportedCellCount =
+            (beaconCellSignals.size - beaconRequest.cells.size).coerceAtLeast(0)
         val beaconCachedResult = if (beaconSourceEnabled && !safeMode && !preferredPositionBlocked) {
-            val cellSignals = snapshot.signals.filter { it.type == "cell" }
-            val request = BeaconDbRequest(
-                cells = cellSignals.mapNotNull {
-                    BeaconDbProtocol.cellFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
-                },
-                wifiAccessPoints = snapshot.signals.mapNotNull {
-                    BeaconDbProtocol.wifiFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
-                },
-                bluetoothBeacons = snapshot.signals.mapNotNull {
-                    BeaconDbProtocol.bluetoothFromSignal(it, snapshot.collectedAtElapsedRealtimeNanos)
-                }
-            ).normalized()
-            val unsupportedCount = (cellSignals.size - request.cells.size).coerceAtLeast(0)
-            BeaconDbClient.lookupCached(request, unsupportedCount)
+            BeaconDbClient.lookupCached(beaconRequest, beaconUnsupportedCellCount)
         } else null
 
         // OpenCellID tower coordinates are read from the local catalogue only. Periodic radio
@@ -360,6 +361,32 @@ class RadioGeolocationRepository(private val context: Context) {
             else -> null
         }
 
+        // If local SQLite/fingerprint and local cell catalogues cannot produce a fix,
+        // actively ask BeaconDB using the current radio snapshot. A persistent cooldown
+        // prevents repeated scans from flooding the service; user consent is rechecked by
+        // NetworkGate immediately before the HTTPS request.
+        val beaconResultForFusion = beaconCachedResult ?: if (
+            beaconSourceEnabled &&
+            !safeMode &&
+            !preferredPositionBlocked &&
+            preferredPosition == null &&
+            localEstimateWithFreshness == null &&
+            selectedCellCatalogueEstimate == null &&
+            beaconRequest.canLookup() &&
+            prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_LOOKUP_ENABLED, false) &&
+            NetworkAccessPolicy.hasValidatedInternet(context)
+        ) {
+            lookupBeaconDbFallback(beaconRequest, beaconUnsupportedCellCount)
+        } else {
+            if (beaconSourceEnabled && localEstimateWithFreshness == null &&
+                selectedCellCatalogueEstimate == null && beaconRequest.canLookup() &&
+                !NetworkAccessPolicy.hasValidatedInternet(context)
+            ) {
+                DiagnosticLogStore.log(context, "BEACONDB", "Резервный запрос пропущен: нет проверенного интернет-соединения", "WARN")
+            }
+            null
+        }
+
         val sourceEstimates = buildList {
             localEstimateWithFreshness?.let {
                 add(RadioPositionFusion.SourceEstimate("local", it, trustWeight = 1.0))
@@ -373,7 +400,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     )
                 )
             }
-            beaconCachedResult?.let { cachedResult ->
+            beaconResultForFusion?.let { cachedResult ->
                 cachedResult.coordinate?.let { coordinate ->
                     val cacheAgePenalty = (cachedResult.cacheAgeMillis / 60_000.0) * 10.0
                     val beaconEstimate = RadioEstimate(
@@ -1106,6 +1133,60 @@ class RadioGeolocationRepository(private val context: Context) {
         }
         return listOf(beaconStatus, cellStatus).filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }?.joinToString("; ")
+    }
+
+    /**
+     * Automatic fallback for a radio fix when no local source produced coordinates.
+     * The same cooldown policy as the background refresher is used: a changed radio
+     * fingerprint can be queried after 2 minutes, successful identical requests refresh
+     * after 15 minutes, and failures retry after 5 minutes.
+     */
+    private suspend fun lookupBeaconDbFallback(
+        request: BeaconDbRequest,
+        unsupportedCellCount: Int
+    ): BeaconDbLookupResult? {
+        if (CrashLoopGuard.isSafeModeActive(context) ||
+            !prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_LOOKUP_ENABLED, false) ||
+            !prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true)
+        ) return null
+
+        val identity = BeaconDbProtocol.identityFingerprint(request)
+        val autoPrefs = context.getSharedPreferences(AUTO_REFRESH_PREFS, Context.MODE_PRIVATE)
+        val state = BeaconDbAutoRefreshState(
+            identityFingerprint = autoPrefs.getString(KEY_BEACON_IDENTITY, null),
+            lastAttemptAtMillis = autoPrefs.getLong(KEY_BEACON_ATTEMPT_AT, 0L),
+            lastSuccessAtMillis = autoPrefs.getLong(KEY_BEACON_SUCCESS_AT, 0L)
+        )
+        val now = System.currentTimeMillis()
+        if (!ExternalRadioDatabaseRefreshPolicy.shouldRequestBeaconDb(state, identity, now)) {
+            DiagnosticLogStore.log(context, "BEACONDB", "Резервный запрос пропущен: действует cooldown для текущего набора радиосигналов")
+            return null
+        }
+
+        val reserved = autoPrefs.edit()
+            .putString(KEY_BEACON_IDENTITY, identity)
+            .putLong(KEY_BEACON_ATTEMPT_AT, now)
+            .commit()
+        if (!reserved) {
+            DiagnosticLogStore.log(context, "BEACONDB", "Резервный запрос пропущен: не удалось сохранить cooldown", "WARN")
+            return null
+        }
+
+        val result = BeaconDbClient.lookup(context, request, unsupportedCellCount)
+        if (result.success) {
+            autoPrefs.edit().putLong(KEY_BEACON_SUCCESS_AT, System.currentTimeMillis()).apply()
+        }
+        DiagnosticLogStore.log(
+            context,
+            "BEACONDB",
+            if (result.success) {
+                "Резервная оценка получена; точность=${result.coordinate?.accuracyMeters?.toInt()} м; радиосигналов=${request.cells.size + request.wifiAccessPoints.size + request.bluetoothBeacons.size}"
+            } else {
+                "Резервная оценка недоступна: ${result.message}"
+            },
+            if (result.success) "INFO" else "WARN"
+        )
+        return result
     }
 
     /**
