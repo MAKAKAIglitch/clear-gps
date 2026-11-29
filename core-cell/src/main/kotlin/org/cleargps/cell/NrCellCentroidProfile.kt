@@ -2,7 +2,7 @@ package org.cleargps.cell
 
 /** NR/5G-only profile. Uses SS-RSRP, SS-RSRQ and SS-SINR metrics. */
 object NrCellCentroidProfile {
-    const val PROFILE_ID = "cell-nr-5g-centroid"
+    const val PROFILE_ID = "cell-nr-5g-centroid-v2-signal-balanced"
 
     data class Anchor(
         val identity: CellIdentity,
