@@ -1121,7 +1121,46 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         db.execSQL("CREATE INDEX scan_history_time ON scan_history(scanned_at DESC)")
         createRadioDeletionUndoTables(db)
         createTransmitterGroundTruthTable(db)
+        createCellSiteGroundTruthTable(db)
     }
+
+    private fun createCellSiteGroundTruthTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS cell_site_ground_truth (
+                site_id INTEGER PRIMARY KEY REFERENCES cell_sites(id) ON DELETE CASCADE,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
+    fun saveCellSiteGroundTruth(siteId: Long, stableKey: String, latitude: Double, longitude: Double): TransmitterGroundTruth? {
+        if (stableKey.isBlank() || !latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0) return null
+        val db = writableDatabase
+        val exists = db.rawQuery("SELECT 1 FROM cell_sites WHERE id = ? AND stable_key = ?", arrayOf(siteId.toString(), stableKey))
+            .use { it.moveToFirst() }
+        if (!exists) return null
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put("site_id", siteId); put("latitude", latitude); put("longitude", longitude); put("created_at", now)
+        }
+        if (db.insertWithOnConflict("cell_site_ground_truth", null, values, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
+        return TransmitterGroundTruth(siteId, "cell-site", stableKey, "Сотовая площадка", latitude, longitude, now)
+    }
+
+    fun getCellSiteGroundTruth(siteId: Long): TransmitterGroundTruth? =
+        readableDatabase.rawQuery(
+            "SELECT s.id, s.stable_key, g.latitude, g.longitude, g.created_at FROM cell_site_ground_truth g " +
+                "JOIN cell_sites s ON s.id = g.site_id WHERE g.site_id = ?",
+            arrayOf(siteId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else TransmitterGroundTruth(
+                cursor.getLong(0), "cell-site", cursor.getString(1), "Сотовая площадка",
+                cursor.getDouble(2), cursor.getDouble(3), cursor.getLong(4)
+            )
+        }
 
     private fun createTransmitterGroundTruthTable(db: SQLiteDatabase) {
         db.execSQL("""
@@ -1275,6 +1314,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             createRadioFingerprintPerformanceSupport(db)
         }
         if (oldVersion < 22) createTransmitterGroundTruthTable(db)
+        if (oldVersion < 23) createCellSiteGroundTruthTable(db)
     }
 
 
@@ -7692,7 +7732,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 22
+        private const val DB_VERSION = 23
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2
