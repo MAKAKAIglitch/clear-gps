@@ -2,7 +2,7 @@ package org.cleargps.cell
 
 /** LTE/4G-only profile. Uses LTE RSRP, RSRQ and SINR scales, not GSM/WCDMA metrics. */
 object LteCellCentroidProfile {
-    const val PROFILE_ID = "cell-lte-4g-centroid"
+    const val PROFILE_ID = "cell-lte-4g-centroid-v2-signal-balanced"
 
     data class Anchor(
         val identity: CellIdentity,
