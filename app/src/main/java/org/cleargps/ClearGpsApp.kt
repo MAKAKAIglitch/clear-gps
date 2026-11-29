@@ -4046,6 +4046,28 @@ fun ClearGpsApp(
                                         }
                                     },
                                     databaseFacts = "Точек: " + pointCount + " · наблюдений: " + observationCount,
+                                    statusPointCount = pointCount,
+                                    statusObservationCount = observationCount,
+                                    statusCellSiteCount = cellSiteRecords.size,
+                                    statusCellSectorCount = cellSiteSectorRecords.size,
+                                    statusOpenCellIdRecordCount = openCellIdRecords.size,
+                                    statusLastScanAt = lastScanAt,
+                                    statusWifiCount = wifiCount,
+                                    statusCellCount = cellCount,
+                                    statusBleCount = bleCount,
+                                    statusRecordedCount = recordedCount,
+                                    statusScanMessage = scanMessage,
+                                    statusMonitorEnabled = monitorEnabled,
+                                    statusMockOutputActive = mockOutputActive,
+                                    statusObd2Connected = obd2Connected,
+                                    statusBeaconDbSourceEnabled = beaconDbPositionSourceEnabled,
+                                    statusOpenCellIdEnabled = openCellIdEnabled,
+                                    statusOpenCellIdKeyConfigured = openCellIdKeyConfigured,
+                                    statusOpenCellIdAutoEnabled = openCellIdLocalDbAutoLookupEnabled,
+                                    statusOpenStreetMapEnabled = openStreetMapCellSiteLookupEnabled,
+                                    statusPassiveCaptureEnabled = passiveRadioCaptureEnabled,
+                                    statusMapSourceTitle = mapSourceMode.title,
+                                    statusCellMemoryModeTitle = cellMemoryMode.title,
                                     detailedLogging = detailedLogging,
                                     diagnosticLogMaxKb = diagnosticLogMaxKb,
                                     beaconDbEnabled = beaconDbEnabled,
@@ -8063,6 +8085,14 @@ private fun SettingsScreen(
     onHapticsEnabled: (Boolean) -> Unit, onHapticsIntensity: (Float) -> Unit,
     mode: PositionMode, mapTheme: MapThemeMode, useWifi: Boolean, useCells: Boolean, useBle: Boolean,
     showRadioPoints: Boolean, manualFallbackEnabled: Boolean, databaseFacts: String,
+    statusPointCount: Int, statusObservationCount: Int, statusCellSiteCount: Int,
+    statusCellSectorCount: Int, statusOpenCellIdRecordCount: Int, statusLastScanAt: Long,
+    statusWifiCount: Int, statusCellCount: Int, statusBleCount: Int, statusRecordedCount: Int,
+    statusScanMessage: String, statusMonitorEnabled: Boolean, statusMockOutputActive: Boolean,
+    statusObd2Connected: Boolean, statusBeaconDbSourceEnabled: Boolean,
+    statusOpenCellIdEnabled: Boolean, statusOpenCellIdKeyConfigured: Boolean,
+    statusOpenCellIdAutoEnabled: Boolean, statusOpenStreetMapEnabled: Boolean,
+    statusPassiveCaptureEnabled: Boolean, statusMapSourceTitle: String, statusCellMemoryModeTitle: String,
     wifiSsidBlacklist: String, onWifiSsidBlacklist: (String) -> Unit,
     detailedLogging: Boolean, diagnosticLogMaxKb: Int,
     beaconDbEnabled: Boolean,
@@ -8094,6 +8124,7 @@ private fun SettingsScreen(
     onExportSettingsZoneBackup: () -> Unit, onImportSettingsZoneBackup: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    var showStatusTab by remember { mutableStateOf(false) }
     var showSettingsZoneBackupImportConfirm by remember { mutableStateOf(false) }
     var showMapOptions by remember { mutableStateOf(false) }
     var showRadioOptions by remember { mutableStateOf(false) }
@@ -8192,6 +8223,62 @@ private fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Normal)
+        Row(
+            modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(18.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f).clickable { showStatusTab = false },
+                shape = RoundedCornerShape(14.dp),
+                color = if (!showStatusTab) colors.secondaryContainer else Color.Transparent
+            ) {
+                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text("Параметры", style = MaterialTheme.typography.labelLarge,
+                        color = if (!showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                }
+            }
+            Surface(
+                modifier = Modifier.weight(1f).clickable { showStatusTab = true },
+                shape = RoundedCornerShape(14.dp),
+                color = if (showStatusTab) colors.secondaryContainer else Color.Transparent
+            ) {
+                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text("Статус", style = MaterialTheme.typography.labelLarge,
+                        color = if (showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                }
+            }
+        }
+        if (showStatusTab) {
+            AppStatusScreen(
+                pointCount = statusPointCount,
+                observationCount = statusObservationCount,
+                cellSiteCount = statusCellSiteCount,
+                cellSectorCount = statusCellSectorCount,
+                openCellIdRecordCount = statusOpenCellIdRecordCount,
+                lastScanAt = statusLastScanAt,
+                wifiCount = statusWifiCount,
+                cellCount = statusCellCount,
+                bleCount = statusBleCount,
+                recordedCount = statusRecordedCount,
+                scanMessage = statusScanMessage,
+                positionModeTitle = mode.title,
+                monitorEnabled = statusMonitorEnabled,
+                mockOutputActive = statusMockOutputActive,
+                obd2Connected = statusObd2Connected,
+                useWifi = useWifi,
+                useCells = useCells,
+                useBle = useBle,
+                beaconDbConsentEnabled = beaconDbEnabled,
+                beaconDbSourceEnabled = statusBeaconDbSourceEnabled,
+                openCellIdEnabled = statusOpenCellIdEnabled,
+                openCellIdKeyConfigured = statusOpenCellIdKeyConfigured,
+                openCellIdAutoEnabled = statusOpenCellIdAutoEnabled,
+                openStreetMapEnabled = statusOpenStreetMapEnabled,
+                passiveCaptureEnabled = statusPassiveCaptureEnabled,
+                mapSourceTitle = statusMapSourceTitle,
+                cellMemoryModeTitle = statusCellMemoryModeTitle
+            )
+        } else {
 
         Surface(
             Modifier.fillMaxWidth(),
@@ -8833,6 +8920,7 @@ private fun SettingsScreen(
         }
     
             }
+        }
         }
 }
     if (showSettingsZoneBackupImportConfirm) AlertDialog(
