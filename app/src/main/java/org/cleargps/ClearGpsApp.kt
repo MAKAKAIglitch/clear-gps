@@ -2925,7 +2925,8 @@ fun ClearGpsApp(
     }
     LaunchedEffect(selectedMapPoint?.id, selectedPointObservations, selectedObservationId, selectedPointCenter) {
         val point = selectedMapPoint
-        val evidenceCenter = selectedPointCenter ?: point?.let {
+        val isCellObservation = point?.type.equals("cell", ignoreCase = true)
+        val evidenceCenter = if (isCellObservation) null else selectedPointCenter ?: point?.let {
             val latitude = it.latitude
             val longitude = it.longitude
             if (latitude != null && longitude != null) {
@@ -2933,8 +2934,8 @@ fun ClearGpsApp(
             } else null
         }
         mapController.updateSelectedPointEvidence(
-            observations = selectedPointObservations,
-            selectedId = selectedObservationId,
+            observations = if (isCellObservation) emptyList() else selectedPointObservations,
+            selectedId = if (isCellObservation) null else selectedObservationId,
             center = evidenceCenter
         )
     }
