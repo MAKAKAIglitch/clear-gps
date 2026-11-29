@@ -5,6 +5,10 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.RectF
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.location.Location
 import android.view.animation.DecelerateInterpolator
 import org.cleargps.core.SavedRiskZone
@@ -371,9 +375,8 @@ class ClearGpsMapController {
     fun updateCellSites(sites: List<CellSiteRecord>) {
         cellSites = sites.asSequence()
             .filter { site ->
-                isValidCoordinate(MapCoordinate(site.latitude, site.longitude)) &&
-                    site.uncertaintyMeters.isFinite() && site.uncertaintyMeters > 0.0 &&
-                    site.confidenceScore.isFinite() && site.confidenceScore in 0.0..1.0
+                // Missing/zero uncertainty hides only the uncertainty ring, not the site marker.
+                isValidCoordinate(MapCoordinate(site.latitude, site.longitude))
             }
             .take(MAX_CELL_SITES_ON_MAP)
             .toList()
@@ -1068,10 +1071,19 @@ class ClearGpsMapController {
         style.addLayer(LineLayer(CELL_SITE_SECTORS_OUTLINE_LAYER, CELL_SITE_SECTORS_SOURCE).withProperties(
             PropertyFactory.lineColor("#0F766E"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.88f)
         ))
+        style.addImage(CELL_SITE_ICON_IMAGE, createCellSiteIcon())
         style.addLayer(CircleLayer(CELL_SITES_LAYER, CELL_SITES_SOURCE).withProperties(
             PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#2563EB"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleOpacity(0.98f)
+        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        style.addLayer(SymbolLayer(CELL_SITE_ICONS_LAYER, CELL_SITES_SOURCE).withProperties(
+            PropertyFactory.iconImage(CELL_SITE_ICON_IMAGE),
+            PropertyFactory.iconSize(0.58f),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconAnchor("center"),
+            PropertyFactory.iconOpacity(1.0f)
         ).withFilter(Expression.neq(Expression.get("cluster"), true)))
         style.addLayer(CircleLayer(CELL_SITE_CLUSTERS_LAYER, CELL_SITES_SOURCE).withProperties(
             PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#1D4ED8"),
@@ -1235,6 +1247,35 @@ class ClearGpsMapController {
         blePointsSource?.setGeoJson(pointsFor("ble"))
         // GeoJSON updates are asynchronous in MapLibre; request a frame after marker changes.
         map?.triggerRepaint()
+    }
+
+    private fun createCellSiteIcon(): Bitmap {
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(37, 99, 235)
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(32f, 32f, 29f, background)
+        val mast = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 4.5f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawLine(32f, 22f, 32f, 49f, mast)
+        canvas.drawLine(21f, 49f, 43f, 49f, mast)
+        canvas.drawLine(26f, 40f, 38f, 40f, mast)
+        canvas.drawLine(28f, 31f, 36f, 31f, mast)
+        canvas.drawLine(32f, 22f, 24f, 13f, mast)
+        canvas.drawLine(32f, 22f, 40f, 13f, mast)
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(32f, 22f, 3f, dot)
+        return bitmap
     }
 
     private fun renderCellSites() {
@@ -1416,6 +1457,8 @@ class ClearGpsMapController {
         private const val CELL_SITES_LAYER = "cleargps-cell-sites-layer"
         private const val CELL_SITE_CLUSTERS_LAYER = "cleargps-cell-site-clusters-layer"
         private const val CELL_SITE_CLUSTER_COUNT_LAYER = "cleargps-cell-site-cluster-count-layer"
+        private const val CELL_SITE_ICONS_LAYER = "cleargps-cell-site-icons-layer"
+        private const val CELL_SITE_ICON_IMAGE = "cleargps-cell-site-tower-icon"
         private const val CELL_SITE_UNCERTAINTY_LAYER = "cleargps-cell-site-uncertainty-layer"
         private const val CELL_SITE_UNCERTAINTY_OUTLINE_LAYER = "cleargps-cell-site-uncertainty-outline-layer"
         private const val CELL_SITE_SECTORS_LAYER = "cleargps-cell-site-sectors-layer"
