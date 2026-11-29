@@ -10,8 +10,7 @@ import kotlin.math.roundToInt
 /**
  * Short, event-specific tactile feedback for Clear GPS.
  *
- * All patterns are deliberately brief. The engine respects the app toggle, Android's
- * touch-feedback setting, vibrator availability and the user's intensity preference.
+ * All patterns are deliberately brief. The engine respects the app toggle, vibrator availability and the user's intensity preference.
  */
 enum class PremiumHapticEvent {
     TAP,
@@ -48,12 +47,12 @@ class PremiumHaptics(context: Context) {
         preferences.edit().putFloat(KEY_INTENSITY, value.coerceIn(MIN_INTENSITY, MAX_INTENSITY)).apply()
     }
 
-    fun play(event: PremiumHapticEvent) {
-        if (!isEnabled()) return
-        val motor = vibrator ?: return
-        if (!motor.hasVibrator()) return
+    fun play(event: PremiumHapticEvent): Boolean {
+        if (!isEnabled()) return false
+        val motor = vibrator ?: return false
+        if (!motor.hasVibrator()) return false
         val pattern = patternFor(event, intensity())
-        runCatching {
+        return runCatching {
             motor.vibrate(
                 VibrationEffect.createWaveform(
                     pattern.timings,
@@ -61,7 +60,7 @@ class PremiumHaptics(context: Context) {
                     -1
                 )
             )
-        }
+        }.isSuccess
     }
 
     internal data class Pattern(val timings: LongArray, val amplitudes: IntArray)
