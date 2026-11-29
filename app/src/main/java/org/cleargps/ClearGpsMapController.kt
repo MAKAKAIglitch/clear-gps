@@ -147,25 +147,35 @@ class ClearGpsMapController {
                         screenPoint.y + hitRadiusPx
                     )
 
-                    val primaryMarkerHit = primaryLocation?.let { coordinate ->
+                    val positionMarkerHit = run {
                         val markerFeatures = try {
-                            mapObject.queryRenderedFeatures(hitBounds, LOCATION_DOT_LAYER, LOCATION_HALO_LAYER)
+                            mapObject.queryRenderedFeatures(
+                                hitBounds,
+                                LOCATION_DOT_LAYER, LOCATION_HALO_LAYER, CALCULATED_DOT_LAYER
+                            )
                         } catch (_: Exception) {
                             emptyList()
                         }
-                        markerFeatures.any { feature ->
-                            val geometry = feature.geometry() as? Point ?: return@any false
+                        markerFeatures.mapNotNull { feature ->
+                            val geometry = feature.geometry() as? Point ?: return@mapNotNull null
+                            val coordinate = MapCoordinate(geometry.latitude(), geometry.longitude())
                             val projected = mapObject.projection.toScreenLocation(
-                                LatLng(geometry.latitude(), geometry.longitude())
+                                LatLng(coordinate.latitude, coordinate.longitude)
                             )
                             val dx = projected.x - screenPoint.x
                             val dy = projected.y - screenPoint.y
-                            abs(dx) <= hitRadiusPx && abs(dy) <= hitRadiusPx
-                        }.also { hit ->
-                            if (hit) onPrimaryLocationTap?.invoke(coordinate, primaryAccuracyMeters)
-                        }
-                    } == true
-                    if (primaryMarkerHit) {
+                            if (abs(dx) > hitRadiusPx || abs(dy) > hitRadiusPx) return@mapNotNull null
+                            val accuracy = when {
+                                primaryLocation == coordinate -> primaryAccuracyMeters
+                                else -> calculatedAccuracyMeters
+                            }
+                            Triple(coordinate, accuracy, dx * dx + dy * dy)
+                        }.minByOrNull { it.third }?.let { hit ->
+                            onPrimaryLocationTap?.invoke(hit.first, hit.second)
+                            true
+                        } ?: false
+                    }
+                    if (positionMarkerHit) {
                         true
                     } else {
                     // Clusters take priority over individual features and expand around the
