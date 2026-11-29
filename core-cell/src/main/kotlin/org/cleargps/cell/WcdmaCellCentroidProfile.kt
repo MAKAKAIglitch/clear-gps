@@ -2,7 +2,7 @@ package org.cleargps.cell
 
 /** WCDMA/3G-only profile. RSCP is primary; Ec/No contributes radio-quality weighting. */
 object WcdmaCellCentroidProfile {
-    const val PROFILE_ID = "cell-wcdma-3g-centroid"
+    const val PROFILE_ID = "cell-wcdma-3g-centroid-v2-signal-balanced"
 
     data class Anchor(
         val identity: CellIdentity,
