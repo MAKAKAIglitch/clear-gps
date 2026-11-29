@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,13 +22,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,7 +64,7 @@ internal fun AppStatusScreen(
     mapSourceTitle: String,
     cellMemoryModeTitle: String
 ) {
-    var refreshRevision by remember { mutableIntStateOf(0) }
+    var refreshRevision by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val fineLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
@@ -84,15 +82,18 @@ internal fun AppStatusScreen(
     val internetAvailable = NetworkAccessPolicy.hasValidatedInternet(context)
     val safeMode = CrashLoopGuard.isSafeModeActive(context)
     val backgroundDecision = PowerPolicy.optionalBackgroundDecision(context)
+    val beaconPrefs = context.getSharedPreferences("external_radio_database_auto_refresh", Context.MODE_PRIVATE)
+    val lastBeaconFallbackAt = beaconPrefs.getLong("beacondb_fallback_last_response_at", 0L)
+    val lastBeaconFallbackSuccess = beaconPrefs.getBoolean("beacondb_fallback_last_success", false)
+    val lastBeaconFallbackMessage = beaconPrefs.getString("beacondb_fallback_last_message", null).orEmpty()
     val colors = MaterialTheme.colorScheme
-    @Suppress("UNUSED_VARIABLE") val refreshedAt = refreshRevision
     val lastScanText = if (lastScanAt > 0L) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastScanAt))
     } else "Ещё не выполнялось"
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { refreshRevision += 1 }) { Text("Обновить статусы") }
+            TextButton(onClick = { refreshRevision += 1 }) { Text("Обновить статусы" + if (refreshRevision > 0) " · $refreshRevision" else "") }
         }
         StatusGroup(title = "Общая готовность") {
             StatusLine(
@@ -178,6 +179,18 @@ internal fun AppStatusScreen(
                 "BeaconDB", beaconState,
                 "Используется автоматически, когда локальная SQLite и локальные каталоги не дали координаты. Кэш ограничен по времени; cooldown: 2 мин для нового набора, 15 мин после успеха, 5 мин после ошибки.",
                 if (beaconDbConsentEnabled && beaconDbSourceEnabled && internetAvailable && !safeMode) StatusKind.OK else StatusKind.WARNING
+            )
+            StatusLine(
+                "Последний ответ BeaconDB",
+                when {
+                    lastBeaconFallbackAt <= 0L -> "Ещё не запрашивался"
+                    lastBeaconFallbackSuccess -> "Успешно"
+                    else -> "Не получена оценка"
+                },
+                if (lastBeaconFallbackAt <= 0L) "Автоматический резервный запрос ещё не выполнялся."
+                else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastBeaconFallbackAt)) +
+                    (lastBeaconFallbackMessage.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                if (lastBeaconFallbackSuccess) StatusKind.OK else if (lastBeaconFallbackAt > 0L) StatusKind.WARNING else StatusKind.INFO
             )
             val openCellState = when {
                 !openCellIdEnabled -> "Отключён"
