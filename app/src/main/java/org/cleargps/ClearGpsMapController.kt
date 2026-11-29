@@ -36,7 +36,7 @@ import org.maplibre.geojson.Polygon
 import kotlin.math.abs
 
 data class MapCoordinate(val latitude: Double, val longitude: Double)
-enum class MapTapMode { NONE, PLACE_ANCHOR, DRAW_ZONE }
+enum class MapTapMode { NONE, PLACE_ANCHOR, PLACE_TRANSMITTER, DRAW_ZONE }
 
 class ClearGpsMapController {
     private var attachedMapView: MapView? = null
@@ -125,6 +125,8 @@ class ClearGpsMapController {
         initialDarkMode: Boolean = false, initialOfflineMode: Boolean = false
     ) {
         attachedMapView = mapView
+        mapView.isVerticalScrollBarEnabled = false
+        mapView.isHorizontalScrollBarEnabled = false
         mapReady = false
         darkMode = initialDarkMode
         offlineMode = initialOfflineMode
