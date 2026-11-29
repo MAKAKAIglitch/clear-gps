@@ -1,11 +1,8 @@
 package org.cleargps
 
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -78,8 +75,8 @@ internal class CellSiteSpatialIndex(
                 !site.longitude.isFinite() || site.longitude !in -180.0..180.0
             ) return@forEachIndexed
             val key = keyFor(site.latitude, site.longitude)
-            val bucket = get(key).orEmpty() + index
-            put(key, bucket)
+            val bucket = getOrPut(key) { ArrayList() }
+            bucket.add(index)
         }
     }
 
@@ -167,7 +164,7 @@ internal class CellIntelligenceMemoryCache(
         fun estimate(): Long =
             sites.sumOf { 420L + it.stableKey.length * 2L + it.members.sumOf { member -> 180L + member.stableKey.length * 2L } } +
                 sectors.sumOf { 320L + it.frequencyKeys.size * 16L + it.identity.stableKey.length * 2L } +
-                osmObjects.sumOf { 440L + (it.operator.length + it.name.length + it.telecom.length) * 2L } +
+                osmObjects.sumOf { 440L + (it.operator.orEmpty().length + it.name.orEmpty().length + it.telecom.orEmpty().length) * 2L } +
                 (sites.size + sectors.size + osmObjects.size) * 48L
 
         var estimated = estimate()
