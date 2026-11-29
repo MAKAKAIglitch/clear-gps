@@ -4414,7 +4414,6 @@ fun ClearGpsApp(
                             }
                         }
                     },
-                    },
                     onConfirmWifiCandidate = { candidateId ->
                         val current = selectedMapPoint
                         if (current != null) scope.launch {
