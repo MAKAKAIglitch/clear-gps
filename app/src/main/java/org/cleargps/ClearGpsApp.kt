@@ -4017,7 +4017,11 @@ fun ClearGpsApp(
                                 AppTab.SETTINGS -> SettingsScreen(
                                     hapticsEnabled = hapticsEnabled,
                                     hapticsIntensity = hapticsIntensity,
-                                    onTestHaptics = { premiumHaptics.play(PremiumHapticEvent.SUCCESS) },
+                                    onTestHaptics = {
+                                        if (!premiumHaptics.play(PremiumHapticEvent.SUCCESS)) {
+                                            Toast.makeText(context, "Вибромотор недоступен или Android отклонил запрос.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     onHapticsEnabled = { enabled ->
                                         hapticsEnabled = enabled
                                         premiumHaptics.setEnabled(enabled)
