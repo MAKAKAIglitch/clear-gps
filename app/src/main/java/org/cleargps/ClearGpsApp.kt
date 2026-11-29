@@ -4774,6 +4774,7 @@ fun ClearGpsApp(
                 },
                 cellSiteCount = cellSiteRecords.size,
                 cellSectorCount = cellSiteSectorRecords.size,
+                onFocusCellSites = { mapController.focusCellSites() },
                 cellSiteCalculationBusy = cellSiteCalculationBusy,
                 onRecalculateCellSites = {
                     if (!cellSiteCalculationBusy) scope.launch {
@@ -5065,6 +5066,7 @@ private fun MapLayersBottomSheet(
     cellSiteCount: Int,
     cellSectorCount: Int,
     cellSiteCalculationBusy: Boolean,
+    onFocusCellSites: () -> Unit,
     onRecalculateCellSites: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -5129,6 +5131,14 @@ private fun MapLayersBottomSheet(
                 visibility.showCellSites
             ) {
                 onVisibilityChange(visibility.copy(showCellSites = it))
+            }
+            OutlinedButton(
+                onClick = onFocusCellSites,
+                enabled = cellSiteCount > 0,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Показать центры площадок на карте")
             }
             MapLayerToggleRow(
                 "Направления секторов",
