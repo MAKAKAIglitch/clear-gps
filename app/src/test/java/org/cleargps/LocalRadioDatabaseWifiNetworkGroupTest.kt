@@ -95,6 +95,60 @@ class LocalRadioDatabaseWifiNetworkGroupTest {
     }
 
     @Test
+    fun userConfirmedLocationAddsObservationSamplesWithoutMovingTransmitterCoordinates() {
+        database.recordScan(
+            listOf(
+                RadioSignal("wifi", "aa:bb:cc:00:00:11", -54, 2412, "Home"),
+                RadioSignal("cell", "mcc=250;mnc=01;area=123;cid=456", -90, 1800),
+                RadioSignal("ble", "aa:bb:cc:00:00:12", -68)
+            ),
+            reference = null,
+            estimate = null,
+            mode = "test",
+            wifiCount = 1,
+            cellCount = 1,
+            bleCount = 1,
+            shouldRecord = true
+        )
+        val wifi = database.findWifiPointByIdentifier("aa:bb:cc:00:00:11")!!
+
+        val inserted = database.confirmCurrentLocationForRecentRadios(
+            latitude = 55.75,
+            longitude = 37.61,
+            accuracyMeters = 12.0
+        )
+
+        assertEquals(3, inserted)
+        val observations = database.listObservations(wifi)
+        val confirmed = observations.single { it.positionSource == "user-confirmed" }
+        assertEquals(55.75, confirmed.latitude!!, 0.000001)
+        assertEquals(37.61, confirmed.longitude!!, 0.000001)
+        assertNull(database.findPoint(wifi.id)!!.latitude)
+    }
+
+    @Test
+    fun wifiDetailsCanAddOneUserConfirmedObservationWithoutChangingWifiPointPosition() {
+        database.recordScan(
+            listOf(RadioSignal("wifi", "aa:bb:cc:00:00:21", -57, 5180, "Office")),
+            reference = null,
+            estimate = null,
+            mode = "test",
+            wifiCount = 1,
+            cellCount = 0,
+            bleCount = 0,
+            shouldRecord = true
+        )
+        val wifi = database.findWifiPointByIdentifier("aa:bb:cc:00:00:21")!!
+
+        assertTrue(database.confirmWifiObservation(wifi.id, 59.93, 30.31, 8.0))
+        val confirmed = database.listObservations(wifi).single { it.positionSource == "user-confirmed" }
+        assertEquals(59.93, confirmed.latitude!!, 0.000001)
+        assertEquals(30.31, confirmed.longitude!!, 0.000001)
+        assertNull(database.findPoint(wifi.id)!!.latitude)
+        assertFalse(database.confirmWifiObservation(wifi.id, 59.93, 30.31, 8.0))
+    }
+
+    @Test
     fun groupingRejectsCellAndBleRecords() {
         database.recordScan(
             listOf(
