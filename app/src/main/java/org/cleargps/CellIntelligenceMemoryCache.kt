@@ -69,15 +69,15 @@ internal class CellSiteSpatialIndex(
     private val cellSizeDegrees: Double = 0.05
 ) {
     private val longitudeCellCount = (360.0 / cellSizeDegrees).toInt()
-    private val buckets: Map<Long, List<Int>> = buildMap {
+    private val buckets: Map<Long, List<Int>> = run {
+        val mutable = LinkedHashMap<Long, MutableList<Int>>()
         sites.forEachIndexed { index, site ->
             if (!site.latitude.isFinite() || site.latitude !in -90.0..90.0 ||
                 !site.longitude.isFinite() || site.longitude !in -180.0..180.0
             ) return@forEachIndexed
-            val key = keyFor(site.latitude, site.longitude)
-            val bucket = getOrPut(key) { ArrayList() }
-            bucket.add(index)
+            mutable.getOrPut(keyFor(site.latitude, site.longitude)) { ArrayList() }.add(index)
         }
+        mutable.mapValues { (_, indexes) -> indexes.toList() }
     }
 
     fun nearby(latitude: Double, longitude: Double, radiusMeters: Double): List<CellSiteRecord> {
