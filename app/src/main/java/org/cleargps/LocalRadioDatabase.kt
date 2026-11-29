@@ -89,6 +89,16 @@ data class RadioAutoRefinementAttempt(
     val status: String
 )
 
+data class TransmitterGroundTruth(
+    val pointId: Long,
+    val radioType: String,
+    val identifier: String,
+    val label: String,
+    val latitude: Double,
+    val longitude: Double,
+    val createdAt: Long
+)
+
 data class RadioPointRecord(
     val id: Long, val type: String, val identifier: String, val label: String, val ssid: String, val notes: String,
     val latitude: Double?, val longitude: Double?, val accuracyMeters: Double?,
@@ -1110,7 +1120,48 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         """.trimIndent())
         db.execSQL("CREATE INDEX scan_history_time ON scan_history(scanned_at DESC)")
         createRadioDeletionUndoTables(db)
+        createTransmitterGroundTruthTable(db)
     }
+
+    private fun createTransmitterGroundTruthTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS transmitter_ground_truth (
+                point_id INTEGER PRIMARY KEY REFERENCES radio_points(id) ON DELETE CASCADE,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
+    fun saveTransmitterGroundTruth(pointId: Long, latitude: Double, longitude: Double): TransmitterGroundTruth? {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0) return null
+        val db = writableDatabase
+        val point = findPoint(pointId) ?: return null
+        if (point.type !in setOf("wifi", "cell")) return null
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put("point_id", pointId)
+            put("latitude", latitude)
+            put("longitude", longitude)
+            put("created_at", now)
+        }
+        if (db.insertWithOnConflict("transmitter_ground_truth", null, values, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
+        return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now)
+    }
+
+    fun getTransmitterGroundTruth(pointId: Long): TransmitterGroundTruth? =
+        readableDatabase.rawQuery(
+            "SELECT p.id, p.radio_type, p.identifier, COALESCE(NULLIF(p.ssid, ''), p.label, ''), g.latitude, g.longitude, g.created_at " +
+                "FROM transmitter_ground_truth g JOIN radio_points p ON p.id = g.point_id WHERE g.point_id = ?",
+            arrayOf(pointId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else TransmitterGroundTruth(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getDouble(4), cursor.getDouble(5), cursor.getLong(6)
+            )
+        }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Additive migration preserves points, observations and scan history.
@@ -1223,6 +1274,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         if (oldVersion < 21) {
             createRadioFingerprintPerformanceSupport(db)
         }
+        if (oldVersion < 22) createTransmitterGroundTruthTable(db)
     }
 
 
@@ -7640,7 +7692,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 21
+        private const val DB_VERSION = 22
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2
