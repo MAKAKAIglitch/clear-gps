@@ -479,6 +479,8 @@ fun ClearGpsApp(
     var pointTypeFilter by remember { mutableStateOf(RadioPointTypeFilter.ALL) }
     var selectedMapPoint by remember { mutableStateOf<RadioPointRecord?>(null) }
     var selectedMapLocation by remember { mutableStateOf<Pair<MapCoordinate, Double?>?>(null) }
+    var pendingTransmitterPointId by remember { mutableStateOf<Long?>(null) }
+    var selectedTransmitterGroundTruth by remember { mutableStateOf<TransmitterGroundTruth?>(null) }
     var selectedCellSite by remember { mutableStateOf<CellSiteRecord?>(null) }
     var showCellSiteDetails by remember { mutableStateOf(false) }
     var cellSiteLatitudeText by remember { mutableStateOf("") }
@@ -3026,6 +3028,19 @@ fun ClearGpsApp(
         }
         mapController.onMapTap = { latitude, longitude ->
             when (mapTapMode) {
+                MapTapMode.PLACE_TRANSMITTER -> {
+                    val pointId = pendingTransmitterPointId
+                    val saved = pointId?.let { database.saveTransmitterGroundTruth(it, latitude, longitude) }
+                    pendingTransmitterPointId = null
+                    mapTapMode = MapTapMode.NONE
+                    if (saved != null) {
+                        selectedTransmitterGroundTruth = saved
+                        mapController.focus(MapCoordinate(latitude, longitude), 17.0)
+                    } else {
+                        Toast.makeText(context, "Не удалось сохранить эталонную координату передатчика.", Toast.LENGTH_LONG).show()
+                    }
+                    true
+                }
                 MapTapMode.PLACE_ANCHOR -> {
                     val anchor = ManualAnchor(latitude, longitude)
                     ManualLocationStore.save(context, anchor)
@@ -4376,27 +4391,16 @@ fun ClearGpsApp(
                     wifiNetworkGroup = selectedWifiNetworkGroup,
                     wifiNetworkCandidates = selectedWifiNetworkCandidates,
                     onDismiss = { closeRadioPointDetails() },
-                    onConfirmWifiObservation = {
-                        val current = selectedMapPoint
-                        val coordinate = displayCoordinate
-                        if (current == null || current.type != "wifi" || coordinate == null) {
-                            Toast.makeText(context, "Нет доступных координат местоположения для подтверждения.", Toast.LENGTH_LONG).show()
-                        } else {
-                            scope.launch {
-                                val saved = withContext(Dispatchers.IO) {
-                                    database.confirmWifiObservation(
-                                        current.id, coordinate.latitude, coordinate.longitude,
-                                        (displayAccuracy ?: 50.0).coerceIn(1.0, 10_000.0)
-                                    )
-                                }
-                                if (saved) {
-                                    Toast.makeText(context, "Подтверждённое наблюдение Wi‑Fi сохранено локально.", Toast.LENGTH_SHORT).show()
-                                    openRadioPointDetails(current.id)
-                                } else {
-                                    Toast.makeText(context, "Для этой сети уже есть недавнее подтверждение или запись не удалась.", Toast.LENGTH_LONG).show()
-                                }
+                    onSetTransmitterLocation = {
+                        selectedMapPoint?.let { point ->
+                            if (point.type == "wifi" || point.type == "cell") {
+                                pendingTransmitterPointId = point.id
+                                mapTapMode = MapTapMode.PLACE_TRANSMITTER
+                                Toast.makeText(context, "Коснись карты в физическом месте этого передатчика.", Toast.LENGTH_LONG).show()
                             }
                         }
+                    },
+                    onConfirmWifiObservation = { },
                     },
                     onConfirmWifiCandidate = { candidateId ->
                         val current = selectedMapPoint
@@ -4468,36 +4472,68 @@ fun ClearGpsApp(
                     Text("Источник: " + primarySource)
                     Text("Режим: " + positionMode.key)
                     Text(
-                        "Подтверждение сохранит отдельные наблюдения всех недавно обнаруженных Wi‑Fi, Bluetooth LE и сотовых сетей в этой точке. Координаты самих передатчиков не будут переписаны.",
+                        "Это сведения о текущем маркере положения. Для эталонной координаты передатчика открой карточку самой Wi‑Fi точки или вышки и выбери «Указать физическое место».",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
+            confirmButton = { TextButton(onClick = { selectedMapLocation = null }) { Text("Закрыть") } }
+
+        )
+    }
+
+    if (selectedTransmitterGroundTruth != null) {
+        val truth = selectedTransmitterGroundTruth!!
+        val center = selectedPointCenter
+        val distanceMeters = center?.let { value ->
+            val result = FloatArray(1)
+            android.location.Location.distanceBetween(truth.latitude, truth.longitude, value.latitude, value.longitude, result)
+            result[0].toDouble()
+        }
+        AlertDialog(
+            onDismissRequest = { selectedTransmitterGroundTruth = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Эталонное место передатчика") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Тип: " + if (truth.radioType == "wifi") "Wi‑Fi" else "Сотовый передатчик")
+                    Text("Идентификатор: " + truth.identifier)
+                    Text("Эталон: " + String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude))
+                    if (center != null) {
+                        Text("Расчётный центр наблюдений: " + String.format(Locale.US, "%.6f, %.6f", center.latitude, center.longitude))
+                        Text("Расхождение: " + (distanceMeters?.let { value -> "${value.toInt()} м" } ?: "—"))
+                        Text("Оценка точности центра: ±${center.accuracyMeters.toInt()} м · ${center.sampleCount} наблюдений")
+                    } else {
+                        Text("Расчётный центр пока отсутствует — недостаточно наблюдений с координатами.")
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch {
-                        val count = withContext(Dispatchers.IO) {
-                            database.confirmCurrentLocationForRecentRadios(
-                                selected.first.latitude,
-                                selected.first.longitude,
-                                (selected.second ?: 50.0).coerceIn(1.0, 10_000.0)
-                            )
-                        }
-                        selectedMapLocation = null
-                        refreshLocalUi()
-                        Toast.makeText(
-                            context,
-                            if (count > 0) "Сохранено подтверждённых наблюдений: $count"
-                            else "Нет недавно обнаруженных сетей для обучения. Сначала выполни радиосканирование.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }) { Text("Подтвердить, что я здесь") }
+                    val payload = org.json.JSONObject().apply {
+                        put("format", "clear-gps-transmitter-ground-truth-v1")
+                        put("radio_type", truth.radioType)
+                        put("identifier", truth.identifier)
+                        put("label", truth.label)
+                        put("ground_truth", org.json.JSONObject().apply {
+                            put("latitude", truth.latitude); put("longitude", truth.longitude)
+                        })
+                        if (center != null) put("calculated_center", org.json.JSONObject().apply {
+                            put("latitude", center.latitude); put("longitude", center.longitude)
+                            put("accuracy_meters", center.accuracyMeters); put("sample_count", center.sampleCount)
+                            put("distance_to_ground_truth_meters", distanceMeters)
+                        })
+                        put("created_at", truth.createdAt)
+                    }.toString(2)
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS transmitter ground truth", payload))
+                        Toast.makeText(context, "Диагностика эталонной точки скопирована.", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
+                }) { Text("Скопировать диагностику") }
             },
-            dismissButton = {
-                TextButton(onClick = { selectedMapLocation = null }) { Text("Закрыть") }
-            }
+            dismissButton = { TextButton(onClick = { selectedTransmitterGroundTruth = null }) { Text("Закрыть") } }
         )
     }
 
@@ -7512,6 +7548,7 @@ private fun RadioPointDetailsSheet(
     wifiNetworkGroup: WifiNetworkGroupRecord?,
     wifiNetworkCandidates: List<WifiNetworkCandidate>,
     onDismiss: () -> Unit,
+    onSetTransmitterLocation: () -> Unit,
     onConfirmWifiObservation: () -> Unit,
     onConfirmWifiCandidate: (Long) -> Unit,
     onRemoveWifiNetworkGroup: () -> Unit,
@@ -7614,6 +7651,18 @@ private fun RadioPointDetailsSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                item(key = "transmitter-ground-truth-action") {
+                    OutlinedButton(
+                        onClick = onSetTransmitterLocation,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        enabled = point.type == "wifi" || point.type == "cell"
+                    ) {
+                        Icon(Icons.Outlined.Place, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Указать физическое место передатчика")
+                    }
+                }
                 item(key = "summary") {
                     Surface(
                         Modifier.fillMaxWidth(),
@@ -7710,22 +7759,6 @@ private fun RadioPointDetailsSheet(
                                 )
                                 Text(
                                     "В наблюдениях нет сохранённых координат. Центр появится после записи точки с доступной геопозицией.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
-                            if (point.type == "wifi") {
-                                OutlinedButton(
-                                    onClick = onConfirmWifiObservation,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Icon(Icons.Outlined.MyLocation, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Подтвердить наблюдение здесь")
-                                }
-                                Text(
-                                    "Сохранится координата места, где телефон видит эту сеть. Координата роутера не будет изменена.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
