@@ -62,7 +62,7 @@ internal data class CellIntelligenceMemoryStats(
     val estimatedBytes: Long,
     val budgetBytes: Long
 ) {
-    val estimatedMegabytes: Int get() = ((estimatedBytes + 1L.MIB - 1L) / 1L.MIB).toInt()
+    val estimatedMegabytes: Int get() = ((estimatedBytes + 1_048_575L) / 1_048_576L).toInt()
     val budgetMegabytes: Int get() = (budgetBytes / (1024L * 1024L)).toInt()
 }
 
