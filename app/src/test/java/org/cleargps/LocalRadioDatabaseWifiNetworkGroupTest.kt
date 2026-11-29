@@ -149,6 +149,32 @@ class LocalRadioDatabaseWifiNetworkGroupTest {
     }
 
     @Test
+    fun transmitterGroundTruthIsStoredSeparatelyFromCalculatedRadioPosition() {
+        database.recordScan(
+            listOf(RadioSignal("wifi", "aa:bb:cc:00:00:31", -51, 2412, "Router")),
+            reference = null,
+            estimate = null,
+            mode = "test",
+            wifiCount = 1,
+            cellCount = 0,
+            bleCount = 0,
+            shouldRecord = true
+        )
+        val point = database.findWifiPointByIdentifier("aa:bb:cc:00:00:31")!!
+
+        val saved = database.saveTransmitterGroundTruth(point.id, 55.751244, 37.618423)
+
+        assertNotNull(saved)
+        assertEquals(55.751244, saved!!.latitude, 0.000001)
+        assertEquals(37.618423, saved.longitude, 0.000001)
+        assertNull(database.findPoint(point.id)!!.latitude)
+        val restored = database.getTransmitterGroundTruth(point.id)
+        assertNotNull(restored)
+        assertEquals(saved.latitude, restored!!.latitude, 0.000001)
+        assertEquals(saved.longitude, restored.longitude, 0.000001)
+    }
+
+    @Test
     fun groupingRejectsCellAndBleRecords() {
         database.recordScan(
             listOf(
