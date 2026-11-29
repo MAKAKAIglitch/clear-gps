@@ -369,7 +369,7 @@ class RadioGeolocationRepository(private val context: Context) {
             beaconSourceEnabled &&
             !safeMode &&
             !preferredPositionBlocked &&
-            preferredPosition == null &&
+            (preferredPosition == null || mode == "radio" || mode == "radio_obd2") &&
             localEstimateWithFreshness == null &&
             selectedCellCatalogueEstimate == null &&
             beaconRequest.canLookup() &&
