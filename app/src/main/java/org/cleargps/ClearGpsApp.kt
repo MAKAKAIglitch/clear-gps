@@ -85,6 +85,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
@@ -4400,7 +4401,6 @@ fun ClearGpsApp(
                             }
                         }
                     },
-                    onConfirmWifiObservation = { },
                     },
                     onConfirmWifiCandidate = { candidateId ->
                         val current = selectedMapPoint
@@ -7549,7 +7549,6 @@ private fun RadioPointDetailsSheet(
     wifiNetworkCandidates: List<WifiNetworkCandidate>,
     onDismiss: () -> Unit,
     onSetTransmitterLocation: () -> Unit,
-    onConfirmWifiObservation: () -> Unit,
     onConfirmWifiCandidate: (Long) -> Unit,
     onRemoveWifiNetworkGroup: () -> Unit,
     onOpenWifiNetworkMember: (Long) -> Unit,
