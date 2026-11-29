@@ -4901,7 +4901,7 @@ private fun MapScreenPanel(
     ) {
         Text("Карта и объекты", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            "$visibleRadioLayers из 3 радиослоёв включено · " +
+            "$visibleRadioLayers из 2 слоёв наблюдений включено · " +
                 (if (layerVisibility.showRiskZones) "зоны видимы" else "зоны скрыты") +
                 " · " + (if (layerVisibility.showPositionCenters) "центры видимы" else "центры скрыты"),
             style = MaterialTheme.typography.bodySmall,
@@ -5093,12 +5093,9 @@ private fun MapLayersBottomSheet(
                 }
             }
             Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Радиоточки из локальной базы", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Наблюдения Wi-Fi и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
                 onVisibilityChange(visibility.copy(showWifiPoints = it))
-            }
-            MapLayerToggleRow("Сотовые сети", "Фиолетовые точки и кластеры.", visibility.showCellPoints) {
-                onVisibilityChange(visibility.copy(showCellPoints = it))
             }
             MapLayerToggleRow("Bluetooth LE", "Янтарные точки и кластеры.", visibility.showBlePoints) {
                 onVisibilityChange(visibility.copy(showBlePoints = it))
@@ -5128,7 +5125,7 @@ private fun MapLayersBottomSheet(
             }
             MapLayerToggleRow(
                 "Физические площадки",
-                "$cellSiteCount сохранённых групп сот. Синий маркер — расчётная площадка, оранжевые точки — найденные в OSM сооружения, ещё не подтверждённые как конкретная сота; полупрозрачный круг — погрешность.",
+                "$cellSiteCount сохранённых групп сот. Каждый синий маркер стоит в расчётном центре площадки, полупрозрачный круг показывает её погрешность; оранжевые точки — найденные в OSM сооружения, ещё не подтверждённые как конкретная сота. Отдельные GPS-наблюдения сотовых сетей на основной карте скрыты.",
                 visibility.showCellSites
             ) {
                 onVisibilityChange(visibility.copy(showCellSites = it))
