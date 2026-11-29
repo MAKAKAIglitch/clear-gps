@@ -235,6 +235,7 @@ private enum class MapThemeMode(val key: String, val title: String) {
 private enum class MapSourceMode(val key: String, val title: String) {
     ONLINE("online", "Схема (OpenFreeMap)"),
     SATELLITE("satellite", "Спутник (Esri)"),
+    HYBRID("hybrid", "Гибрид (Esri)"),
     OFFLINE("offline", "Офлайн-холст")
 }
 
@@ -2900,8 +2901,11 @@ fun ClearGpsApp(
         mapController.setDarkMode(mapIsDark)
     }
     LaunchedEffect(mapSourceMode) {
-        mapController.setOfflineMode(mapSourceMode == MapSourceMode.OFFLINE)
-        mapController.setSatelliteMode(mapSourceMode == MapSourceMode.SATELLITE)
+        mapController.setBaseMapMode(
+            offline = mapSourceMode == MapSourceMode.OFFLINE,
+            satellite = mapSourceMode == MapSourceMode.SATELLITE,
+            hybrid = mapSourceMode == MapSourceMode.HYBRID
+        )
     }
     LaunchedEffect(showRadioPointsOnMap, positionMode.gpsOnly) {
         // Keep the user's layer visibility unchanged when a details sheet is opened;
@@ -4310,7 +4314,9 @@ fun ClearGpsApp(
                     dark = mapIsDark,
                     sourceMode = mapSourceMode,
                     onClick = {
-                        val attributionUrl = if (mapSourceMode == MapSourceMode.SATELLITE) {
+                        val attributionUrl = if (mapSourceMode == MapSourceMode.SATELLITE ||
+                            mapSourceMode == MapSourceMode.HYBRID
+                        ) {
                             "https://www.esri.com/en-us/legal/terms/full-master-agreement"
                         } else "https://www.openstreetmap.org/copyright"
                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attributionUrl))) } catch (_: Exception) { }
@@ -5195,7 +5201,8 @@ private fun MapLayersBottomSheet(
                         Text(
                             when (item) {
                                 MapSourceMode.ONLINE -> "Обычная схема с дорогами, подписями и объектами."
-                                MapSourceMode.SATELLITE -> "Спутниковые тайлы Esri World Imagery; для загрузки нужен интернет."
+                                MapSourceMode.SATELLITE -> "Чистые спутниковые снимки Esri World Imagery."
+                                MapSourceMode.HYBRID -> "Спутник с дорогами, названиями мест и границами Esri."
                                 MapSourceMode.OFFLINE -> "Пустой офлайн-холст без внешних запросов тайлов."
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -8432,9 +8439,12 @@ private fun SettingsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, fontWeight = FontWeight.Medium)
                                 Text(
-                                    if (item == MapSourceMode.ONLINE)
-                                        "Дороги и подписи доступны онлайн; сервер видит IP и область карты."
-                                    else "Без внешних тайлов: фон пустой, локальные точки остаются видны.",
+                                    when (item) {
+                                        MapSourceMode.ONLINE -> "Схема OpenFreeMap; сервер тайлов видит IP и область карты."
+                                        MapSourceMode.SATELLITE -> "Спутниковые снимки Esri без подписей; нужен интернет."
+                                        MapSourceMode.HYBRID -> "Спутник Esri с дорогами и подписями; нужны онлайн-тайлы."
+                                        MapSourceMode.OFFLINE -> "Без внешних тайлов: фон пустой, локальные точки остаются видны."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -9182,9 +9192,13 @@ private fun MapAttribution(
     sourceMode: MapSourceMode,
     onClick: () -> Unit
 ) {
-    val attribution = if (sourceMode == MapSourceMode.SATELLITE) {
-        "Sources: Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS, AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo, GIS User Community"
-    } else "OpenFreeMap · OpenMapTiles · © OpenStreetMap"
+    val attribution = when (sourceMode) {
+        MapSourceMode.SATELLITE ->
+            "Imagery: Esri, Maxar, Earthstar Geographics, GIS User Community"
+        MapSourceMode.HYBRID ->
+            "Esri World Imagery · Transportation · Boundaries and Places"
+        else -> "OpenFreeMap · OpenMapTiles · © OpenStreetMap"
+    }
     Surface(modifier = modifier, shape = RoundedCornerShape(9.dp),
         color = (if (dark) Color(0xFF222631) else Color.White).copy(alpha = 0.92f), shadowElevation = 2.dp, onClick = onClick) {
         Text(attribution, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
