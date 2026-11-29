@@ -2,7 +2,7 @@ package org.cleargps.cell
 
 /** GSM/2G-only profile. Uses GSM RSSI; timing advance stays in native symbol units. */
 object GsmCellCentroidProfile {
-    const val PROFILE_ID = "cell-gsm-2g-centroid"
+    const val PROFILE_ID = "cell-gsm-2g-centroid-v2-signal-balanced"
     private const val RSSI_MIN_DBM = -113.0
     private const val RSSI_MAX_DBM = -51.0
 
