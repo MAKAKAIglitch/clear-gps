@@ -836,6 +836,14 @@ class ClearGpsMapController {
         renderRadioPoints()
     }
 
+    fun focusCellSites() {
+        fitCoordinates(
+            cellSites.map { site -> MapCoordinate(site.latitude, site.longitude) },
+            paddingPx = 56,
+            durationMs = CAMERA_FIT_ANIMATION_DURATION_MS
+        )
+    }
+
     fun focusPrimary() {
         val point = primaryLocation ?: calculatedLocation ?: manualAnchor?.let { MapCoordinate(it.latitude, it.longitude) }
         if (point != null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), 16.0))
