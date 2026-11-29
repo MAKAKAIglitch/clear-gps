@@ -8207,11 +8207,11 @@ private fun SettingsScreen(
     fun openSearchTarget(target: String) {
         when (target) {
             "status" -> { showStatusTab = true; showCapabilitiesTab = false }
-            "privacy" -> { showStatusTab = false; showCapabilitiesTab = false; showPrivacyOptions = true }
-            "map" -> showMapOptions = true
-            "radio" -> showRadioOptions = true
             "device" -> { showStatusTab = false; showCapabilitiesTab = true }
-            "advanced" -> showAdvancedOptions = true
+            "privacy" -> { showStatusTab = false; showCapabilitiesTab = false; showPrivacyOptions = true }
+            "map" -> { showStatusTab = false; showCapabilitiesTab = false; showMapOptions = true }
+            "radio" -> { showStatusTab = false; showCapabilitiesTab = false; showRadioOptions = true }
+            "advanced" -> { showStatusTab = false; showCapabilitiesTab = false; showAdvancedOptions = true }
             "diagnostics" -> { showStatusTab = false; showCapabilitiesTab = false; showDiagnosticOptions = true }
             "vibration" -> { showStatusTab = false; showCapabilitiesTab = false; showVibrationOptions = true }
         }
@@ -8366,6 +8366,7 @@ private fun SettingsScreen(
                                                     "map" -> "Карта и оформление"
                                                     "radio" -> "Радиопоиск и частота фикса"
                                                     "device" -> "Возможности"
+                                                    "vibration" -> "Вибрация"
                                                     "advanced" -> "Дополнительно и данные"
                                                     else -> "Прочее и диагностика"
                                                 },
