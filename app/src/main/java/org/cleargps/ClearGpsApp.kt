@@ -4499,9 +4499,9 @@ fun ClearGpsApp(
         val truth = selectedTransmitterGroundTruth!!
         val center = selectedPointCenter
         val siteEstimate = selectedCellSite?.takeIf { truth.radioType == "cell-site" }
-        val centerLatitude = center?.latitude ?: siteEstimate?.latitude
-        val centerLongitude = center?.longitude ?: siteEstimate?.longitude
-        val centerAccuracy = center?.accuracyMeters ?: siteEstimate?.uncertaintyMeters
+        val centerLatitude = siteEstimate?.latitude ?: center?.latitude
+        val centerLongitude = siteEstimate?.longitude ?: center?.longitude
+        val centerAccuracy = siteEstimate?.uncertaintyMeters ?: center?.accuracyMeters
         val centerSamples = center?.sampleCount
         val distanceMeters = if (centerLatitude != null && centerLongitude != null) {
             val result = FloatArray(1)
@@ -4514,7 +4514,7 @@ fun ClearGpsApp(
             title = { Text("Эталонное место передатчика") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Тип: " + if (truth.radioType == "wifi") "Wi‑Fi" else "Сотовый передатчик")
+                    Text("Тип: " + when (truth.radioType) { "wifi" -> "Wi‑Fi"; "cell-site" -> "Сотовая площадка"; else -> "Сотовая вышка" })
                     Text("Идентификатор: " + truth.identifier)
                     Text("Эталон: " + String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude))
                     if (centerLatitude != null && centerLongitude != null) {
@@ -4543,7 +4543,7 @@ fun ClearGpsApp(
                             put("distance_to_ground_truth_meters", distanceMeters)
                         })
                         put("created_at", truth.createdAt)
-                        if (selectedPointObservations.isNotEmpty()) put("observations", org.json.JSONArray().apply {
+                        if (siteEstimate == null && selectedPointObservations.isNotEmpty()) put("observations", org.json.JSONArray().apply {
                             selectedPointObservations.take(200).forEach { observation ->
                                 put(org.json.JSONObject().apply {
                                     put("observed_at", observation.observedAt)
