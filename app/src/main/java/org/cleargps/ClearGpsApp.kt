@@ -478,6 +478,7 @@ fun ClearGpsApp(
     var searchQuery by remember { mutableStateOf("") }
     var pointTypeFilter by remember { mutableStateOf(RadioPointTypeFilter.ALL) }
     var selectedMapPoint by remember { mutableStateOf<RadioPointRecord?>(null) }
+    var selectedMapLocation by remember { mutableStateOf<Pair<MapCoordinate, Double?>?>(null) }
     var selectedCellSite by remember { mutableStateOf<CellSiteRecord?>(null) }
     var showCellSiteDetails by remember { mutableStateOf(false) }
     var cellSiteLatitudeText by remember { mutableStateOf("") }
@@ -2998,6 +2999,7 @@ fun ClearGpsApp(
     // Lightweight callback assignments keep handlers fresh without triggering map rendering.
     SideEffect {
         mapController.onRadioPointsTap = { pointIds -> openRadioPointsAtMap(pointIds) }
+        mapController.onPrimaryLocationTap = { coordinate, accuracy -> selectedMapLocation = coordinate to accuracy }
         mapController.onRadioPointTap = { pointId -> openRadioPointDetails(pointId) }
         mapController.onObservationTap = { observationId ->
             selectedObservationId = observationId
@@ -4374,6 +4376,28 @@ fun ClearGpsApp(
                     wifiNetworkGroup = selectedWifiNetworkGroup,
                     wifiNetworkCandidates = selectedWifiNetworkCandidates,
                     onDismiss = { closeRadioPointDetails() },
+                    onConfirmWifiObservation = {
+                        val current = selectedMapPoint
+                        val coordinate = displayCoordinate
+                        if (current == null || current.type != "wifi" || coordinate == null) {
+                            Toast.makeText(context, "Нет доступных координат местоположения для подтверждения.", Toast.LENGTH_LONG).show()
+                        } else {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.confirmWifiObservation(
+                                        current.id, coordinate.latitude, coordinate.longitude,
+                                        (displayAccuracy ?: 50.0).coerceIn(1.0, 10_000.0)
+                                    )
+                                }
+                                if (saved) {
+                                    Toast.makeText(context, "Подтверждённое наблюдение Wi‑Fi сохранено локально.", Toast.LENGTH_SHORT).show()
+                                    openRadioPointDetails(current.id)
+                                } else {
+                                    Toast.makeText(context, "Для этой сети уже есть недавнее подтверждение или запись не удалась.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    },
                     onConfirmWifiCandidate = { candidateId ->
                         val current = selectedMapPoint
                         if (current != null) scope.launch {
@@ -4431,6 +4455,52 @@ fun ClearGpsApp(
                 }
             )
         }
+    if (selectedMapLocation != null) {
+        val selected = selectedMapLocation!!
+        AlertDialog(
+            onDismissRequest = { selectedMapLocation = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Сведения о местоположении") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Координаты: " + String.format(Locale.US, "%.6f, %.6f", selected.first.latitude, selected.first.longitude))
+                    Text("Точность: " + (selected.second?.let { "±" + it.toInt() + " м" } ?: "неизвестна"))
+                    Text("Источник: " + primarySource)
+                    Text("Режим: " + positionMode.key)
+                    Text(
+                        "Подтверждение сохранит отдельные наблюдения всех недавно обнаруженных Wi‑Fi, Bluetooth LE и сотовых сетей в этой точке. Координаты самих передатчиков не будут переписаны.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val count = withContext(Dispatchers.IO) {
+                            database.confirmCurrentLocationForRecentRadios(
+                                selected.first.latitude,
+                                selected.first.longitude,
+                                (selected.second ?: 50.0).coerceIn(1.0, 10_000.0)
+                            )
+                        }
+                        selectedMapLocation = null
+                        refreshLocalUi()
+                        Toast.makeText(
+                            context,
+                            if (count > 0) "Сохранено подтверждённых наблюдений: $count"
+                            else "Нет недавно обнаруженных сетей для обучения. Сначала выполни радиосканирование.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text("Подтвердить, что я здесь") }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedMapLocation = null }) { Text("Закрыть") }
+            }
+        )
+    }
+
     if (pointToEdit != null) {
         PointEditDialog(pointToEdit!!, onDismiss = { pointToEdit = null }, onSave = { label, ssid, notes, lat, lon, accuracy ->
             val saved = database.updatePoint(pointToEdit!!.id, label, ssid, notes, lat, lon, accuracy)
@@ -7442,6 +7512,7 @@ private fun RadioPointDetailsSheet(
     wifiNetworkGroup: WifiNetworkGroupRecord?,
     wifiNetworkCandidates: List<WifiNetworkCandidate>,
     onDismiss: () -> Unit,
+    onConfirmWifiObservation: () -> Unit,
     onConfirmWifiCandidate: (Long) -> Unit,
     onRemoveWifiNetworkGroup: () -> Unit,
     onOpenWifiNetworkMember: (Long) -> Unit,
@@ -7639,6 +7710,22 @@ private fun RadioPointDetailsSheet(
                                 )
                                 Text(
                                     "В наблюдениях нет сохранённых координат. Центр появится после записи точки с доступной геопозицией.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                            if (point.type == "wifi") {
+                                OutlinedButton(
+                                    onClick = onConfirmWifiObservation,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Outlined.MyLocation, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Подтвердить наблюдение здесь")
+                                }
+                                Text(
+                                    "Сохранится координата места, где телефон видит эту сеть. Координата роутера не будет изменена.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
