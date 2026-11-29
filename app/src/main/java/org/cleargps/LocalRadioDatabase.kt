@@ -4108,6 +4108,119 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return result
     }
 
+    /**
+     * Adds a user-confirmed receiver-location sample for radios seen recently.
+     * Coordinates are stored on radio_observations only; transmitter coordinates in
+     * radio_points are deliberately left untouched.
+     */
+    fun confirmCurrentLocationForRecentRadios(
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double,
+        lookbackMillis: Long = 5 * 60 * 1_000L
+    ): Int {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0 ||
+            !accuracyMeters.isFinite() || accuracyMeters !in 1.0..10_000.0
+        ) return 0
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        val cutoff = now - lookbackMillis.coerceIn(30_000L, 15 * 60 * 1_000L)
+        var inserted = 0
+        db.beginTransaction()
+        try {
+            val sourceId = ensureLocalSource(db)
+            data class RecentRadio(
+                val type: String,
+                val identifier: String,
+                val rssi: Int,
+                val frequency: Int
+            )
+            val recent = ArrayList<RecentRadio>()
+            db.rawQuery(
+                "SELECT radio_type, identifier, last_rssi, frequency FROM radio_points " +
+                    "WHERE last_seen >= ? AND radio_type IN ('wifi', 'cell', 'ble') " +
+                    "ORDER BY last_seen DESC LIMIT 1000",
+                arrayOf(cutoff.toString())
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    recent.add(
+                        RecentRadio(
+                            cursor.getString(0),
+                            cursor.getString(1),
+                            cursor.getInt(2),
+                            cursor.getInt(3)
+                        )
+                    )
+                }
+            }
+            recent.forEach { radio ->
+                val alreadyConfirmed = db.rawQuery(
+                    "SELECT 1 FROM radio_observations WHERE radio_type = ? AND identifier = ? " +
+                        "AND position_source = 'user-confirmed' AND observed_at >= ? LIMIT 1",
+                    arrayOf(radio.type, radio.identifier, (now - 2 * 60 * 1_000L).toString())
+                ).use { it.moveToFirst() }
+                if (!alreadyConfirmed && insertObservationIfAbsent(
+                        db, radio.type, radio.identifier, now, latitude, longitude, accuracyMeters,
+                        radio.rssi, radio.frequency, "user-confirmed", sourceId
+                    )
+                ) inserted++
+            }
+            if (inserted > 0) {
+                pruneObservations(db, observationRetentionLimit())
+                prunePassiveObservations(db)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return inserted
+    }
+
+    /** Adds a confirmed "this Wi-Fi network was visible here" sample, not a router location. */
+    fun confirmWifiObservation(
+        pointId: Long,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double
+    ): Boolean {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0 ||
+            !accuracyMeters.isFinite() || accuracyMeters !in 1.0..10_000.0
+        ) return false
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        var inserted = false
+        db.beginTransaction()
+        try {
+            val point = findPoint(db, "wifi", db.rawQuery(
+                "SELECT identifier FROM radio_points WHERE id = ? AND radio_type = 'wifi'",
+                arrayOf(pointId.toString())
+            ).use { if (it.moveToFirst()) it.getString(0) else null } ?: return false)
+                ?: return false
+            val alreadyConfirmed = db.rawQuery(
+                "SELECT 1 FROM radio_observations WHERE radio_type = 'wifi' AND identifier = ? " +
+                    "AND position_source = 'user-confirmed' AND observed_at >= ? LIMIT 1",
+                arrayOf(point.identifier, (now - 2 * 60 * 1_000L).toString())
+            ).use { it.moveToFirst() }
+            if (!alreadyConfirmed) {
+                val sourceId = ensureLocalSource(db)
+                inserted = insertObservationIfAbsent(
+                    db, "wifi", point.identifier, now, latitude, longitude, accuracyMeters,
+                    point.rssi, point.frequency, "user-confirmed", sourceId
+                )
+                if (inserted) {
+                    pruneObservations(db, observationRetentionLimit())
+                    prunePassiveObservations(db)
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return inserted
+    }
+
     fun findPoint(id: Long): RadioPointRecord? = readableDatabase.rawQuery(
         "SELECT * FROM radio_points WHERE id = ?", arrayOf(id.toString())
     ).use { if (it.moveToFirst()) it.toRadioPoint() else null }
