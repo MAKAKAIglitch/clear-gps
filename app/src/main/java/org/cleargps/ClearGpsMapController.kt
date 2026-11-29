@@ -377,6 +377,12 @@ class ClearGpsMapController {
             }
             .take(MAX_CELL_SITES_ON_MAP)
             .toList()
+        if (!cameraInitialized && mapReady) {
+            cellSites.firstOrNull()?.let { site ->
+                map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(site.latitude, site.longitude), 14.0))
+                cameraInitialized = true
+            }
+        }
         renderCellSites()
     }
 
@@ -818,7 +824,7 @@ class ClearGpsMapController {
                 it.latitude!! in -90.0..90.0 && it.longitude!! in -180.0..180.0
         }.take(maxRadioPoints).toList()
         if (!cameraInitialized && mapReady) {
-            val first = radioPoints.firstOrNull()
+            val first = radioPoints.firstOrNull { !it.type.equals("cell", ignoreCase = true) }
             if (first != null) {
                 map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(first.latitude!!, first.longitude!!), 14.0))
                 cameraInitialized = true
