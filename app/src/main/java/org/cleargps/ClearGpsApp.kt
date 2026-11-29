@@ -4774,7 +4774,13 @@ fun ClearGpsApp(
                 },
                 cellSiteCount = cellSiteRecords.size,
                 cellSectorCount = cellSiteSectorRecords.size,
-                onFocusCellSites = { mapController.focusCellSites() },
+                onFocusCellSites = {
+                    val nextVisibility = mapLayerVisibility.copy(showCellSites = true)
+                    mapLayerVisibility = nextVisibility
+                    MapLayerPreferences.save(prefs, nextVisibility)
+                    mapController.setLayerVisibility(nextVisibility)
+                    mapController.focusCellSites()
+                },
                 cellSiteCalculationBusy = cellSiteCalculationBusy,
                 onRecalculateCellSites = {
                     if (!cellSiteCalculationBusy) scope.launch {
