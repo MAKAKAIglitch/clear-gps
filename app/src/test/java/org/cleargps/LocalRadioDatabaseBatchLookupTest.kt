@@ -240,8 +240,10 @@ class LocalRadioDatabaseBatchLookupTest {
 
         val estimate = evaluation.estimate
         assertNotNull(estimate)
-        assertEquals(3, estimate!!.matchedCount)
-        assertEquals(setOf("wifi", "ble"), estimate.matchedRadioTypes)
+        // The fallback now reports the independently selected Wi-Fi band profile only.
+        // BLE and cell remain available to diagnostics, but are not blended into this centroid.
+        assertEquals(2, estimate!!.matchedCount)
+        assertEquals(setOf("wifi"), estimate.matchedRadioTypes)
         assertTrue(estimate.accuracyMeters > 0.0)
 
         // The compatibility entry points must produce the same result as the combined pass.
@@ -269,7 +271,7 @@ class LocalRadioDatabaseBatchLookupTest {
     }
 
     @Test
-    fun evaluationPreservesLegacyDifferentMacStringFormsForEstimateButCountsOneRadio() {
+    fun evaluationKeepsWifiMacAliasesForWifiEstimateButCountsOneRadioInDiagnostics() {
         val sourceId = database.listRadioSources().single { it.kind == "local" }.id
         val now = System.currentTimeMillis()
         insertPoint(
@@ -302,11 +304,12 @@ class LocalRadioDatabaseBatchLookupTest {
 
         assertEquals(2, evaluation.matchCounts.knownRadios)
         assertEquals(2, evaluation.matchCounts.usableCoordinateRadios)
-        // The legacy estimator counted both stored string forms; the diagnostics path
-        // continued to regard them as one normalized radio identity.
+        // Estimation retains both distinct observed MAC string forms in the Wi-Fi profile;
+        // diagnostics normalize them to one radio identity.
         assertEquals(3, evaluation.candidateSignalCount)
         assertNotNull(evaluation.estimate)
-        assertEquals(3, evaluation.estimate!!.matchedCount)
+        assertEquals(2, evaluation.estimate!!.matchedCount)
+        assertEquals(setOf("wifi"), evaluation.estimate!!.matchedRadioTypes)
     }
 
     @Test
