@@ -132,9 +132,7 @@ internal object CellCentroidGeometry {
         // Cap work without letting lexicographically early sites consume the entire sample.
         // First retain the strongest candidate in each spatial cell, then fill remaining slots
         // by evidence weight. This preserves geographic diversity under large catalogues.
-        val selectionOrigin = deduplicated.maxWithOrNull(
-            compareBy<Candidate> { it.weight }.thenBy { it.anchor.identity.stableKey }
-        ) ?: return null
+        val selectionOrigin = spatialOrigin(deduplicated) ?: return null
         val spatialRepresentatives = deduplicated
             .groupBy { spatialKey(it, selectionOrigin, config.spatialBalanceCellMeters) }
             .values
@@ -188,7 +186,7 @@ internal object CellCentroidGeometry {
             inlierRatio < config.minimumInlierWeightRatio
         ) return null
 
-        val buckets = spatialBuckets(inliers, seed, config.spatialBalanceCellMeters)
+        val buckets = spatialBuckets(inliers, config.spatialBalanceCellMeters)
         if (buckets.isEmpty()) return null
         val bucketWeight = buckets.sumOf { it.weight }
         if (!bucketWeight.isFinite() || bucketWeight <= 0.0) return null
@@ -239,9 +237,10 @@ internal object CellCentroidGeometry {
 
     private fun spatialBuckets(
         candidates: List<Candidate>,
-        origin: Candidate,
         cellMeters: Double
-    ): List<SpatialBucket> = candidates
+    ): List<SpatialBucket> {
+        val origin = spatialOrigin(candidates) ?: return emptyList()
+        return candidates
         .groupBy { spatialKey(it, origin, cellMeters) }
         .values
         .mapNotNull { bucket ->
@@ -260,6 +259,39 @@ internal object CellCentroidGeometry {
             SpatialBucket(centre.first, centre.second, balancedWeight, uncertaintySquared)
         }
         .sortedWith(compareBy<SpatialBucket> { it.latitude }.thenBy { it.longitude })
+    }
+
+    /**
+     * Anchor the grid on the spatial median, not the strongest signal point. This avoids
+     * moving grid boundaries when one high-RSSI outlier is present and splitting a dense
+     * low-spread group across adjacent cells.
+     */
+    private fun spatialOrigin(candidates: List<Candidate>): Candidate? {
+        if (candidates.isEmpty()) return null
+        val medianLatitude = median(candidates.map { it.anchor.latitude })
+        val referenceLongitude = candidates.first().anchor.longitude
+        val medianLongitude = normalizeLongitude(
+            median(candidates.map {
+                referenceLongitude + normalizeLongitude(it.anchor.longitude - referenceLongitude)
+            })
+        )
+        return candidates.minWithOrNull(
+            compareBy<Candidate> {
+                distanceMeters(
+                    medianLatitude, medianLongitude,
+                    it.anchor.latitude, it.anchor.longitude
+                )
+            }.thenBy { it.anchor.identity.stableKey }
+        )
+    }
+
+    private fun median(values: List<Double>): Double {
+        val sorted = values.sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 0) {
+            (sorted[middle - 1] + sorted[middle]) / 2.0
+        } else sorted[middle]
+    }
 
     private fun spatialKey(
         candidate: Candidate,
