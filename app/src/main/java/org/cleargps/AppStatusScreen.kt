@@ -21,7 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,6 +66,7 @@ internal fun AppStatusScreen(
     mapSourceTitle: String,
     cellMemoryModeTitle: String
 ) {
+    var refreshRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val fineLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
@@ -79,11 +85,15 @@ internal fun AppStatusScreen(
     val safeMode = CrashLoopGuard.isSafeModeActive(context)
     val backgroundDecision = PowerPolicy.optionalBackgroundDecision(context)
     val colors = MaterialTheme.colorScheme
+    @Suppress("UNUSED_VARIABLE") val refreshedAt = refreshRevision
     val lastScanText = if (lastScanAt > 0L) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastScanAt))
     } else "Ещё не выполнялось"
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { refreshRevision += 1 }) { Text("Обновить статусы") }
+        }
         StatusGroup(title = "Общая готовность") {
             StatusLine(
                 "Режим положения", positionModeTitle,
