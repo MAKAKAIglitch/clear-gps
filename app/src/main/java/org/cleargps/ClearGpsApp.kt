@@ -85,7 +85,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
@@ -3031,22 +3030,28 @@ fun ClearGpsApp(
         mapController.onMapTap = { latitude, longitude ->
             when (mapTapMode) {
                 MapTapMode.PLACE_TRANSMITTER -> {
-                    val cellSiteId = pendingTransmitterCellSiteId
-                    val saved = if (cellSiteId != null) {
-                        selectedCellSite?.takeIf { it.id == cellSiteId }?.let {
-                            database.saveCellSiteGroundTruth(cellSiteId, it.stableKey, latitude, longitude)
-                        }
-                    } else {
-                        pendingTransmitterPointId?.let { database.saveTransmitterGroundTruth(it, latitude, longitude) }
+                    val cellSite = pendingTransmitterCellSiteId?.let { id ->
+                        selectedCellSite?.takeIf { it.id == id }
                     }
+                    val pointId = pendingTransmitterPointId
+                    val coordinate = MapCoordinate(latitude, longitude)
                     pendingTransmitterPointId = null
                     pendingTransmitterCellSiteId = null
                     mapTapMode = MapTapMode.NONE
-                    if (saved != null) {
-                        selectedTransmitterGroundTruth = saved
-                        mapController.focus(MapCoordinate(latitude, longitude), 17.0)
-                    } else {
-                        Toast.makeText(context, "Не удалось сохранить эталонную координату передатчика.", Toast.LENGTH_LONG).show()
+                    scope.launch {
+                        val saved = withContext(Dispatchers.IO) {
+                            if (cellSite != null) {
+                                database.saveCellSiteGroundTruth(cellSite.id, cellSite.stableKey, latitude, longitude)
+                            } else {
+                                pointId?.let { database.saveTransmitterGroundTruth(it, latitude, longitude) }
+                            }
+                        }
+                        if (saved != null) {
+                            selectedTransmitterGroundTruth = saved
+                            mapController.focus(coordinate, 17.0)
+                        } else {
+                            Toast.makeText(context, "Не удалось сохранить эталонную координату передатчика.", Toast.LENGTH_LONG).show()
+                        }
                     }
                     true
                 }
@@ -4539,6 +4544,28 @@ fun ClearGpsApp(
                             put("distance_to_ground_truth_meters", distanceMeters)
                         })
                         put("created_at", truth.createdAt)
+                        if (selectedPointObservations.isNotEmpty()) put("observations", org.json.JSONArray().apply {
+                            selectedPointObservations.take(200).forEach { observation ->
+                                put(org.json.JSONObject().apply {
+                                    put("observed_at", observation.observedAt)
+                                    put("latitude", observation.latitude)
+                                    put("longitude", observation.longitude)
+                                    put("accuracy_meters", observation.accuracyMeters)
+                                    put("rssi_dbm", observation.rssi)
+                                    put("frequency_mhz", observation.frequency)
+                                    put("position_source", observation.positionSource)
+                                })
+                            }
+                        })
+                        if (siteEstimate != null) put("cell_members", org.json.JSONArray().apply {
+                            siteEstimate.members.forEach { member ->
+                                put(org.json.JSONObject().apply {
+                                    put("rat", member.technology.token)
+                                    put("mcc", member.mcc); put("mnc", member.mnc)
+                                    put("area_code", member.areaCode); put("cell_id", member.cellId)
+                                })
+                            }
+                        })
                     }.toString(2)
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     if (clipboard != null) {
@@ -4845,7 +4872,7 @@ fun ClearGpsApp(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Icon(Icons.Outlined.Place, contentDescription = null)
+                            Icon(Icons.Outlined.LocationOn, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text("Указать эталонное физическое место")
                         }
