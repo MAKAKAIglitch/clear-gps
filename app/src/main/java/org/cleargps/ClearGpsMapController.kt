@@ -107,6 +107,7 @@ class ClearGpsMapController {
     private var viewportBottomPaddingPx = 0
     private var darkMode = false
     private var offlineMode = false
+    private var satelliteMode = false
     private var showRadioPoints = true
     private val maxRadioPoints = RadioMapPointLimitPolicy.MAX_LIMIT
     var onMapTap: ((Double, Double) -> Boolean)? = null
@@ -422,13 +423,23 @@ class ClearGpsMapController {
         if (map != null) applyStyle()
     }
 
+    fun setSatelliteMode(satellite: Boolean) {
+        if (satelliteMode == satellite) return
+        satelliteMode = satellite
+        if (map != null) applyStyle()
+    }
+
     private fun applyStyle() {
         val mapObject = map ?: return
         mapReady = false
         val background = if (darkMode) "#101318" else "#F5F3EE"
         val offlineStyle = """{"version":8,"name":"Clear GPS private offline canvas","sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"$background"}}]}"""
-        val builder = if (offlineMode) Style.Builder().fromJson(offlineStyle) else
-            Style.Builder().fromUri(if (darkMode) DARK_STYLE_URI else LIGHT_STYLE_URI)
+        val satelliteStyle = """{"version":8,"name":"Clear GPS Esri World Imagery","sources":{"esri-world-imagery":{"type":"raster","tiles":["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"attribution":"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community"}},"layers":[{"id":"esri-world-imagery-layer","type":"raster","source":"esri-world-imagery"}]}"""
+        val builder = when {
+            offlineMode -> Style.Builder().fromJson(offlineStyle)
+            satelliteMode -> Style.Builder().fromJson(satelliteStyle)
+            else -> Style.Builder().fromUri(if (darkMode) DARK_STYLE_URI else LIGHT_STYLE_URI)
+        }
         mapObject.setStyle(builder) { style ->
             if (map !== mapObject) return@setStyle
             installLayers(style)
