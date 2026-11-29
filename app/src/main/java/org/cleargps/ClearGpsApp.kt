@@ -2,6 +2,7 @@ package org.cleargps
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -190,6 +191,7 @@ private const val RADIO_POINT_LIST_LIMIT = 5_000
 private const val KEY_DATABASE_POINT_SORT_FIELD = "database_point_sort_field"
 private const val KEY_DATABASE_POINT_SORT_DESCENDING = "database_point_sort_descending"
 private const val KEY_DATABASE_POINT_MIN_SIGHTINGS = "database_point_min_sightings"
+private const val KEY_CELL_INTELLIGENCE_MEMORY_MODE = "cell_intelligence_memory_mode"
 private enum class DatabaseDataSource(val key: String, val title: String) {
     LOCAL("local", "Локальная"),
     PASSIVE("passive", "Пассивная запись"),
@@ -316,7 +318,18 @@ fun ClearGpsApp(
     var hapticsIntensity by remember { mutableStateOf(premiumHaptics.intensity()) }
     val repository = remember { RadioGeolocationRepository(context.applicationContext) }
     val database = remember { LocalRadioDatabase(context.applicationContext) }
-    val radioRepository = remember { RadioRepository(database) }
+    val memoryClassMb = remember {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.memoryClass ?: 256
+    }
+    val cellMemoryCache = remember { CellIntelligenceMemoryCache(database, memoryClassMb) }
+    val radioRepository = remember { RadioRepository(database, cellMemoryCache) }
+    var cellMemoryMode by remember {
+        mutableStateOf(CellIntelligenceMemoryMode.fromKey(prefs.getString(KEY_CELL_INTELLIGENCE_MEMORY_MODE, null)))
+    }
+    LaunchedEffect(cellMemoryMode) {
+        prefs.edit().putString(KEY_CELL_INTELLIGENCE_MEMORY_MODE, cellMemoryMode.key).apply()
+        withContext(Dispatchers.IO) { radioRepository.warmCellIntelligenceMemoryCache(cellMemoryMode) }
+    }
     val refinementCoordinator = remember { RadioRefinementCoordinator(context.applicationContext) }
     val refinementSettingsPrefs = remember {
         context.getSharedPreferences(RadioRefinementSettings.PREFS_NAME, Context.MODE_PRIVATE)
@@ -4031,6 +4044,7 @@ fun ClearGpsApp(
                                     beaconDbAutoRefinementEnabled = beaconDbAutoRefinementEnabled,
                                     openCellIdLocalDbAutoLookupEnabled = openCellIdLocalDbAutoLookupEnabled,
                                     openStreetMapCellSiteLookupEnabled = openStreetMapCellSiteLookupEnabled,
+                                    cellMemoryMode = cellMemoryMode,
                                     passiveRadioCaptureEnabled = passiveRadioCaptureEnabled,
                                     onBeaconDbAutoRefinementEnabled = { enabled ->
                                         beaconDbAutoRefinementEnabled = enabled
@@ -4054,6 +4068,7 @@ fun ClearGpsApp(
                                             ClearGpsPreferences.KEY_OPENSTREETMAP_CELL_SITE_LOOKUP_ENABLED, enabled
                                         ).apply()
                                     },
+                                    onCellMemoryMode = { selectedMode -> cellMemoryMode = selectedMode },
                                     onPassiveRadioCaptureEnabled = { enabled ->
                                         val permitted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
                                             PackageManager.PERMISSION_GRANTED
@@ -8024,10 +8039,12 @@ private fun SettingsScreen(
     beaconDbAutoRefinementEnabled: Boolean,
     openCellIdLocalDbAutoLookupEnabled: Boolean,
     openStreetMapCellSiteLookupEnabled: Boolean,
+    cellMemoryMode: CellIntelligenceMemoryMode,
     passiveRadioCaptureEnabled: Boolean,
     onBeaconDbAutoRefinementEnabled: (Boolean) -> Unit,
     onOpenCellIdLocalDbAutoLookupEnabled: (Boolean) -> Unit,
     onOpenStreetMapCellSiteLookupEnabled: (Boolean) -> Unit,
+    onCellMemoryMode: (CellIntelligenceMemoryMode) -> Unit,
     onPassiveRadioCaptureEnabled: (Boolean) -> Unit,
     onBeaconDbEnabled: (Boolean) -> Unit,
     onDetailedLogging: (Boolean) -> Unit, onDiagnosticLogMaxKb: (Int) -> Unit,
@@ -8443,6 +8460,30 @@ private fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
+                    Divider(color = colors.outlineVariant)
+                    Text("Память Cell Intelligence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "SQLite остаётся постоянным хранилищем. В RAM загружается только ограниченный набор сотовых площадок, секторов и OSM-свидетельств; кэш пересобирается из базы и не меняет Wi‑Fi/BLE.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    CellIntelligenceMemoryMode.values().forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onCellMemoryMode(item) }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, fontWeight = FontWeight.Medium)
+                                Text(item.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                Text(
+                                    "Целевой лимит: ${item.targetBudgetBytes / (1024L * 1024L)} МБ · фактический предел зависит от класса памяти устройства",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                            RadioButton(selected = cellMemoryMode == item, onClick = { onCellMemoryMode(item) })
+                        }
+                    }
                     SettingSwitch("Wi‑Fi", "BSSID и уровень сигнала.", useWifi, onWifi)
                     Divider(color = colors.outlineVariant)
                     SettingSwitch("Мобильные соты", "GSM / WCDMA / LTE / NR, если доступны.", useCells, onCells)
