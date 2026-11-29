@@ -96,7 +96,7 @@ internal class RadioRepository(
     ): List<CellSiteEvidenceBundle> =
         OpenStreetMapCellSiteEvidenceAdapter.toEvidenceBundles(
             groups = groups,
-            objects = database.listCachedOpenStreetMapCellSiteObjects(nowMillis = nowMillis, limit = 2_000)
+            objects = loadCachedOpenStreetMapCellSiteObjects(nowMillis = nowMillis, limit = 2_000)
         )
 
     fun loadCachedOpenStreetMapCellSiteObjects(
