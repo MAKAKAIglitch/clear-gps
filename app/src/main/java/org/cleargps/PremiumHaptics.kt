@@ -5,7 +5,6 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import kotlin.math.roundToInt
 
 /**
@@ -53,15 +52,6 @@ class PremiumHaptics(context: Context) {
         if (!isEnabled()) return
         val motor = vibrator ?: return
         if (!motor.hasVibrator()) return
-        val touchFeedbackEnabled = runCatching {
-            Settings.System.getInt(
-                appContext.contentResolver,
-                Settings.System.HAPTIC_FEEDBACK_ENABLED,
-                1
-            ) != 0
-        }.getOrDefault(true)
-        if (!touchFeedbackEnabled) return
-
         val pattern = patternFor(event, intensity())
         runCatching {
             motor.vibrate(
