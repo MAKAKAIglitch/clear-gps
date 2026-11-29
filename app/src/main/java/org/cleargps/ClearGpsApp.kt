@@ -8146,6 +8146,7 @@ private fun SettingsScreen(
     val settingsScrollState = rememberScrollState()
     val searchEntries = remember {
         listOf(
+            Triple("Статус приложения", "состояние доступность диагностика система источники база", "status"),
             Triple("Разрешение BeaconDB", "сеть интернет приватность отправка радиоданных согласие", "privacy"),
             Triple("Автоуточнение Wi-Fi через BeaconDB", "wifi вайфай точки сети автоматическое обновление", "privacy"),
             Triple("OpenCellID", "сотовые вышки мобильная сеть ключ api", "privacy"),
@@ -8196,7 +8197,8 @@ private fun SettingsScreen(
     }
     fun openSearchTarget(target: String) {
         when (target) {
-            "privacy" -> showPrivacyOptions = true
+            "status" -> showStatusTab = true
+            "privacy" -> { showStatusTab = false; showPrivacyOptions = true }
             "map" -> showMapOptions = true
             "radio" -> showRadioOptions = true
             "device" -> showDeviceCapabilities = true
