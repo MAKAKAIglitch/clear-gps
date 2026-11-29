@@ -9183,7 +9183,7 @@ private fun MapAttribution(
     onClick: () -> Unit
 ) {
     val attribution = if (sourceMode == MapSourceMode.SATELLITE) {
-        "Esri · Maxar · Earthstar Geographics · GIS Community"
+        "Sources: Esri, DigitalGlobe, GeoEye, i-cubed, USDA FSA, USGS, AEX, Getmapping, Aerogrid, IGN, IGP, swisstopo, GIS User Community"
     } else "OpenFreeMap · OpenMapTiles · © OpenStreetMap"
     Surface(modifier = modifier, shape = RoundedCornerShape(9.dp),
         color = (if (dark) Color(0xFF222631) else Color.White).copy(alpha = 0.92f), shadowElevation = 2.dp, onClick = onClick) {
