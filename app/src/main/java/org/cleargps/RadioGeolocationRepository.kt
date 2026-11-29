@@ -1173,8 +1173,14 @@ class RadioGeolocationRepository(private val context: Context) {
         }
 
         val result = BeaconDbClient.lookup(context, request, unsupportedCellCount)
+        val responseAt = System.currentTimeMillis()
+        autoPrefs.edit()
+            .putBoolean(KEY_BEACON_FALLBACK_LAST_SUCCESS, result.success)
+            .putLong(KEY_BEACON_FALLBACK_LAST_RESPONSE_AT, responseAt)
+            .putString(KEY_BEACON_FALLBACK_LAST_MESSAGE, result.message.take(400))
+            .apply()
         if (result.success) {
-            autoPrefs.edit().putLong(KEY_BEACON_SUCCESS_AT, System.currentTimeMillis()).apply()
+            autoPrefs.edit().putLong(KEY_BEACON_SUCCESS_AT, responseAt).apply()
         }
         DiagnosticLogStore.log(
             context,
@@ -2049,6 +2055,9 @@ class RadioGeolocationRepository(private val context: Context) {
         private const val KEY_BEACON_IDENTITY = "beacondb_identity_sha256"
         private const val KEY_BEACON_ATTEMPT_AT = "beacondb_last_attempt_at"
         private const val KEY_BEACON_SUCCESS_AT = "beacondb_last_success_at"
+        private const val KEY_BEACON_FALLBACK_LAST_SUCCESS = "beacondb_fallback_last_success"
+        private const val KEY_BEACON_FALLBACK_LAST_RESPONSE_AT = "beacondb_fallback_last_response_at"
+        private const val KEY_BEACON_FALLBACK_LAST_MESSAGE = "beacondb_fallback_last_message"
         private var lastWifiScanRequestAtElapsedMs = 0L
         private var lastCellInfoRefreshRequestedAtElapsedMs = 0L
         private var lastBleScanStartedAtElapsedMs = 0L
