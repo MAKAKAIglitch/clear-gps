@@ -44,9 +44,9 @@ internal enum class CellIntelligenceMemoryMode(
         private const val MIB = 1_048_576L
 
         fun effectiveBudgetBytes(mode: CellIntelligenceMemoryMode, memoryClassMb: Int): Long {
-            val heapShare = memoryClassMb.coerceAtLeast(96).toLong() * MIB / 4L
+            val heapShare = memoryClassMb.coerceAtLeast(32).toLong() * MIB / 4L
             return minOf(mode.targetBudgetBytes, heapShare, HARD_MAX_BUDGET_BYTES)
-                .coerceAtLeast(16L * MIB)
+                .coerceAtLeast(8L * MIB)
         }
     }
 }
@@ -172,15 +172,15 @@ internal class CellIntelligenceMemoryCache(
             // Evict the least essential projection first. Sites are the primary Cell Intelligence
             // result; sector rows without a retained site are discarded as well.
             while (estimated > budget && osmObjects.isNotEmpty()) {
-                osmObjects = osmObjects.drop((osmObjects.size / 4).coerceAtLeast(1))
+                osmObjects = osmObjects.take((osmObjects.size - (osmObjects.size / 4).coerceAtLeast(1)).coerceAtLeast(0))
                 estimated = estimate()
             }
             while (estimated > budget && sectors.isNotEmpty()) {
-                sectors = sectors.drop((sectors.size / 4).coerceAtLeast(1))
+                sectors = sectors.take((sectors.size - (sectors.size / 4).coerceAtLeast(1)).coerceAtLeast(0))
                 estimated = estimate()
             }
             while (estimated > budget && sites.isNotEmpty()) {
-                sites = sites.drop((sites.size / 4).coerceAtLeast(1))
+                sites = sites.take((sites.size - (sites.size / 4).coerceAtLeast(1)).coerceAtLeast(0))
                 val siteIds = sites.mapTo(HashSet()) { it.id }
                 sectors = sectors.filter { it.siteId in siteIds }
                 estimated = estimate()
