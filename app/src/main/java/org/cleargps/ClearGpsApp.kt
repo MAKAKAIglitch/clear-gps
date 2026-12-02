@@ -7712,7 +7712,7 @@ private fun RadioPointDetailsSheet(
                         shape = RoundedCornerShape(14.dp),
                         enabled = point.type == "wifi" || point.type == "cell"
                     ) {
-                        Icon(Icons.Outlined.Place, contentDescription = null)
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Указать физическое место передатчика")
                     }
