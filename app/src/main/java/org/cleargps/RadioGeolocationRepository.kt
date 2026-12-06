@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.telephony.CellInfo
 import android.telephony.CellInfoGsm
 import android.telephony.CellInfoLte
@@ -125,7 +126,9 @@ class RadioGeolocationRepository(private val context: Context) {
     private val database = LocalRadioDatabase(context.applicationContext)
     private val prefs = context.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
     private val spoofZoneService = SpoofZoneService(context.applicationContext)
-    private val applicationContext = context.applicationContext
+    private val applicationContext = context.applicationContext.also {
+        synchronized(WIFI_SCAN_MONITOR_LOCK) { wifiScanSettingsContext = it }
+    }
 
     /**
      * Lets the foreground radio loop sleep until either Android reports fresh Wi-Fi results
@@ -138,8 +141,13 @@ class RadioGeolocationRepository(private val context: Context) {
         require(afterElapsedRealtimeMicros >= 0L)
         require(timeoutMillis >= 0L)
         if (timeoutMillis == 0L) return
+        val manager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (manager == null) {
+            delay(timeoutMillis)
+            return
+        }
         val monitor = getWifiScanResultsMonitor(applicationContext)
-        if (!monitor.ensureRegistered()) {
+        if (!monitor.ensureRegistered(manager)) {
             delay(timeoutMillis)
             return
         }
@@ -1386,25 +1394,35 @@ class RadioGeolocationRepository(private val context: Context) {
         }
 
         val wifiMonitor = getWifiScanResultsMonitor(applicationContext)
-        val receiverReady = wifiMonitor.ensureRegistered()
+        val receiverReady = wifiMonitor.ensureRegistered(manager)
         if (!receiverReady) {
             DiagnosticLogStore.log(
                 context, "RADIO_WIFI",
-                "Receiver Wi-Fi scan results не зарегистрирован; используется доступный системный кэш",
+                "Wi-Fi callback/receiver не зарегистрирован; используется доступный системный кэш",
                 "WARN"
             )
         }
 
         val nowElapsedMs = SystemClock.elapsedRealtime()
+        val scanThrottlingEnabled = wifiScanThrottlingEnabled(manager)
+        val recentRequests = wifiScanRequestTimesElapsedMs.toList()
         val scanRequestedAllowed = RadioFixReliability.shouldRequestWifiScan(
-            nowElapsedMs, lastWifiScanRequestAtElapsedMs
+            nowElapsedMs,
+            lastWifiScanRequestAtElapsedMs,
+            scanThrottlingEnabled,
+            recentRequests
         )
         val scanStartedAtMicros = SystemClock.elapsedRealtimeNanos() / 1_000L
         var scanRequested = false
         if (scanRequestedAllowed) {
-            // Record the attempt even if Android refuses it. Otherwise a 1-second fix interval
-            // would repeatedly call startScan() and rapidly hit system throttling.
+            // Track every attempt, including requests rejected by Android, to avoid hammering
+            // the framework when a device/OEM refuses active scans.
             lastWifiScanRequestAtElapsedMs = nowElapsedMs
+            wifiScanRequestTimesElapsedMs.removeAll { requestedAt ->
+                nowElapsedMs < requestedAt ||
+                    nowElapsedMs - requestedAt >= RadioFixReliability.WIFI_SCAN_THROTTLE_WINDOW_MS
+            }
+            wifiScanRequestTimesElapsedMs += nowElapsedMs
             scanRequested = try {
                 manager.startScan()
             } catch (_: SecurityException) {
@@ -1414,34 +1432,41 @@ class RadioGeolocationRepository(private val context: Context) {
             }
         }
 
+        val minimumInterval = RadioFixReliability.wifiScanMinimumIntervalMillis(scanThrottlingEnabled)
         if (scanRequestedAllowed) {
-            DiagnosticLogStore.log(context, "RADIO_WIFI", "Запрос Wi-Fi scan: ${if (scanRequested) "принят Android" else "отклонён/ограничен Android"}")
+            DiagnosticLogStore.log(
+                context, "RADIO_WIFI",
+                "Запрос Wi-Fi scan: ${if (scanRequested) "принят Android" else "отклонён/ограничен Android"}; " +
+                    "throttling=${scanThrottlingEnabled?.toString() ?: "unknown"}, minInterval=${minimumInterval / 1_000}s"
+            )
         } else {
-            DiagnosticLogStore.log(context, "RADIO_WIFI", "Новый Wi-Fi scan пропущен по cooldown; используется ограниченный системный кэш")
+            DiagnosticLogStore.log(
+                context, "RADIO_WIFI",
+                "Новый Wi-Fi scan пропущен политикой Android: throttling=${scanThrottlingEnabled?.toString() ?: "unknown"}, " +
+                    "minInterval=${minimumInterval / 1_000}s; используем последний callback/cache"
+            )
         }
 
-        var rawResults = try { manager.scanResults }
-        catch (_: SecurityException) { emptyList() }
-        catch (_: RuntimeException) { emptyList() }
+        // The callback/broadcast stream owns result updates. Reading its latest snapshot here
+        // keeps the location cycle independent from the asynchronous scan completion event.
+        var rawResults = wifiMonitor.currentResults(manager)
 
         if (scanRequested && awaitFreshResult && receiverReady) {
             val completion = wifiMonitor.awaitResultAfter(scanStartedAtMicros, WIFI_SCAN_WAIT_MS)
             when {
                 completion == null -> DiagnosticLogStore.log(
                     context, "RADIO_WIFI",
-                    "Тайм-аут ожидания SCAN_RESULTS_AVAILABLE_ACTION; оставляем текущий кэш"
+                    "Тайм-аут ожидания обновления Wi-Fi results; оставляем последний snapshot"
                 )
                 !completion.resultsUpdated -> DiagnosticLogStore.log(
                     context, "RADIO_WIFI",
                     "Android сообщил об окончании Wi-Fi scan без обновления результатов"
                 )
                 else -> {
-                    rawResults = try { manager.scanResults }
-                    catch (_: SecurityException) { emptyList() }
-                    catch (_: RuntimeException) { emptyList() }
+                    rawResults = wifiMonitor.currentResults(manager)
                     DiagnosticLogStore.log(
                         context, "RADIO_WIFI",
-                        "Получен broadcast успешного Wi-Fi scan за ${(completion.receivedAtElapsedRealtimeMicros - scanStartedAtMicros).coerceAtLeast(0L) / 1_000L} мс"
+                        "Получено событие новых Wi-Fi results за ${(completion.receivedAtElapsedRealtimeMicros - scanStartedAtMicros).coerceAtLeast(0L) / 1_000L} мс"
                     )
                 }
             }
@@ -1449,9 +1474,9 @@ class RadioGeolocationRepository(private val context: Context) {
             DiagnosticLogStore.log(
                 context, "RADIO_WIFI",
                 if (awaitFreshResult) {
-                    "Wi-Fi scan принят; receiver недоступен, используем текущий кэш без polling"
+                    "Wi-Fi scan принят; используем асинхронный callback/cache без polling"
                 } else {
-                    "Периодический поиск: не ждём завершения Wi-Fi scan; используем текущий системный кэш с проверкой меток времени"
+                    "Wi-Fi scan запрошен отдельно от цикла фикса; читаем последний callback/cache с проверкой timestamp"
                 }
             )
         }
@@ -2078,6 +2103,7 @@ class RadioGeolocationRepository(private val context: Context) {
         private const val KEY_BEACON_FALLBACK_LAST_RESPONSE_AT = "beacondb_fallback_last_response_at"
         private const val KEY_BEACON_FALLBACK_LAST_MESSAGE = "beacondb_fallback_last_message"
         private var lastWifiScanRequestAtElapsedMs = 0L
+        private val wifiScanRequestTimesElapsedMs = ArrayList<Long>(4)
         private var lastCellInfoRefreshRequestedAtElapsedMs = 0L
         private var lastBleScanStartedAtElapsedMs = 0L
         private var lastBleScanFinishedAtElapsedMs = 0L
@@ -2089,6 +2115,11 @@ class RadioGeolocationRepository(private val context: Context) {
         private const val MAX_WIFI = 64
         private const val MAX_CELLS = 16
         private val MAC_REGEX = Regex("(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
+        private val applicationContextForWifiSettings: Context by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            // Shared process context is initialized from the first repository instance.
+            wifiScanSettingsContext ?: throw IllegalStateException("Wi-Fi settings context is unavailable")
+        }
+        private var wifiScanSettingsContext: Context? = null
 
         private fun getWifiScanResultsMonitor(context: Context): WifiScanResultsMonitor =
             synchronized(WIFI_SCAN_MONITOR_LOCK) {
@@ -2096,6 +2127,27 @@ class RadioGeolocationRepository(private val context: Context) {
                     wifiScanResultsMonitor = it
                 }
             }
+
+        private fun wifiScanThrottlingEnabled(manager: WifiManager): Boolean? {
+            // Prefer the system setting when exposed. On newer Android versions the framework
+            // API is the fallback; unknown state is treated conservatively by the pacing policy.
+            val globalSetting = try {
+                Settings.Global.getInt(
+                    manager.let { _ -> applicationContextForWifiSettings.contentResolver },
+                    "wifi_scan_throttle_enabled",
+                    -1
+                )
+            } catch (_: RuntimeException) {
+                -1
+            }
+            return when (globalSetting) {
+                0 -> false
+                1 -> true
+                else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try { manager.isScanThrottleEnabled } catch (_: RuntimeException) { null }
+                } else null
+            }
+        }
 
         fun loadLastEstimate(context: Context): RadioEstimate? {
             val p = context.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
