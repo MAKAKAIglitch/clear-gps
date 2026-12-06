@@ -530,13 +530,13 @@ class LocationMonitorService : Service(), LocationListener {
     }
 
     private fun configuredUpdateIntervalMillis(): Long {
-        val configured = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 15)
+        val configured = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 3)
         val profile = BatteryProfile.fromKey(prefs.getString(ClearGpsPreferences.KEY_BATTERY_PROFILE, BatteryProfile.NORMAL.key))
         return BatteryProfilePolicy.profiledIntervalSeconds(configured, profile) * 1_000L
     }
 
     private fun configuredRadioScanIntervalMillis(): Long {
-        val baseInterval = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 15).coerceIn(1, 30)
+        val baseInterval = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 3).coerceIn(1, 30)
         val adaptive = prefs.getBoolean(ClearGpsPreferences.KEY_ADAPTIVE_SCAN, true)
         val speedKmh = if (adaptive) Obd2SharedState.freshSpeedKmh(prefs)?.toFloat() else null
         val profile = BatteryProfile.fromKey(
@@ -1204,7 +1204,7 @@ class LocationMonitorService : Service(), LocationListener {
                 val replayIntervalMillis = if (optionalWorkAllowed) {
                     GnssReplayRadioCapturePolicy.intervalMillis(
                         BatteryProfilePolicy.profiledIntervalSeconds(
-                            prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 15),
+                            prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 3),
                             BatteryProfile.fromKey(prefs.getString(ClearGpsPreferences.KEY_BATTERY_PROFILE, BatteryProfile.NORMAL.key))
                         )
                     )
@@ -1553,7 +1553,7 @@ class LocationMonitorService : Service(), LocationListener {
                         saveServiceStatus(failureReason)
                     }
                 }
-                val baseInterval = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 15).coerceIn(1, 30)
+                val baseInterval = prefs.getInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, 3).coerceIn(1, 30)
                 val adaptive = prefs.getBoolean(ClearGpsPreferences.KEY_ADAPTIVE_SCAN, true)
                 val obdSpeedKmh = if (adaptive) Obd2SharedState.freshSpeedKmh(prefs)?.toFloat() else null
                 val profile = BatteryProfile.fromKey(
