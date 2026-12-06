@@ -6,7 +6,13 @@ package org.cleargps
  * a bounded period and its uncertainty grows with age.
  */
 internal object RadioFixReliability {
+    // Match NeoStumbler's active-scan pacing: 22.5 s while Android throttling is enabled,
+    // 3 s when the user has disabled system throttling, and a conservative 30 s if unknown.
     const val WIFI_MIN_REQUEST_INTERVAL_MS = 30_000L
+    const val WIFI_MIN_REQUEST_INTERVAL_THROTTLED_MS = 22_500L
+    const val WIFI_MIN_REQUEST_INTERVAL_UNTHROTTLED_MS = 3_000L
+    const val WIFI_SCAN_THROTTLE_WINDOW_MS = 120_000L
+    const val WIFI_SCAN_THROTTLE_MAX_REQUESTS = 4
     const val WIFI_MAX_CACHE_AGE_MS = 45_000L
     const val WIFI_FRESH_AGE_MS = 15_000L
     const val BLE_MIN_REQUEST_INTERVAL_MS = 6_000L
@@ -49,10 +55,35 @@ internal object RadioFixReliability {
             driftMetersPerSecond = CELL_STALE_DRIFT_METERS_PER_SECOND
         ).coerceAtMost(1_000.0)
 
+    fun wifiScanMinimumIntervalMillis(scanThrottlingEnabled: Boolean?): Long =
+        when (scanThrottlingEnabled) {
+            true -> WIFI_MIN_REQUEST_INTERVAL_THROTTLED_MS
+            false -> WIFI_MIN_REQUEST_INTERVAL_UNTHROTTLED_MS
+            null -> WIFI_MIN_REQUEST_INTERVAL_MS
+        }
+
+    fun shouldRequestWifiScan(
+        nowElapsedMs: Long,
+        lastRequestElapsedMs: Long,
+        scanThrottlingEnabled: Boolean?,
+        recentRequestTimesElapsedMs: List<Long>
+    ): Boolean {
+        if (lastRequestElapsedMs > 0L && nowElapsedMs >= lastRequestElapsedMs &&
+            nowElapsedMs - lastRequestElapsedMs < wifiScanMinimumIntervalMillis(scanThrottlingEnabled)
+        ) return false
+        if (scanThrottlingEnabled != false) {
+            val requestsInWindow = recentRequestTimesElapsedMs.count { requestedAt ->
+                requestedAt > 0L && nowElapsedMs >= requestedAt &&
+                    nowElapsedMs - requestedAt < WIFI_SCAN_THROTTLE_WINDOW_MS
+            }
+            if (requestsInWindow >= WIFI_SCAN_THROTTLE_MAX_REQUESTS) return false
+        }
+        return true
+    }
+
+    /** Backwards-compatible conservative policy for callers without throttle-state information. */
     fun shouldRequestWifiScan(nowElapsedMs: Long, lastRequestElapsedMs: Long): Boolean =
-        lastRequestElapsedMs <= 0L ||
-            nowElapsedMs < lastRequestElapsedMs ||
-            nowElapsedMs - lastRequestElapsedMs >= WIFI_MIN_REQUEST_INTERVAL_MS
+        shouldRequestWifiScan(nowElapsedMs, lastRequestElapsedMs, null, emptyList())
 
     /**
      * A combined radio fix is cached only when none of its contributing radio types has
