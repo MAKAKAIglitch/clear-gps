@@ -68,17 +68,14 @@ internal class WifiScanResultsMonitor(context: Context) {
                         handleScanResultsAvailable(resultsUpdated = true, results = results)
                     }
                 }
-                val accepted = wifiManager.registerScanResultsCallback(
+                wifiManager.registerScanResultsCallback(
                     Executor { command -> command.run() },
                     callback
                 )
-                if (accepted) {
-                    scanResultsCallback = callback
-                    registered = true
-                    mutableLatestResults.value = readScanResults(wifiManager)
-                    return@synchronized true
-                }
-                Log.w(TAG, "WifiManager rejected ScanResultsCallback registration; falling back to broadcast")
+                scanResultsCallback = callback
+                registered = true
+                mutableLatestResults.value = readScanResults(wifiManager)
+                return@synchronized true
             } catch (error: SecurityException) {
                 Log.w(TAG, "Unable to register Wi-Fi scan callback (permission); falling back to broadcast", error)
             } catch (error: RuntimeException) {
