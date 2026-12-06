@@ -157,8 +157,8 @@ class RadioGeolocationRepository(private val context: Context) {
     ): RadioLookupResult = coroutineScope {
         val scanStartedAtNanos = System.nanoTime()
         DiagnosticLogStore.log(context, "RADIO", "Сканирование начато; mode=$mode, Wi-Fi=$useWifi, соты=$useCells, BLE=$useBle, запись=$record")
-        // The UI, recording loop and foreground service can all request a scan. Serialize
-        // them process-wide so concurrent Wi-Fi/BLE scans do not cancel or throttle each other.
+        // Only the short hardware-capture phase is serialized. Once a snapshot is captured,
+        // database lookups, fusion and persistence can overlap with the next scan.
         val fineLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         val precisePermissionHint = if (RadioPermissionPolicy.shouldExplainPreciseLocationRequirement(
@@ -350,10 +350,14 @@ class RadioGeolocationRepository(private val context: Context) {
                     sitesByIdentity[identity.stableKey]?.let { signal to it }
                 }
                 localCellSiteMatchCount = evidence.size
-                LocalCellSitePositionEstimator.estimate(evidence)
+                synchronized(LOCAL_CELL_SITE_ESTIMATOR_LOCK) {
+                    LocalCellSitePositionEstimator.estimate(evidence)
+                }
             }
         } else {
-            LocalCellSitePositionEstimator.reset()
+            synchronized(LOCAL_CELL_SITE_ESTIMATOR_LOCK) {
+                LocalCellSitePositionEstimator.reset()
+            }
             null
         }
         val localCellSiteDurationMillis = ((System.nanoTime() - localCellSiteStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
@@ -603,7 +607,7 @@ class RadioGeolocationRepository(private val context: Context) {
 
     /**
      * Capture a radio snapshot for an explicitly enabled replay without calculating or persisting
-     * a radio-derived position. The same mutex serializes this with manual/background scans.
+     * a radio-derived position. The snapshot mutex protects only shared Android scan state.
      */
     suspend fun captureReplaySnapshot(
         useWifi: Boolean,
@@ -2061,6 +2065,7 @@ class RadioGeolocationRepository(private val context: Context) {
 
     companion object {
         private val snapshotMutex = Mutex()
+        private val LOCAL_CELL_SITE_ESTIMATOR_LOCK = Any()
         private val AUTO_REFRESH_LOCK = Any()
         private val WIFI_SCAN_MONITOR_LOCK = Any()
         private var wifiScanResultsMonitor: WifiScanResultsMonitor? = null
