@@ -154,7 +154,7 @@ class RadioGeolocationRepository(private val context: Context) {
         useCells: Boolean,
         useBle: Boolean,
         awaitFreshWifiScan: Boolean = true
-    ): RadioLookupResult = scanMutex.withLock {
+    ): RadioLookupResult {
         val scanStartedAtNanos = System.nanoTime()
         DiagnosticLogStore.log(context, "RADIO", "Сканирование начато; mode=$mode, Wi-Fi=$useWifi, соты=$useCells, BLE=$useBle, запись=$record")
         // The UI, recording loop and foreground service can all request a scan. Serialize
@@ -170,13 +170,15 @@ class RadioGeolocationRepository(private val context: Context) {
             " Precise location permission is required for this app to use nearby Wi‑Fi, cellular and Bluetooth identifiers for positioning. Grant Precise location in app permissions. Radio-only mode still does not request GPS fixes."
         } else ""
         val snapshotStartedAtNanos = System.nanoTime()
-        val snapshot = withContext(Dispatchers.Main.immediate) {
-            collectSnapshot(
-                useWifi = useWifi,
-                useCells = useCells,
-                useBle = useBle,
-                awaitFreshWifiScan = awaitFreshWifiScan
-            )
+        val snapshot = snapshotMutex.withLock {
+            withContext(Dispatchers.Main.immediate) {
+                collectSnapshot(
+                    useWifi = useWifi,
+                    useCells = useCells,
+                    useBle = useBle,
+                    awaitFreshWifiScan = awaitFreshWifiScan
+                )
+            }
         }
         val snapshotDurationMillis = ((System.nanoTime() - snapshotStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(context, "RADIO_SCAN", "Сбор радиосводки=" + snapshotDurationMillis + " мс; сигналов=" + snapshot.signals.size + " (Wi-Fi=" + snapshot.wifiCount + ", соты=" + snapshot.cellCount + ", BLE=" + snapshot.bleCount + "); ожидание свежего Wi-Fi=" + awaitFreshWifiScan)
@@ -599,16 +601,18 @@ class RadioGeolocationRepository(private val context: Context) {
         useWifi: Boolean,
         useCells: Boolean,
         useBle: Boolean
-    ): Int = scanMutex.withLock {
-        if (!GnssReplayRecorder.isRecording(context)) return@withLock 0
+    ): Int {
+        if (!GnssReplayRecorder.isRecording(context)) return 0
         spoofZoneService.refreshPolicy()
-        val trustedFix = spoofZoneService.lastTrustedPhysicalFix() ?: return@withLock 0
+        val trustedFix = spoofZoneService.lastTrustedPhysicalFix() ?: return 0
         if (spoofZoneService.assess(
                 trustedFix.latitude, trustedFix.longitude, trustedFix.accuracyMeters
             ).blocksRadioData
-        ) return@withLock 0
-        val snapshot = withContext(Dispatchers.Main.immediate) {
-            collectSnapshot(useWifi = useWifi, useCells = useCells, useBle = useBle)
+        ) return 0
+        val snapshot = snapshotMutex.withLock {
+            withContext(Dispatchers.Main.immediate) {
+                collectSnapshot(useWifi = useWifi, useCells = useCells, useBle = useBle)
+            }
         }
         if (GnssReplayRecorder.isRecording(context) && snapshot.signals.isNotEmpty()) {
             GnssReplayRecorder.recordRadioSnapshot(
@@ -631,26 +635,28 @@ class RadioGeolocationRepository(private val context: Context) {
         useWifi: Boolean,
         useCells: Boolean,
         useBle: Boolean
-    ): Set<String> = scanMutex.withLock {
+    ): Set<String> {
         if (!prefs.getBoolean(ClearGpsPreferences.KEY_PASSIVE_RADIO_CAPTURE_ENABLED, false) ||
             !PowerPolicy.canRunPassiveCapture(context) ||
             CrashLoopGuard.isSafeModeActive(context)
-        ) return@withLock emptySet()
+        ) return emptySet()
 
         spoofZoneService.refreshPolicy()
         if (spoofZoneService.assess(
                 location.latitude, location.longitude, location.accuracy.toDouble()
             ).blocksRadioData
-        ) return@withLock emptySet()
+        ) return emptySet()
 
-        val snapshot = withContext(Dispatchers.Main.immediate) {
-            collectSnapshot(
-                useWifi = useWifi,
-                useCells = useCells,
-                useBle = useBle,
-                refreshCellInfo = false,
-                passiveBleOnly = true
-            )
+        val snapshot = snapshotMutex.withLock {
+            withContext(Dispatchers.Main.immediate) {
+                collectSnapshot(
+                    useWifi = useWifi,
+                    useCells = useCells,
+                    useBle = useBle,
+                    refreshCellInfo = false,
+                    passiveBleOnly = true
+                )
+            }
         }
         val filtered = snapshot.signals.filter { signal ->
             when (signal.type) {
@@ -662,7 +668,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 else -> false
             }
         }.distinctBy { it.type + "|" + it.identifier }
-        if (filtered.isEmpty()) return@withLock emptySet()
+        if (filtered.isEmpty()) return emptySet()
 
         val reference = RadioReference(
             latitude = location.latitude,
@@ -748,7 +754,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val useBle = beaconEnabled && prefs.getBoolean(ClearGpsPreferences.KEY_USE_BLE, true)
         if (!useCells && !useWifi && !useBle) return null
 
-        val snapshot = scanMutex.withLock {
+        val snapshot = snapshotMutex.withLock {
             withContext(Dispatchers.Main.immediate) {
                 collectSnapshot(
                     useWifi = useWifi,
@@ -1222,7 +1228,7 @@ class RadioGeolocationRepository(private val context: Context) {
             )
         }
 
-        val snapshot = scanMutex.withLock {
+        val snapshot = snapshotMutex.withLock {
             withContext(Dispatchers.Main.immediate) {
                 collectSnapshot(
                     useWifi = true,
@@ -1299,7 +1305,7 @@ class RadioGeolocationRepository(private val context: Context) {
      * Wi-Fi/BLE identifiers; only normalized cellular identifiers are returned to its caller.
      */
     suspend fun currentCellsForOpenCellId(): List<Pair<OpenCellIdCellKey, Int>> {
-        val signals = scanMutex.withLock {
+        val signals = snapshotMutex.withLock {
             withContext(Dispatchers.Main.immediate) {
                 collectCells(forceRefresh = true).signals
             }
@@ -2046,7 +2052,7 @@ class RadioGeolocationRepository(private val context: Context) {
     }
 
     companion object {
-        private val scanMutex = Mutex()
+        private val snapshotMutex = Mutex()
         private val AUTO_REFRESH_LOCK = Any()
         private val WIFI_SCAN_MONITOR_LOCK = Any()
         private var wifiScanResultsMonitor: WifiScanResultsMonitor? = null
