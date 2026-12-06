@@ -36,6 +36,60 @@ class RadioFixReliabilityTest {
         assertTrue(RadioFixReliability.shouldRequestWifiScan(9_000L, 10_000L))
     }
 
+    @Test fun wifiScanIntervalAdaptsToAndroidThrottleState() {
+        assertEquals(
+            22_500L,
+            RadioFixReliability.wifiScanMinimumIntervalMillis(true)
+        )
+        assertEquals(
+            3_000L,
+            RadioFixReliability.wifiScanMinimumIntervalMillis(false)
+        )
+        assertEquals(
+            30_000L,
+            RadioFixReliability.wifiScanMinimumIntervalMillis(null)
+        )
+    }
+
+    @Test fun throttledWifiScanHonorsFourRequestsPerTwoMinutes() {
+        val recent = listOf(10_000L, 32_500L, 55_000L, 77_500L)
+        assertFalse(
+            RadioFixReliability.shouldRequestWifiScan(
+                nowElapsedMs = 100_000L,
+                lastRequestElapsedMs = 77_500L,
+                scanThrottlingEnabled = true,
+                recentRequestTimesElapsedMs = recent
+            )
+        )
+        assertTrue(
+            RadioFixReliability.shouldRequestWifiScan(
+                nowElapsedMs = 132_500L,
+                lastRequestElapsedMs = 77_500L,
+                scanThrottlingEnabled = true,
+                recentRequestTimesElapsedMs = recent
+            )
+        )
+    }
+
+    @Test fun unthrottledWifiCanUseThreeSecondRequestInterval() {
+        assertFalse(
+            RadioFixReliability.shouldRequestWifiScan(
+                nowElapsedMs = 12_999L,
+                lastRequestElapsedMs = 10_000L,
+                scanThrottlingEnabled = false,
+                recentRequestTimesElapsedMs = emptyList()
+            )
+        )
+        assertTrue(
+            RadioFixReliability.shouldRequestWifiScan(
+                nowElapsedMs = 13_000L,
+                lastRequestElapsedMs = 10_000L,
+                scanThrottlingEnabled = false,
+                recentRequestTimesElapsedMs = emptyList()
+            )
+        )
+    }
+
     @Test fun cellInformationIsRejectedWhenTooOldOrFromFuture() {
         assertTrue(RadioFixReliability.isCellInfoFresh(100_000L, 100_000L))
         assertTrue(RadioFixReliability.isCellInfoFresh(100_000L, 100_000L + 300_000L))
