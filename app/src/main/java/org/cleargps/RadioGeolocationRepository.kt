@@ -154,7 +154,7 @@ class RadioGeolocationRepository(private val context: Context) {
         useCells: Boolean,
         useBle: Boolean,
         awaitFreshWifiScan: Boolean = true
-    ): RadioLookupResult {
+    ): RadioLookupResult = coroutineScope {
         val scanStartedAtNanos = System.nanoTime()
         DiagnosticLogStore.log(context, "RADIO", "Сканирование начато; mode=$mode, Wi-Fi=$useWifi, соты=$useCells, BLE=$useBle, запись=$record")
         // The UI, recording loop and foreground service can all request a scan. Serialize
@@ -201,16 +201,39 @@ class RadioGeolocationRepository(private val context: Context) {
             spoofZoneService.assess(latitude, longitude, accuracy).blocksRadioData
         }
 
-        val localDbStartedAtNanos = System.nanoTime()
-        val localEvaluation = if (localSourceEnabled && !preferredPositionBlocked) {
-            withContext(Dispatchers.IO) {
+        // Independent local catalogues start together. Awaiting one source does not prevent
+        // the other from querying SQLite on its own IO worker.
+        val localEvaluationTask = async(Dispatchers.IO) {
+            val startedAtNanos = System.nanoTime()
+            val evaluation = if (localSourceEnabled && !preferredPositionBlocked) {
                 database.evaluatePosition(
                     snapshot.signals, useWifi, useCells, useBle,
                     excludeCoordinate = excludeCoordinate
                 )
-            }
-        } else null
-        val localDbStageDurationMillis = ((System.nanoTime() - localDbStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+            } else null
+            evaluation to ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+        }
+        val openCellIdTask = async(Dispatchers.IO) {
+            val startedAtNanos = System.nanoTime()
+            var matchedRows = 0
+            val estimate = if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) {
+                val evidence = snapshot.signals.asSequence()
+                    .filter { it.type == "cell" }
+                    .mapNotNull { signal ->
+                        val key = OpenCellIdCellKey.fromRadioSignal(signal) ?: return@mapNotNull null
+                        val record = database.getOpenCellIdCell(key) ?: return@mapNotNull null
+                        signal to record
+                    }.toList()
+                matchedRows = evidence.size
+                OpenCellIdPositionEstimator.estimate(evidence)
+            } else null
+            Triple(
+                estimate,
+                matchedRows,
+                ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+            )
+        }
+        val (localEvaluation, localDbStageDurationMillis) = localEvaluationTask.await()
         if (localEvaluation == null) {
             val skipReason = when {
                 !localSourceEnabled -> "источник локальной БД выключен"
@@ -298,24 +321,9 @@ class RadioGeolocationRepository(private val context: Context) {
             BeaconDbClient.lookupCached(beaconRequest, beaconUnsupportedCellCount)
         } else null
 
-        // OpenCellID tower coordinates are read from the local catalogue only. Periodic radio
-        // scans never call /cell/get; refreshing that catalogue remains an explicit, quota-guarded action.
-        val openCellIdStartedAtNanos = System.nanoTime()
-        var openCellIdMatchedRows = 0
-        val openCellIdEstimate = if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) {
-            withContext(Dispatchers.IO) {
-                val evidence = snapshot.signals.asSequence()
-                    .filter { it.type == "cell" }
-                    .mapNotNull { signal ->
-                        val key = OpenCellIdCellKey.fromRadioSignal(signal) ?: return@mapNotNull null
-                        val record = database.getOpenCellIdCell(key) ?: return@mapNotNull null
-                        signal to record
-                    }.toList()
-                openCellIdMatchedRows = evidence.size
-                OpenCellIdPositionEstimator.estimate(evidence)
-            }
-        } else null
-        val openCellIdDurationMillis = ((System.nanoTime() - openCellIdStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+        // OpenCellID's independent lookup has been running alongside the primary SQLite
+        // fingerprint query since the snapshot became available.
+        val (openCellIdEstimate, openCellIdMatchedRows, openCellIdDurationMillis) = openCellIdTask.await()
         DiagnosticLogStore.log(context, "RADIO_DB", "Локальный каталог OpenCellID: совпавших записей=" + openCellIdMatchedRows + ", оценка=" + (openCellIdEstimate != null) + ", время=" + openCellIdDurationMillis + " мс" + if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) "" else "; поиск пропущен по условиям")
 
         // Avoid counting the same live cell identifiers through multiple catalogues.
