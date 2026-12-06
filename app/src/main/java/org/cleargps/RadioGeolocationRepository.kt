@@ -126,9 +126,7 @@ class RadioGeolocationRepository(private val context: Context) {
     private val database = LocalRadioDatabase(context.applicationContext)
     private val prefs = context.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
     private val spoofZoneService = SpoofZoneService(context.applicationContext)
-    private val applicationContext = context.applicationContext.also {
-        synchronized(WIFI_SCAN_MONITOR_LOCK) { wifiScanSettingsContext = it }
-    }
+    private val applicationContext = context.applicationContext
 
     /**
      * Lets the foreground radio loop sleep until either Android reports fresh Wi-Fi results
@@ -2088,6 +2086,23 @@ class RadioGeolocationRepository(private val context: Context) {
         return TimedRadioSignals(emptyList(), null, freshScan.protocols, freshScan.details)
     }
 
+    private fun wifiScanThrottlingEnabled(manager: WifiManager): Boolean? {
+        // Prefer the system setting when exposed. On newer Android versions the framework
+        // API is the fallback; unknown state is treated conservatively by the pacing policy.
+        val globalSetting = try {
+            Settings.Global.getInt(applicationContext.contentResolver, "wifi_scan_throttle_enabled", -1)
+        } catch (_: RuntimeException) {
+            -1
+        }
+        return when (globalSetting) {
+            0 -> false
+            1 -> true
+            else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try { manager.isScanThrottleEnabled } catch (_: RuntimeException) { null }
+            } else null
+        }
+    }
+
     companion object {
         private val snapshotMutex = Mutex()
         private val LOCAL_CELL_SITE_ESTIMATOR_LOCK = Any()
@@ -2115,11 +2130,6 @@ class RadioGeolocationRepository(private val context: Context) {
         private const val MAX_WIFI = 64
         private const val MAX_CELLS = 16
         private val MAC_REGEX = Regex("(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
-        private val applicationContextForWifiSettings: Context by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-            // Shared process context is initialized from the first repository instance.
-            wifiScanSettingsContext ?: throw IllegalStateException("Wi-Fi settings context is unavailable")
-        }
-        private var wifiScanSettingsContext: Context? = null
 
         private fun getWifiScanResultsMonitor(context: Context): WifiScanResultsMonitor =
             synchronized(WIFI_SCAN_MONITOR_LOCK) {
@@ -2128,26 +2138,6 @@ class RadioGeolocationRepository(private val context: Context) {
                 }
             }
 
-        private fun wifiScanThrottlingEnabled(manager: WifiManager): Boolean? {
-            // Prefer the system setting when exposed. On newer Android versions the framework
-            // API is the fallback; unknown state is treated conservatively by the pacing policy.
-            val globalSetting = try {
-                Settings.Global.getInt(
-                    manager.let { _ -> applicationContextForWifiSettings.contentResolver },
-                    "wifi_scan_throttle_enabled",
-                    -1
-                )
-            } catch (_: RuntimeException) {
-                -1
-            }
-            return when (globalSetting) {
-                0 -> false
-                1 -> true
-                else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    try { manager.isScanThrottleEnabled } catch (_: RuntimeException) { null }
-                } else null
-            }
-        }
 
         fun loadLastEstimate(context: Context): RadioEstimate? {
             val p = context.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
