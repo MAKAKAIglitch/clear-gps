@@ -631,7 +631,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 context, SystemClock.elapsedRealtimeNanos(), snapshot.signals
             )
         }
-        snapshot.signals.size
+        return snapshot.signals.size
     }
 
 
@@ -703,7 +703,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 sourceIdOverride = sourceId
             )
         }
-        if (recorded <= 0) {
+        return if (recorded <= 0) {
             emptySet()
         } else {
             if (filtered.any { it.type == "cell" }) {
