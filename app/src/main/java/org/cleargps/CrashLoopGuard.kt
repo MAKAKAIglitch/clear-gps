@@ -82,27 +82,27 @@ internal object CrashLoopGuard {
             "; stack=" + stack
         try {
             val report = buildString {
-                append("Clear GPS — отчёт о сбое\\n")
-                append("Время (UTC epoch ms): ").append(nowMillis).append('\\n')
-                append("Тип исключения: ").append(error.javaClass.name.take(200)).append('\\n')
-                append("Поток: ").append(Thread.currentThread().name.take(80)).append('\\n')
-                append("Сообщение исключения намеренно не включено, чтобы не раскрывать приватные данные.\\n")
+                append("Clear GPS — отчёт о сбое\n")
+                append("Время (UTC epoch ms): ").append(nowMillis).append('\n')
+                append("Тип исключения: ").append(error.javaClass.name.take(200)).append('\n')
+                append("Поток: ").append(Thread.currentThread().name.take(80)).append('\n')
+                append("Сообщение исключения намеренно не включено, чтобы не раскрывать приватные данные.\n")
                 var cause: Throwable? = error
                 var depth = 0
                 while (cause != null && depth < 8) {
-                    if (depth > 0) append("\\nПричина #").append(depth + 1).append(": ")
-                        .append(cause.javaClass.name.take(200)).append('\\n')
+                    if (depth > 0) append("\nПричина #").append(depth + 1).append(": ")
+                        .append(cause.javaClass.name.take(200)).append('\n')
                     cause.stackTrace.take(180).forEach { frame ->
                         append("  at ").append(frame.className).append('.')
                             .append(frame.methodName).append('(')
                             .append(frame.fileName ?: "Unknown Source")
-                            .append(':').append(frame.lineNumber).append(")\\n")
+                            .append(':').append(frame.lineNumber).append(")\n")
                     }
                     cause = cause.cause
                     depth++
                 }
-                append("\\nСчётчик сбоев за 10 минут: ").append(recentCount)
-                append("\\nБезопасный режим: ").append(safeModeActive)
+                append("\nСчётчик сбоев за 10 минут: ").append(recentCount)
+                append("\nБезопасный режим: ").append(safeModeActive)
             }
             DiagnosticLogStore.writePendingCrashReport(context, report)
             DiagnosticLogStore.logCrash(context, summary)
