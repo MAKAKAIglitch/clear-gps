@@ -20,6 +20,8 @@ internal object DiagnosticLogStore {
 
     private const val LOG_DIRECTORY = "diagnostics"
     private const val LOG_FILE = "clear-gps.log"
+    private const val CRASH_REPORT_FILE = "pending-crash.txt"
+    private const val MAX_CRASH_REPORT_CHARS = 24 * 1024
     private val lock = Any()
     private val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
 
@@ -67,6 +69,46 @@ internal object DiagnosticLogStore {
         synchronized(lock) {
             appendLine(context, "ERROR", "CRASH", message, force = true)
         }
+    }
+
+    /** Persist one sanitized crash report for the next foreground app launch. */
+    internal fun writePendingCrashReport(context: Context, report: String) = synchronized(lock) {
+        try {
+            val directory = File(context.filesDir, LOG_DIRECTORY)
+            if (!directory.exists()) directory.mkdirs()
+            val safe = report.split('\\n').joinToString("\\n") { sanitizeMessage(it) }
+                .take(MAX_CRASH_REPORT_CHARS)
+            val target = File(directory, CRASH_REPORT_FILE)
+            val temporary = File(directory, "$CRASH_REPORT_FILE.tmp")
+            FileOutputStream(temporary).use { output ->
+                output.write(safe.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (!temporary.renameTo(target)) {
+                target.writeText(safe, Charsets.UTF_8)
+                temporary.delete()
+            }
+        } catch (_: Throwable) {
+            // Crash reporting must never replace the original fatal exception.
+        }
+    }
+
+    /** Returns the pending report without consuming it; the user explicitly acknowledges it. */
+    internal fun readPendingCrashReport(context: Context): String? = synchronized(lock) {
+        try {
+            val file = File(File(context.filesDir, LOG_DIRECTORY), CRASH_REPORT_FILE)
+            if (!file.isFile) return@synchronized null
+            val raw = file.readText(Charsets.UTF_8).take(MAX_CRASH_REPORT_CHARS)
+            val safe = raw.split('\\n').joinToString("\\n") { sanitizeMessage(it) }
+            if (safe != raw) runCatching { file.writeText(safe, Charsets.UTF_8) }
+            safe.takeIf { it.isNotBlank() }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    internal fun clearPendingCrashReport(context: Context) = synchronized(lock) {
+        runCatching { File(File(context.filesDir, LOG_DIRECTORY), CRASH_REPORT_FILE).delete() }
     }
 
     fun read(context: Context): String = synchronized(lock) {
