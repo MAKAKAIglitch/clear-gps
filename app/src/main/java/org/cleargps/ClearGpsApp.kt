@@ -685,6 +685,7 @@ fun ClearGpsApp(
     }
     var showDiagnosticLogs by remember { mutableStateOf(false) }
     var diagnosticLogText by remember { mutableStateOf("") }
+    var pendingCrashReport by remember { mutableStateOf(DiagnosticLogStore.readPendingCrashReport(context)) }
 
     var pointToEdit by remember { mutableStateOf<RadioPointRecord?>(null) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
@@ -4708,6 +4709,65 @@ fun ClearGpsApp(
             },
             dismissButton = {
                 TextButton(onClick = { showExportOptions = false }) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (pendingCrashReport != null) {
+        AlertDialog(
+            onDismissRequest = { pendingCrashReport = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Clear GPS завершилось с ошибкой") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "При предыдущем запуске приложение аварийно завершилось. Ниже сохранён фрагмент стека ошибки. Он хранится только на этом устройстве.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        pendingCrashReport.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "Перед публикацией проверь скопированный текст. Сообщение исключения не записывается; узнаваемые радиоидентификаторы и точные координаты маскируются.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val report = pendingCrashReport.orEmpty()
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (clipboard == null) {
+                        Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS crash report", report))
+                        DiagnosticLogStore.clearPendingCrashReport(context)
+                        pendingCrashReport = null
+                        Toast.makeText(context, "Отчёт о сбое скопирован.", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(Icons.Outlined.ContentCopy, null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("Скопировать отчёт")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val issueUri = Uri.parse("https://github.com/MAKAKAIglitch/clear-gps/issues/new")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, issueUri)) }
+                            .onFailure {
+                                Toast.makeText(context, "Не удалось открыть GitHub Issues.", Toast.LENGTH_LONG).show()
+                            }
+                    }) { Text("GitHub Issues") }
+                    TextButton(onClick = { pendingCrashReport = null }) { Text("Позже") }
+                }
             }
         )
     }
