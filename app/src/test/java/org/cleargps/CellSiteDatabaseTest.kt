@@ -62,6 +62,34 @@ class CellSiteDatabaseTest {
     }
 
     @Test
+    fun missingCellSiteBatchTableIsRecoveredOnOpenWithoutDeletingSites() {
+        val name = "cell-site-recovery-test.db"
+        context.deleteDatabase(name)
+        val first = LocalRadioDatabase(context, name)
+        try {
+            val existing = group(listOf(identity(cellId = 987654L)))
+            first.saveCellSiteGroups(listOf(existing), calculatedAtMillis = 1_700_000_000_000L)
+            assertEquals(1, first.listCellSites().size)
+            first.writableDatabase.execSQL("DROP TABLE cell_site_batches")
+        } finally {
+            first.close()
+        }
+
+        val reopened = LocalRadioDatabase(context, name)
+        try {
+            assertEquals(1, reopened.listCellSites().size)
+            assertTrue(reopened.listCellSiteBatches().isEmpty())
+            assertTrue(reopened.writableDatabase.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cell_site_batches'",
+                null
+            ).use { it.moveToFirst() })
+        } finally {
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun cachedSiteRecalculationReportsEveryMeasuredStage() {
         val measuredStages = mutableListOf<Pair<String, Long>>()
 
