@@ -1066,7 +1066,16 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     override fun onOpen(db: SQLiteDatabase) {
         super.onOpen(db)
-        if (!db.isReadOnly) purgeRadioDeletionUndo(db)
+        if (!db.isReadOnly) {
+            purgeRadioDeletionUndo(db)
+            // Recover an incomplete/externally modified v23 database without changing its version
+            // or touching existing site rows. The helper is idempotent and uses IF NOT EXISTS.
+            val hasCellSiteBatches = db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cell_site_batches' LIMIT 1",
+                null
+            ).use { it.moveToFirst() }
+            if (!hasCellSiteBatches) createCellSiteTables(db)
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
