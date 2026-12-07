@@ -76,7 +76,7 @@ internal object DiagnosticLogStore {
         try {
             val directory = File(context.filesDir, LOG_DIRECTORY)
             if (!directory.exists()) directory.mkdirs()
-            val safe = report.split('\\n').joinToString("\\n") { sanitizeMessage(it) }
+            val safe = report.split('\n').joinToString("\n") { sanitizeMessage(it) }
                 .take(MAX_CRASH_REPORT_CHARS)
             val target = File(directory, CRASH_REPORT_FILE)
             val temporary = File(directory, "$CRASH_REPORT_FILE.tmp")
@@ -99,7 +99,7 @@ internal object DiagnosticLogStore {
             val file = File(File(context.filesDir, LOG_DIRECTORY), CRASH_REPORT_FILE)
             if (!file.isFile) return@synchronized null
             val raw = file.readText(Charsets.UTF_8).take(MAX_CRASH_REPORT_CHARS)
-            val safe = raw.split('\\n').joinToString("\\n") { sanitizeMessage(it) }
+            val safe = raw.split('\n').joinToString("\n") { sanitizeMessage(it) }
             if (safe != raw) runCatching { file.writeText(safe, Charsets.UTF_8) }
             safe.takeIf { it.isNotBlank() }
         } catch (_: Throwable) {
