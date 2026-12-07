@@ -1971,7 +1971,7 @@ class LocationMonitorService : Service(), LocationListener {
                 )
                 if (remainingDelayMillis > 0L) delay(remainingDelayMillis)
                 previousCycleStartedAtElapsedMillis = SystemClock.elapsedRealtime()
-                if (!radioScanEvidenceCurrentlyAllowed()) continue
+                if (!radioScanCaptureCurrentlyAllowed()) continue
 
                 try {
                     val scan = repository.scan(
@@ -1995,6 +1995,10 @@ class LocationMonitorService : Service(), LocationListener {
                         )
                         continue
                     }
+                    // Capture and local lookup are useful diagnostics even before the first GPS fix.
+                    // Only compare radio position against GPS after a recent physical GPS reference exists.
+                    if (!radioScanEvidenceCurrentlyAllowed()) continue
+
                     val activeZones = ZoneStore.loadAll(this@LocationMonitorService)
                         .filter { it.enabled }
                         .map { it.points }
@@ -2128,16 +2132,24 @@ class LocationMonitorService : Service(), LocationListener {
     }
 
     /**
-     * Radio scans may still supply independent diagnostics while GPS trust is being re-evaluated,
-     * but only when Auto mode and a recent physical GPS anchor are present.
+     * Auto mode may collect radio observations without a GPS fix so the user can inspect
+     * nearby radios and local database coverage. Risk-zone and fallback guards still apply.
      */
-    private fun radioScanEvidenceCurrentlyAllowed(): Boolean {
+    private fun radioScanCaptureCurrentlyAllowed(): Boolean {
         if (!prefs.getBoolean(KEY_MONITORING, false) ||
             prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") != "auto" ||
             isAutoRadioFallbackActive()
         ) return false
         val current = engine.currentDecision()
-        if (current.inRiskZone || prefs.getBoolean(KEY_IN_ZONE, false)) return false
+        return !current.inRiskZone && !prefs.getBoolean(KEY_IN_ZONE, false)
+    }
+
+    /**
+     * Radio evidence may affect the trust decision only after a recent physical GPS reference
+     * exists. This keeps collection/diagnostics separate from GPS-vs-radio comparison.
+     */
+    private fun radioScanEvidenceCurrentlyAllowed(): Boolean {
+        if (!radioScanCaptureCurrentlyAllowed()) return false
         // Use the latest physical receiver callback, not only the last trusted fix: the latter
         // stops refreshing precisely when GNSS becomes suspicious, but fresh evidence is still
         // needed to compare successive radio scans during re-evaluation.
