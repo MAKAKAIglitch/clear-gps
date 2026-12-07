@@ -3362,6 +3362,8 @@ fun ClearGpsApp(
                                     accuracy = if (displayCoordinate != null) displayAccuracy else null,
                                     source = primarySource, mode = positionMode, currentEstimate = currentRadioEstimate,
                                     manualAnchor = manualAnchor, wifiCount = wifiCount, cellCount = cellCount, bleCount = bleCount,
+                                    observedRadioSignals = observedRadioSignals,
+                                    onRadioCategorySelected = { category -> selectedRadioCategory = category },
                                     pointCount = pointCount, recording = recording, scanBusy = scanBusy, lookupPhase = lookupPhase,
                                     scanMessage = scanMessage, lastScanAt = lastScanAt, monitorEnabled = monitorEnabled,
                                     mockEnabled = mockEnabled, fixEnabled = monitorEnabled && mockEnabled,
@@ -5497,6 +5499,7 @@ private fun MapLayersBottomSheet(
 private fun MapHomeScreen(
     coordinate: MapCoordinate?, accuracy: Double?, source: String, mode: PositionMode,
     currentEstimate: RadioEstimate?, manualAnchor: ManualAnchor?, wifiCount: Int, cellCount: Int, bleCount: Int,
+    observedRadioSignals: List<RadioSignal>, onRadioCategorySelected: (String) -> Unit,
     pointCount: Int, recording: Boolean, scanBusy: Boolean, lookupPhase: LookupPhase, scanMessage: String,
     lastScanAt: Long, monitorEnabled: Boolean, mockEnabled: Boolean, fixEnabled: Boolean,
     mockOutputActive: Boolean, fusedMockStatus: String, scanIntervalSeconds: Int,
@@ -5923,9 +5926,9 @@ private fun MapHomeScreen(
             if (scanBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SourceChip(Icons.Outlined.Wifi, "Wi‑Fi $wifiCount", wifiCount > 0) { selectedRadioCategory = "wifi" }
-                SourceChip(Icons.Outlined.SignalCellularAlt, "Соты $cellCount", cellCount > 0) { selectedRadioCategory = "cell" }
-                SourceChip(Icons.Outlined.Bluetooth, "BLE $bleCount", bleCount > 0) { selectedRadioCategory = "ble" }
+                SourceChip(Icons.Outlined.Wifi, "Wi‑Fi $wifiCount", wifiCount > 0) { onRadioCategorySelected("wifi") }
+                SourceChip(Icons.Outlined.SignalCellularAlt, "Соты $cellCount", cellCount > 0) { onRadioCategorySelected("cell") }
+                SourceChip(Icons.Outlined.Bluetooth, "BLE $bleCount", bleCount > 0) { onRadioCategorySelected("ble") }
             }
 
             Surface(
