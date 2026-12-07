@@ -442,7 +442,9 @@ data class RadioLookupResult(
     /** Signals present in the local DB, including records without usable coordinates. */
     val knownRadioCount: Int = 0,
     /** Known signals with usable coordinates and a non-synthetic position source. */
-    val coordinateRadioCount: Int = 0
+    val coordinateRadioCount: Int = 0,
+    /** Signals from the same captured scan snapshot; exposed for the on-screen radio details sheet. */
+    val observedSignals: List<RadioSignal> = emptyList()
 )
 
 data class RadioMatchCounts(val knownRadios: Int, val usableCoordinateRadios: Int)
