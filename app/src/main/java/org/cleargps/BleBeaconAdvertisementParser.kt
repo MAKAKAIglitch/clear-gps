@@ -57,6 +57,29 @@ internal object BleBeaconAdvertisementParser {
     const val RUUVI_COMPANY_ID = 0x0499
     const val EDDYSTONE_SERVICE_UUID = "0000feaa-0000-1000-8000-00805f9b34fb"
 
+    /**
+     * Return stable protocol-defined identifiers suitable for local radio fingerprints.
+     * Radio-only mode is beacon-only: generic public BLE addresses, sensor telemetry,
+     * URL frames and rotating EIDs are not location anchors.
+     */
+    fun positionIdentifiers(
+        frames: List<BleBeaconFrame>,
+        beaconOnly: Boolean
+    ): List<String> {
+        val stable = frames.filterIsInstance<BleBeaconFrame.StableIdentity>()
+        if (beaconOnly) {
+            val supportedBeaconProtocols = setOf("ibeacon", "altbeacon", "sembeacon", "eddystone-uid")
+            return stable.filter { it.protocol in supportedBeaconProtocols }
+                .map { it.identifier }
+                .distinct()
+        }
+        return buildList {
+            stable.mapTo(this) { it.identifier }
+            frames.filterIsInstance<BleBeaconFrame.RuuviTelemetry>()
+                .mapNotNullTo(this) { it.identifier }
+        }.distinct()
+    }
+
     fun parse(
         manufacturerData: Map<Int, ByteArray>,
         serviceData: Map<String, ByteArray>
