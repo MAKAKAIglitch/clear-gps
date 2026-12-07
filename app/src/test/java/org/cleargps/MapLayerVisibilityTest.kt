@@ -25,7 +25,7 @@ class MapLayerVisibilityTest {
     fun radioLayerVisibilityIsIndependent() {
         val state = MapLayerVisibility().copy(showWifiPoints = false)
         assertFalse(MapLayerVisibilityPolicy.isRadioTypeVisible("wifi", state))
-        assertFalse(MapLayerVisibilityPolicy.isRadioTypeVisible("cell", state))
+        assertTrue(MapLayerVisibilityPolicy.isRadioTypeVisible("cell", state))
         assertTrue(MapLayerVisibilityPolicy.isRadioTypeVisible("ble", state))
     }
 
