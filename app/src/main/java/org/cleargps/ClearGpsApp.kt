@@ -560,6 +560,8 @@ fun ClearGpsApp(
     var wifiCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_WIFI_COUNT, 0)) }
     var cellCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_CELL_COUNT, 0)) }
     var bleCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_BLE_COUNT, 0)) }
+    var observedRadioSignals by remember { mutableStateOf(emptyList<RadioSignal>()) }
+    var selectedRadioCategory by remember { mutableStateOf<String?>(null) }
     var lastScanAt by remember { mutableStateOf(prefs.getLong(ClearGpsPreferences.KEY_LAST_SCAN_AT, 0L)) }
     var recordedCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_RECORDED_COUNT, 0)) }
     var beaconDbEnabled by remember {
@@ -1062,6 +1064,7 @@ fun ClearGpsApp(
                 wifiCount = result.wifiCount
                 cellCount = result.cellCount
                 bleCount = result.beaconCount
+                observedRadioSignals = result.observedSignals
                 recordedCount = result.recordedCount
                 lastScanAt = System.currentTimeMillis()
                 val nowAfterScan = System.currentTimeMillis()
@@ -5029,6 +5032,13 @@ fun ClearGpsApp(
                 onDismiss = { showMapLayers = false }
             )
         }
+        if (selectedRadioCategory != null) {
+            RadioDetectionsBottomSheet(
+                category = selectedRadioCategory!!,
+                signals = observedRadioSignals.filter { it.type == selectedRadioCategory },
+                onDismiss = { selectedRadioCategory = null }
+            )
+        }
         if (showMapLegend && selectedTab == AppTab.MAP) {
             MapLegendBottomSheet(
                 onDismiss = { showMapLegend = false },
@@ -5853,9 +5863,9 @@ private fun MapHomeScreen(
             if (scanBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SourceChip(Icons.Outlined.Wifi, "Wi‑Fi $wifiCount", wifiCount > 0)
-                SourceChip(Icons.Outlined.SignalCellularAlt, "Соты $cellCount", cellCount > 0)
-                SourceChip(Icons.Outlined.Bluetooth, "BLE $bleCount", bleCount > 0)
+                SourceChip(Icons.Outlined.Wifi, "Wi‑Fi $wifiCount", wifiCount > 0) { selectedRadioCategory = "wifi" }
+                SourceChip(Icons.Outlined.SignalCellularAlt, "Соты $cellCount", cellCount > 0) { selectedRadioCategory = "cell" }
+                SourceChip(Icons.Outlined.Bluetooth, "BLE $bleCount", bleCount > 0) { selectedRadioCategory = "ble" }
             }
 
             Surface(
@@ -9454,9 +9464,9 @@ private fun PositionSourceOption(
 }
 
 @Composable
-private fun SourceChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean) {
+private fun SourceChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    AssistChip(onClick = { }, enabled = false, label = { Text(text, maxLines = 1) },
+    AssistChip(onClick = onClick, enabled = true, label = { Text(text, maxLines = 1) },
         leadingIcon = { Icon(icon, null, modifier = Modifier.size(17.dp)) }, shape = RoundedCornerShape(14.dp),
         colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
             disabledContainerColor = if (active) colors.secondaryContainer else colors.surfaceVariant,
@@ -9771,3 +9781,72 @@ private fun isMockLocation(location: Location): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) location.isMock else location.isFromMockProvider
 private fun dateTime(time: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
 private const val RECORD_INTERVAL_MS = 15_000L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RadioDetectionsBottomSheet(
+    category: String,
+    signals: List<RadioSignal>,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val title = when (category) {
+        "wifi" -> "Обнаруженные Wi‑Fi"
+        "cell" -> "Обнаруженные сотовые сети"
+        else -> "Обнаруженные Bluetooth LE"
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surfaceContainerHigh
+    ) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("${signals.size} сигнал(ов) в последнем снимке сканирования", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Закрыть") }
+            }
+            Divider(color = colors.outlineVariant)
+            if (signals.isEmpty()) {
+                Text("В последнем снимке подходящих сигналов нет. Android может ограничивать или кэшировать результаты сканирования.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(signals, key = { it.type + "|" + it.identifier }) { signal ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (signal.type == "wifi" && signal.ssid.isNotBlank()) signal.ssid else signal.identifier,
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text("${signal.rssi} dBm", fontWeight = FontWeight.SemiBold)
+                            }
+                            val details = buildList {
+                                if (signal.type == "wifi") {
+                                    add(signal.identifier)
+                                    if (signal.frequency > 0) add("${signal.frequency} MHz")
+                                } else if (signal.type == "cell") {
+                                    signal.cellMetadata?.let { add("${it.technology.token} · ${it.mcc}/${it.mnc}") }
+                                }
+                            }
+                            if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        Divider(color = colors.outlineVariant)
+                    }
+                }
+            }
+            Text(
+                "Показаны сигналы из уже выполненного снимка. Повторный поиск по базе при открытии окна не запускается.",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant
+            )
+        }
+    }
+}
