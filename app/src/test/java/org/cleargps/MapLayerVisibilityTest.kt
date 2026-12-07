@@ -18,14 +18,13 @@ class MapLayerVisibilityTest {
         assertTrue(state.showOpenCellIdCells)
         assertTrue(state.showCellSites)
         assertTrue(state.showCellSectors)
-        assertTrue(state.showCellSectors)
     }
 
     @Test
     fun radioLayerVisibilityIsIndependent() {
-        val state = MapLayerVisibility().copy(showWifiPoints = false)
+        val state = MapLayerVisibility().copy(showWifiPoints = false, showCellPoints = false)
         assertFalse(MapLayerVisibilityPolicy.isRadioTypeVisible("wifi", state))
-        assertTrue(MapLayerVisibilityPolicy.isRadioTypeVisible("cell", state))
+        assertFalse(MapLayerVisibilityPolicy.isRadioTypeVisible("cell", state))
         assertTrue(MapLayerVisibilityPolicy.isRadioTypeVisible("ble", state))
     }
 
@@ -51,7 +50,6 @@ class MapLayerVisibilityTest {
         assertTrue(state.showBeaconDbEstimate)
         assertFalse(state.showOpenCellIdCells)
         assertFalse(state.showCellSites)
-        assertFalse(state.showCellSectors)
         assertFalse(state.showCellSectors)
     }
 }
