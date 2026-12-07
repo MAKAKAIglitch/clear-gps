@@ -48,6 +48,27 @@ class CrashLoopGuardTest {
     }
 
     @Test
+    fun uncaughtCrashPersistsSanitizedStackReportForNextLaunch() {
+        val error = IllegalStateException("private exception payload SSID=SecretNetwork")
+        error.stackTrace = arrayOf(
+            StackTraceElement("org.cleargps.Scanner", "scan", "Scanner.kt", 123),
+            StackTraceElement("org.cleargps.MainActivity", "onCreate", "MainActivity.kt", 45)
+        )
+
+        CrashLoopGuard.recordUncaughtCrash(context, error, 1_800_000_000_000L)
+
+        val report = DiagnosticLogStore.readPendingCrashReport(context)
+        assertTrue(report.orEmpty().contains("java.lang.IllegalStateException"))
+        assertTrue(report.orEmpty().contains("Scanner.scan(Scanner.kt:123)"))
+        assertFalse(report.orEmpty().contains("private exception payload"))
+        assertFalse(report.orEmpty().contains("SecretNetwork"))
+        assertTrue(DiagnosticLogStore.readPendingCrashReport(context).orEmpty().contains("MainActivity"))
+
+        DiagnosticLogStore.clearPendingCrashReport(context)
+        assertEquals(null, DiagnosticLogStore.readPendingCrashReport(context))
+    }
+
+    @Test
     fun crashesOutsideSlidingWindowDoNotEnterSafeMode() {
         val start = 1_800_000_000_000L
         crashAt(start, "first crash")
