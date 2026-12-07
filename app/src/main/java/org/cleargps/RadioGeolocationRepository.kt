@@ -607,7 +607,8 @@ class RadioGeolocationRepository(private val context: Context) {
                 bleAgeMillis = snapshot.bleAgeMillis
             ),
             fullMessage, estimate?.matchedCount ?: 0, recorded,
-            matchCounts.knownRadios, matchCounts.usableCoordinateRadios
+            matchCounts.knownRadios, matchCounts.usableCoordinateRadios,
+            snapshot.signals
         )
     }
 
