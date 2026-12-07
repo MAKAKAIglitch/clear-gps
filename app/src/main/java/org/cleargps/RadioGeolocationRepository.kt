@@ -182,6 +182,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     useWifi = useWifi,
                     useCells = useCells,
                     useBle = useBle,
+                    passiveBleOnly = mode == "radio" || mode == "radio_obd2",
                     awaitFreshWifiScan = awaitFreshWifiScan
                 )
             }
@@ -1965,17 +1966,10 @@ class RadioGeolocationRepository(private val context: Context) {
                             is BleBeaconFrame.RuuviTelemetry -> "ruuvi-rawv2"
                         }
                     }.toSet()
-                    val stableIdentities = frames.filterIsInstance<BleBeaconFrame.StableIdentity>()
-                    val protocolIdentities = if (passiveBleOnly) {
-                        stableIdentities.filter { it.protocol == "ibeacon" || it.protocol == "eddystone-uid" }
-                            .map { it.identifier }
-                    } else {
-                        buildList {
-                            stableIdentities.mapTo(this) { it.identifier }
-                            frames.filterIsInstance<BleBeaconFrame.RuuviTelemetry>()
-                                .mapNotNullTo(this) { it.identifier }
-                        }
-                    }.distinct()
+                    val protocolIdentities = BleBeaconAdvertisementParser.positionIdentifiers(
+                        frames = frames,
+                        beaconOnly = passiveBleOnly
+                    )
 
                     val identifiers = if (protocolIdentities.isNotEmpty()) {
                         protocolIdentities
