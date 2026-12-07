@@ -8,6 +8,34 @@ import org.junit.Test
 
 class BleBeaconAdvertisementParserTest {
     @Test
+    fun radioOnlyPositionIdentifiersKeepOnlyStableBeaconProtocols() {
+        val frames = listOf(
+            BleBeaconFrame.StableIdentity("ibeacon", "ibeacon:test", -59),
+            BleBeaconFrame.StableIdentity("altbeacon", "altbeacon:test", -59),
+            BleBeaconFrame.StableIdentity("sembeacon", "sembeacon:test", -60),
+            BleBeaconFrame.StableIdentity("eddystone-uid", "eddystone-uid:test", -30),
+            BleBeaconFrame.RuuviTelemetry(
+                identifier = "ruuvi:00:11:22:33:44:55",
+                temperatureCelsius = null, humidityPercent = null, pressurePascals = null,
+                accelerationXG = null, accelerationYG = null, accelerationZG = null,
+                batteryMillivolts = null, txPowerDbm = null, movementCounter = null,
+                measurementSequence = null
+            ),
+            BleBeaconFrame.EddystoneEphemeralId("rotating-eid", -30),
+            BleBeaconFrame.EddystoneUrl("https://example.org", -30)
+        )
+
+        assertEquals(
+            listOf("ibeacon:test", "altbeacon:test", "sembeacon:test", "eddystone-uid:test"),
+            BleBeaconAdvertisementParser.positionIdentifiers(frames, beaconOnly = true)
+        )
+        assertTrue(
+            BleBeaconAdvertisementParser.positionIdentifiers(frames, beaconOnly = false)
+                .contains("ruuvi:00:11:22:33:44:55")
+        )
+    }
+
+    @Test
     fun decodesIBeaconIdentityAndIgnoresBluetoothAddress() {
         val payload = byteArrayOf(
             0x02, 0x15,
