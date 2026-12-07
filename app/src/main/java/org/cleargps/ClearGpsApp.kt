@@ -5375,9 +5375,16 @@ private fun MapLayersBottomSheet(
                 }
             }
             Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Наблюдения Wi-Fi и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Наблюдения Wi-Fi, сотовых сетей и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
                 onVisibilityChange(visibility.copy(showWifiPoints = it))
+            }
+            MapLayerToggleRow(
+                "Сотовые наблюдения",
+                "Точки и кластеры только для записей сот, у которых уже есть координаты. Записи без координат на карте не размещаются.",
+                visibility.showCellPoints
+            ) {
+                onVisibilityChange(visibility.copy(showCellPoints = it))
             }
             MapLayerToggleRow("Bluetooth LE", "Янтарные точки и кластеры.", visibility.showBlePoints) {
                 onVisibilityChange(visibility.copy(showBlePoints = it))
