@@ -2000,10 +2000,13 @@ class RadioGeolocationRepository(private val context: Context) {
                     }
 
                     val measuredAt = result.timestampNanos.takeIf { it > 0L }
-                    val referenceRssiByIdentifier = stableIdentities
+                    val stableIdentities = frames.filterIsInstance<BleBeaconFrame.StableIdentity>()
+                    val referenceRssiByIdentifier: Map<String, Int> = stableIdentities
                         .filter { it.protocol in setOf("ibeacon", "altbeacon", "sembeacon") }
                         .mapNotNull { frame ->
-                            frame.calibratedTxPowerDbm?.let { frame.identifier to it }
+                            frame.calibratedTxPowerDbm?.let { txPower ->
+                                frame.identifier to txPower
+                            }
                         }.toMap()
                     synchronized(resultLock) {
                         if (!completed.get()) {
