@@ -1756,6 +1756,11 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                         }
                         put("last_seen", now)
                         put("sightings", (old?.sightings ?: 0) + 1)
+                        // Radio-only observations have no GPS reference, but still belong to
+                        // the local recording source and must remain visible to local lookup.
+                        if (shouldRecord && allowRadioWrite && localSourceId > 0L &&
+                            (old == null || old.sourceId == null)
+                        ) put("source_id", localSourceId)
                     }
                     if (old == null) {
                         values.put("radio_type", signal.type)
