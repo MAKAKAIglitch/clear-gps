@@ -4764,7 +4764,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             identity.technology.token, identity.mcc, identity.mnc,
             identity.areaCode.toString(), identity.cellId.toString()
         ).joinToString(":")
-        val result = ArrayList<CellObservationSample>()
+        val result = ArrayList<CellObservationSample>(boundedLimit)
         readableDatabase.rawQuery(
             """
             SELECT o.latitude, o.longitude, o.accuracy, o.rssi, o.observed_at, o.source_id,
@@ -4811,14 +4811,24 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             val latIndex = cursor.getColumnIndexOrThrow("latitude")
             val lonIndex = cursor.getColumnIndexOrThrow("longitude")
             val accuracyIndex = cursor.getColumnIndexOrThrow("accuracy")
+            val sourceIdIndex = cursor.getColumnIndexOrThrow("source_id")
+            val sourceKindIndex = cursor.getColumnIndexOrThrow("source_kind")
+            val sourceWeightIndex = cursor.getColumnIndexOrThrow("source_weight")
+            val segmentWeightIndex = cursor.getColumnIndexOrThrow("segment_weight")
+            val rssiIndex = cursor.getColumnIndexOrThrow("rssi")
+            val observedAtIndex = cursor.getColumnIndexOrThrow("observed_at")
+            val channelIndex = channelIndex
+            val timingValueIndex = timingValueIndex
+            val timingUnitIndex = timingUnitIndex
+            val timingDeltaIndex = cursor.getColumnIndexOrThrow("timing_advance_position_delta_ms")
             while (cursor.moveToNext()) {
-                val sourceId = cursor.getLong(cursor.getColumnIndexOrThrow("source_id"))
-                val sourceKind = cursor.getString(cursor.getColumnIndexOrThrow("source_kind")).orEmpty()
+                val sourceId = cursor.getLong(sourceIdIndex)
+                val sourceKind = cursor.getString(sourceKindIndex).orEmpty()
                 val sourceWeight = RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("source_weight"))
+                    cursor.getDouble(sourceWeightIndex)
                 )
                 val segmentWeight = RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("segment_weight"))
+                    cursor.getDouble(segmentWeightIndex)
                 )
                 val combinedWeight = sourceWeight * segmentWeight
                 if (combinedWeight <= 0.0) continue
@@ -4832,25 +4842,25 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                     "wigle", "custom" -> ObservationLocationOrigin.IMPORTED
                     else -> continue
                 }
-                val channelIndex = cursor.getColumnIndexOrThrow("channel_number")
+                val channelIndex = channelIndex
                 result.add(
                     CellObservationSample(
                         identity = identity,
                         latitude = cursor.getDouble(latIndex),
                         longitude = cursor.getDouble(lonIndex),
                         coordinateAccuracyMeters = effectiveAccuracy,
-                        rssiDbm = cursor.getInt(cursor.getColumnIndexOrThrow("rssi")).toDouble(),
+                        rssiDbm = cursor.getInt(rssiIndex).toDouble(),
                         frequencyKey = if (cursor.isNull(channelIndex)) 0 else {
                             cursor.getInt(channelIndex).coerceAtLeast(0)
                         },
-                        observedAtMillis = cursor.getLong(cursor.getColumnIndexOrThrow("observed_at")),
+                        observedAtMillis = cursor.getLong(observedAtIndex),
                         locationOrigin = origin,
                         receiverProfileId = if (sourceKind == "local") "local-device" else null,
                         sourceGroupId = "$sourceKind:$sourceId",
-                        timingAdvanceValue = cursor.getInt(cursor.getColumnIndexOrThrow("timing_advance_value"))
-                            .takeUnless { cursor.isNull(cursor.getColumnIndexOrThrow("timing_advance_value")) },
-                        timingAdvanceUnit = cursor.getString(cursor.getColumnIndexOrThrow("timing_advance_unit")),
-                        timingAdvancePositionDeltaMillis = cursor.getColumnIndex("timing_advance_position_delta_ms")
+                        timingAdvanceValue = cursor.getInt(timingValueIndex)
+                            .takeUnless { cursor.isNull(timingValueIndex) },
+                        timingAdvanceUnit = cursor.getString(timingUnitIndex),
+                        timingAdvancePositionDeltaMillis = timingDeltaIndex
                             .takeIf { it >= 0 && !cursor.isNull(it) }
                             ?.let(cursor::getLong)
                     )
