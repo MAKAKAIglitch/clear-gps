@@ -143,7 +143,7 @@ object CellSiteClusterer {
                     if (distance > maximumDistance) null else distance / maximumDistance
                 }
                 if (pairScores.size != cluster.candidates.size) null
-                else Triple(cluster, pairScores.maxOrNull() ?: 0.0, clusterKey(cluster))
+                else Triple(clusterIndex, pairScores.maxOrNull() ?: 0.0, clusterKey(cluster))
             }
             val destination = compatible.minWithOrNull(
                 compareBy<Triple<Int, Double, String>> { it.second }.thenBy { it.third }
