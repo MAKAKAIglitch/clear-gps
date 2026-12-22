@@ -5607,8 +5607,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     /** Returns saved physical sites with their exact member identities. */
     fun listCellSites(limit: Int = 2_000): List<CellSiteRecord> {
         val boundedLimit = limit.coerceIn(1, 5_000)
-        val records = LinkedHashMap<Long, CellSiteRecord>()
-        val members = LinkedHashMap<Long, MutableList<CellIdentity>>()
+        val records = LinkedHashMap<Long, CellSiteRecord>(boundedLimit)
+        val members = LinkedHashMap<Long, MutableList<CellIdentity>>(boundedLimit)
         readableDatabase.rawQuery(
             """
             SELECT s.id, s.stable_key, s.latitude, s.longitude, s.uncertainty_m,
@@ -5624,35 +5624,50 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             """.trimIndent(),
             arrayOf(boundedLimit.toString())
         ).use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow("id")
+            val stableKeyIndex = cursor.getColumnIndexOrThrow("stable_key")
+            val latitudeIndex = cursor.getColumnIndexOrThrow("latitude")
+            val longitudeIndex = cursor.getColumnIndexOrThrow("longitude")
+            val uncertaintyIndex = cursor.getColumnIndexOrThrow("uncertainty_m")
+            val confidenceIndex = cursor.getColumnIndexOrThrow("confidence")
+            val lockedIndex = cursor.getColumnIndexOrThrow("locked_by_user")
+            val algorithmVersionIndex = cursor.getColumnIndexOrThrow("algorithm_version")
+            val calculatedAtIndex = cursor.getColumnIndexOrThrow("calculated_at")
+            val batchIdIndex = cursor.getColumnIndexOrThrow("batch_id")
+            val ratIndex = cursor.getColumnIndexOrThrow("rat")
+            val mccIndex = cursor.getColumnIndexOrThrow("mcc")
+            val mncIndex = cursor.getColumnIndexOrThrow("mnc")
+            val areaIndex = cursor.getColumnIndexOrThrow("area_code")
+            val cellIdIndex = cursor.getColumnIndexOrThrow("cell_id")
+            val mncLengthKnownIndex = cursor.getColumnIndexOrThrow("mnc_length_known")
             while (cursor.moveToNext()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow("id"))
+                val id = cursor.getLong(idIndex)
                 if (id !in records) {
                     records[id] = CellSiteRecord(
                         id = id,
-                        stableKey = cursor.getString(cursor.getColumnIndexOrThrow("stable_key")),
-                        latitude = cursor.getDouble(cursor.getColumnIndexOrThrow("latitude")),
-                        longitude = cursor.getDouble(cursor.getColumnIndexOrThrow("longitude")),
-                        uncertaintyMeters = cursor.getDouble(cursor.getColumnIndexOrThrow("uncertainty_m")),
-                        confidenceScore = cursor.getDouble(cursor.getColumnIndexOrThrow("confidence")),
-                        lockedByUser = cursor.getInt(cursor.getColumnIndexOrThrow("locked_by_user")) != 0,
-                        algorithmVersion = cursor.getString(cursor.getColumnIndexOrThrow("algorithm_version")),
-                        calculatedAtMillis = cursor.getLong(cursor.getColumnIndexOrThrow("calculated_at")),
-                        batchId = cursor.getString(cursor.getColumnIndexOrThrow("batch_id")),
+                        stableKey = cursor.getString(stableKeyIndex),
+                        latitude = cursor.getDouble(latitudeIndex),
+                        longitude = cursor.getDouble(longitudeIndex),
+                        uncertaintyMeters = cursor.getDouble(uncertaintyIndex),
+                        confidenceScore = cursor.getDouble(confidenceIndex),
+                        lockedByUser = cursor.getInt(lockedIndex) != 0,
+                        algorithmVersion = cursor.getString(algorithmVersionIndex),
+                        calculatedAtMillis = cursor.getLong(calculatedAtIndex),
+                        batchId = cursor.getString(batchIdIndex),
                         members = emptyList()
                     )
                     members[id] = ArrayList()
                 }
-                val ratIndex = cursor.getColumnIndexOrThrow("rat")
                 if (!cursor.isNull(ratIndex)) {
                     val technology = CellTechnology.fromToken(cursor.getString(ratIndex)) ?: continue
                     members.getValue(id).add(
                         CellIdentity(
                             technology = technology,
-                            mcc = cursor.getString(cursor.getColumnIndexOrThrow("mcc")),
-                            mnc = cursor.getString(cursor.getColumnIndexOrThrow("mnc")),
-                            areaCode = cursor.getLong(cursor.getColumnIndexOrThrow("area_code")),
-                            cellId = cursor.getLong(cursor.getColumnIndexOrThrow("cell_id")),
-                            mncLengthKnown = cursor.getInt(cursor.getColumnIndexOrThrow("mnc_length_known")) != 0
+                            mcc = cursor.getString(mccIndex),
+                            mnc = cursor.getString(mncIndex),
+                            areaCode = cursor.getLong(areaIndex),
+                            cellId = cursor.getLong(cellIdIndex),
+                            mncLengthKnown = cursor.getInt(mncLengthKnownIndex) != 0
                         )
                     )
                 }
