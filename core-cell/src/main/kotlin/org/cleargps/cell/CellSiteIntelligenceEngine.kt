@@ -83,13 +83,6 @@ object CellSiteIntelligenceEngine {
             val osmEvidence = combinedEvidence.filter {
                 it.source == CellEvidenceSource.OSM_COMMUNICATIONS_STRUCTURE
             }
-            val nonOsmEstimate = CellSiteCoordinateEstimator.estimate(
-                combinedEvidence.filterNot {
-                    it.source == CellEvidenceSource.OSM_COMMUNICATIONS_STRUCTURE
-                },
-                estimatorConfig
-            )
-
             // A matched OSM mast must refine the local estimate, not compete with it as a
             // separate "best coordinate". The previous selection-only path almost always kept
             // the more precise LTE-TA candidate unchanged, so OSM had no visible effect.
@@ -151,6 +144,17 @@ object CellSiteIntelligenceEngine {
                         algorithmVersion = "cell-site-osm-fusion-1"
                     )
                 }
+            } else null
+
+            // The non-OSM estimate is only compared with a successful OSM fusion.
+            // Avoid running a second full estimate when that result cannot be consumed.
+            val nonOsmEstimate = if (osmFusedEstimate != null) {
+                CellSiteCoordinateEstimator.estimate(
+                    combinedEvidence.filterNot {
+                        it.source == CellEvidenceSource.OSM_COMMUNICATIONS_STRUCTURE
+                    },
+                    estimatorConfig
+                )
             } else null
 
             val externalEstimate = if (osmFusedEstimate == null) {
