@@ -146,7 +146,7 @@ object CellSiteClusterer {
                 else Triple(cluster, pairScores.maxOrNull() ?: 0.0, clusterKey(cluster))
             }
             val destination = compatible.minWithOrNull(
-                compareBy<Triple<Cluster, Double, String>> { it.second }.thenBy { it.third }
+                compareBy<Triple<Int, Double, String>> { it.second }.thenBy { it.third }
             )?.first
 
             if (destination == null) {
@@ -154,9 +154,8 @@ object CellSiteClusterer {
                 clusters += Cluster(mutableListOf(candidate))
                 spatialIndex.add(clusterIndex, candidate)
             } else {
-                destination.candidates += candidate
-                val clusterIndex = clusters.indexOf(destination)
-                spatialIndex.add(clusterIndex, candidate)
+                clusters[destination].candidates += candidate
+                spatialIndex.add(destination, candidate)
             }
         }
 
