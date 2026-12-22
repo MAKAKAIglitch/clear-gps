@@ -119,8 +119,14 @@ object CellSiteClusterer {
         )
 
         val clusters = ArrayList<Cluster>()
+        val spatialIndex = ClusterSpatialIndex(config.maximumMergeDistanceMeters)
         unique.forEach { candidate ->
-            val compatible = clusters.mapNotNull { cluster ->
+            // A cluster can only be compatible when at least one of its members is within
+            // maximumMergeDistanceMeters. Query nearby ECEF buckets before the exact complete-link
+            // checks; this avoids scanning every geographically unrelated cluster.
+            val nearbyClusterIndexes = spatialIndex.nearbyClusterIndexes(candidate)
+            val compatible = nearbyClusterIndexes.mapNotNull { clusterIndex ->
+                val cluster = clusters[clusterIndex]
                 val pairScores = cluster.candidates.mapNotNull { existing ->
                     val distance = CellSiteCoordinateEstimator.distanceMeters(
                         candidate.estimate.latitude,
@@ -143,13 +149,76 @@ object CellSiteClusterer {
                 compareBy<Triple<Cluster, Double, String>> { it.second }.thenBy { it.third }
             )?.first
 
-            if (destination == null) clusters += Cluster(mutableListOf(candidate))
-            else destination.candidates += candidate
+            if (destination == null) {
+                val clusterIndex = clusters.size
+                clusters += Cluster(mutableListOf(candidate))
+                spatialIndex.add(clusterIndex, candidate)
+            } else {
+                destination.candidates += candidate
+                val clusterIndex = clusters.indexOf(destination)
+                spatialIndex.add(clusterIndex, candidate)
+            }
         }
 
         val groups = clusters.mapNotNull { buildGroup(it.candidates, config.algorithmVersion) }
             .sortedBy { it.stableKey }
         return CellSiteGroupingResult(groups, excluded.toSortedMap(), duplicateKeys.sorted())
+    }
+
+    /**
+     * Three-dimensional Earth-centred spatial hash. Unlike latitude/longitude grids this has
+     * no date-line or pole special cases. The bucket width equals the configured maximum
+     * merge distance, so any pair that could pass the exact distance gate is in the same or
+     * one of the 26 adjacent buckets.
+     */
+    private class ClusterSpatialIndex(private val bucketSizeMeters: Double) {
+        private data class Bucket(val x: Int, val y: Int, val z: Int)
+
+        private val buckets = HashMap<Bucket, MutableSet<Int>>()
+
+        fun nearbyClusterIndexes(candidate: CellSiteCandidate): List<Int> {
+            val (x, y, z) = toEarthCentredMeters(
+                candidate.estimate.latitude,
+                candidate.estimate.longitude
+            )
+            val center = bucket(x, y, z)
+            val nearby = linkedSetOf<Int>()
+            for (dx in -1..1) {
+                for (dy in -1..1) {
+                    for (dz in -1..1) {
+                        buckets[Bucket(center.x + dx, center.y + dy, center.z + dz)]
+                            ?.let(nearby::addAll)
+                    }
+                }
+            }
+            return nearby.toList()
+        }
+
+        fun add(clusterIndex: Int, candidate: CellSiteCandidate) {
+            val (x, y, z) = toEarthCentredMeters(
+                candidate.estimate.latitude,
+                candidate.estimate.longitude
+            )
+            buckets.getOrPut(bucket(x, y, z)) { linkedSetOf() }.add(clusterIndex)
+        }
+
+        private fun bucket(x: Double, y: Double, z: Double) = Bucket(
+            kotlin.math.floor(x / bucketSizeMeters).toInt(),
+            kotlin.math.floor(y / bucketSizeMeters).toInt(),
+            kotlin.math.floor(z / bucketSizeMeters).toInt()
+        )
+
+        private fun toEarthCentredMeters(latitude: Double, longitude: Double): Triple<Double, Double, Double> {
+            val lat = Math.toRadians(latitude)
+            val lon = Math.toRadians(longitude)
+            val radius = 6_371_008.8
+            val horizontal = radius * cos(lat)
+            return Triple(
+                horizontal * cos(lon),
+                horizontal * sin(lon),
+                radius * sin(lat)
+            )
+        }
     }
 
     private fun exclusionReason(
