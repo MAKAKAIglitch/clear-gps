@@ -29,4 +29,26 @@ class CellSiteCoordinateEstimatorTest {
     @Test fun emptyEvidenceDoesNotInventCoordinate() {
         assertNull(CellSiteCoordinateEstimator.estimate(emptyList()))
     }
+
+    @Test fun largeIndependentEvidenceSetProducesFiniteEstimate() {
+        val evidence = (0 until 300).map { index ->
+            CellSiteCoordinateEvidence(
+                evidenceId = "evidence-$index",
+                source = CellEvidenceSource.OPENCELLID,
+                latitude = 51.5 + (index % 10) * 0.00001,
+                longitude = -0.12 + (index / 10) * 0.00001,
+                uncertaintyMeters = 80.0,
+                dependencyGroup = "independent-$index"
+            )
+        }
+
+        val result = CellSiteCoordinateEstimator.estimate(evidence)!!
+
+        assertEquals(300, result.independentEvidenceCount)
+        assertTrue(result.latitude.isFinite())
+        assertTrue(result.longitude.isFinite())
+        assertTrue(result.uncertaintyRadiusMeters.isFinite())
+        assertTrue(result.confidenceScore in 0.0..1.0)
+    }
+
 }
