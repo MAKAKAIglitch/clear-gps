@@ -4426,7 +4426,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     ): List<CellObservationSample> {
         require(maximumCoordinateAccuracyMeters.isFinite() && maximumCoordinateAccuracyMeters > 0.0)
         require(maximumPositionDeltaMillis >= 0L)
-        val result = ArrayList<CellObservationSample>()
+        val boundedLimit = limit.coerceIn(1, 100_000)
+        val result = ArrayList<CellObservationSample>(boundedLimit)
         readableDatabase.rawQuery(
             """
             SELECT d.rat, d.mcc, d.mnc, d.area_code, d.cell_id,
@@ -4467,49 +4468,64 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             arrayOf(
                 maximumPositionDeltaMillis.toString(),
                 maximumCoordinateAccuracyMeters.toString(),
-                limit.coerceIn(1, 100_000).toString()
+                boundedLimit.toString()
             )
         ).use { cursor ->
+            val ratIndex = cursor.getColumnIndexOrThrow("rat")
+            val mccIndex = mccIndex
+            val mncIndex = mncIndex
+            val areaIndex = cursor.getColumnIndexOrThrow("area_code")
+            val cellIdIndex = cursor.getColumnIndexOrThrow("cell_id")
+            val sourceIdIndex = cursor.getColumnIndexOrThrow("source_id")
+            val sourceWeightIndex = cursor.getColumnIndexOrThrow("source_weight")
+            val segmentWeightIndex = cursor.getColumnIndexOrThrow("segment_weight")
+            val accuracyIndex = cursor.getColumnIndexOrThrow("accuracy")
+            val latitudeIndex = cursor.getColumnIndexOrThrow("latitude")
+            val longitudeIndex = cursor.getColumnIndexOrThrow("longitude")
+            val rssiIndex = cursor.getColumnIndexOrThrow("rssi")
+            val channelIndex = cursor.getColumnIndexOrThrow("channel_number")
+            val observedAtIndex = cursor.getColumnIndexOrThrow("observed_at")
+            val timingValueIndex = cursor.getColumnIndexOrThrow("timing_advance_value")
+            val timingUnitIndex = cursor.getColumnIndexOrThrow("timing_advance_unit")
+            val timingDeltaIndex = cursor.getColumnIndexOrThrow("timing_advance_position_delta_ms")
             while (cursor.moveToNext()) {
                 val identity = runCatching {
                     CellIdentity(
                         technology = CellTechnology.LTE,
-                        mcc = cursor.getString(cursor.getColumnIndexOrThrow("mcc")),
-                        mnc = cursor.getString(cursor.getColumnIndexOrThrow("mnc")),
-                        areaCode = cursor.getLong(cursor.getColumnIndexOrThrow("area_code")),
-                        cellId = cursor.getLong(cursor.getColumnIndexOrThrow("cell_id")),
+                        mcc = cursor.getString(mccIndex),
+                        mnc = cursor.getString(mncIndex),
+                        areaCode = cursor.getLong(areaIndex),
+                        cellId = cursor.getLong(cellIdIndex),
                         mncLengthKnown = true
                     )
                 }.getOrNull() ?: continue
-                val sourceId = cursor.getLong(cursor.getColumnIndexOrThrow("source_id"))
+                val sourceId = cursor.getLong(sourceIdIndex)
                 val sourceWeight = RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("source_weight"))
+                    cursor.getDouble(sourceWeightIndex)
                 )
                 val segmentWeight = RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("segment_weight"))
+                    cursor.getDouble(segmentWeightIndex)
                 )
                 val combinedWeight = sourceWeight * segmentWeight
                 if (combinedWeight <= 0.0) continue
-                val rawAccuracy = cursor.getDouble(cursor.getColumnIndexOrThrow("accuracy"))
+                val rawAccuracy = cursor.getDouble(accuracyIndex)
                 val effectiveAccuracy = RadioSourceTrustPolicy.effectiveAccuracy(rawAccuracy, combinedWeight)
                 if (!effectiveAccuracy.isFinite() || effectiveAccuracy > maximumCoordinateAccuracyMeters) continue
 
                 result += CellObservationSample(
                     identity = identity,
-                    latitude = cursor.getDouble(cursor.getColumnIndexOrThrow("latitude")),
-                    longitude = cursor.getDouble(cursor.getColumnIndexOrThrow("longitude")),
+                    latitude = cursor.getDouble(latitudeIndex),
+                    longitude = cursor.getDouble(longitudeIndex),
                     coordinateAccuracyMeters = effectiveAccuracy,
-                    rssiDbm = cursor.getInt(cursor.getColumnIndexOrThrow("rssi")).toDouble(),
-                    frequencyKey = cursor.getInt(cursor.getColumnIndexOrThrow("channel_number")).coerceAtLeast(0),
-                    observedAtMillis = cursor.getLong(cursor.getColumnIndexOrThrow("observed_at")),
+                    rssiDbm = cursor.getInt(rssiIndex).toDouble(),
+                    frequencyKey = cursor.getInt(channelIndex).coerceAtLeast(0),
+                    observedAtMillis = cursor.getLong(observedAtIndex),
                     locationOrigin = ObservationLocationOrigin.OBSERVED,
                     receiverProfileId = "local-device",
                     sourceGroupId = "local:$sourceId",
-                    timingAdvanceValue = cursor.getInt(cursor.getColumnIndexOrThrow("timing_advance_value")),
-                    timingAdvanceUnit = cursor.getString(cursor.getColumnIndexOrThrow("timing_advance_unit")),
-                    timingAdvancePositionDeltaMillis = cursor.getLong(
-                        cursor.getColumnIndexOrThrow("timing_advance_position_delta_ms")
-                    )
+                    timingAdvanceValue = cursor.getInt(timingValueIndex),
+                    timingAdvanceUnit = cursor.getString(timingUnitIndex),
+                    timingAdvancePositionDeltaMillis = cursor.getLong(timingDeltaIndex)
                 )
             }
         }
@@ -4528,7 +4544,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         maximumCoordinateAccuracyMeters: Double = 1_000.0
     ): List<CellObservationSample> {
         require(maximumCoordinateAccuracyMeters.isFinite() && maximumCoordinateAccuracyMeters > 0.0)
-        val result = ArrayList<CellObservationSample>()
+        val boundedLimit = limit.coerceIn(1, 100_000)
+        val result = ArrayList<CellObservationSample>(boundedLimit)
         readableDatabase.rawQuery(
             """
             SELECT d.rat, d.mcc, d.mnc, d.area_code, d.cell_id,
@@ -4565,31 +4582,45 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             """.trimIndent(),
             arrayOf(
                 maximumCoordinateAccuracyMeters.toString(),
-                limit.coerceIn(1, 100_000).toString()
+                boundedLimit.toString()
             )
         ).use { cursor ->
+            val ratIndex = cursor.getColumnIndexOrThrow("rat")
+            val mccIndex = cursor.getColumnIndexOrThrow("mcc")
+            val mncIndex = cursor.getColumnIndexOrThrow("mnc")
+            val areaIndex = cursor.getColumnIndexOrThrow("area_code")
+            val cellIdIndex = cursor.getColumnIndexOrThrow("cell_id")
+            val sourceIdIndex = cursor.getColumnIndexOrThrow("source_id")
+            val sourceWeightIndex = sourceWeightIndex
+            val segmentWeightIndex = segmentWeightIndex
+            val accuracyIndex = cursor.getColumnIndexOrThrow("accuracy")
+            val latitudeIndex = cursor.getColumnIndexOrThrow("latitude")
+            val longitudeIndex = cursor.getColumnIndexOrThrow("longitude")
+            val rssiIndex = cursor.getColumnIndexOrThrow("rssi")
+            val channelIndex = cursor.getColumnIndexOrThrow("channel_number")
+            val observedAtIndex = cursor.getColumnIndexOrThrow("observed_at")
             while (cursor.moveToNext()) {
                 val technology = CellTechnology.fromToken(
-                    cursor.getString(cursor.getColumnIndexOrThrow("rat"))
+                    cursor.getString(ratIndex)
                 ) ?: continue
                 val identity = runCatching {
                     CellIdentity(
                         technology = technology,
-                        mcc = cursor.getString(cursor.getColumnIndexOrThrow("mcc")),
-                        mnc = cursor.getString(cursor.getColumnIndexOrThrow("mnc")),
+                        mcc = cursor.getString(mccIndex),
+                        mnc = cursor.getString(mncIndex),
                         mncLengthKnown = true,
-                        areaCode = cursor.getLong(cursor.getColumnIndexOrThrow("area_code")),
-                        cellId = cursor.getLong(cursor.getColumnIndexOrThrow("cell_id"))
+                        areaCode = cursor.getLong(areaIndex),
+                        cellId = cursor.getLong(cellIdIndex)
                     )
                 }.getOrNull() ?: continue
-                val sourceId = cursor.getLong(cursor.getColumnIndexOrThrow("source_id"))
+                val sourceId = cursor.getLong(sourceIdIndex)
                 val trust = RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("source_weight"))
+                    cursor.getDouble(sourceWeightIndex)
                 ) * RadioSourceTrustPolicy.normalizeWeight(
-                    cursor.getDouble(cursor.getColumnIndexOrThrow("segment_weight"))
+                    cursor.getDouble(segmentWeightIndex)
                 )
                 if (trust <= 0.0) continue
-                val rawAccuracy = cursor.getDouble(cursor.getColumnIndexOrThrow("accuracy"))
+                val rawAccuracy = cursor.getDouble(accuracyIndex)
                 val effectiveAccuracy = RadioSourceTrustPolicy.effectiveAccuracy(rawAccuracy, trust)
                 if (!effectiveAccuracy.isFinite() ||
                     effectiveAccuracy > maximumCoordinateAccuracyMeters
@@ -4597,12 +4628,12 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
                 result += CellObservationSample(
                     identity = identity,
-                    latitude = cursor.getDouble(cursor.getColumnIndexOrThrow("latitude")),
-                    longitude = cursor.getDouble(cursor.getColumnIndexOrThrow("longitude")),
+                    latitude = cursor.getDouble(latitudeIndex),
+                    longitude = cursor.getDouble(longitudeIndex),
                     coordinateAccuracyMeters = effectiveAccuracy,
-                    rssiDbm = cursor.getInt(cursor.getColumnIndexOrThrow("rssi")).toDouble(),
-                    frequencyKey = cursor.getInt(cursor.getColumnIndexOrThrow("channel_number")),
-                    observedAtMillis = cursor.getLong(cursor.getColumnIndexOrThrow("observed_at")),
+                    rssiDbm = cursor.getInt(rssiIndex).toDouble(),
+                    frequencyKey = cursor.getInt(channelIndex),
+                    observedAtMillis = cursor.getLong(observedAtIndex),
                     locationOrigin = ObservationLocationOrigin.OBSERVED,
                     receiverProfileId = "local-device",
                     sourceGroupId = "local:$sourceId"
