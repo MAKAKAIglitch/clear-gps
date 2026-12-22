@@ -9,6 +9,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+  # Supports manual runs from GitHub Actions (workflow_dispatch).
   workflow_dispatch:
 
 # Cancel an older run for the same branch when a newer commit arrives.
