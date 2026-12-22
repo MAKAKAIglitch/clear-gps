@@ -4471,9 +4471,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 boundedLimit.toString()
             )
         ).use { cursor ->
-            val ratIndex = cursor.getColumnIndexOrThrow("rat")
-            val mccIndex = mccIndex
-            val mncIndex = mncIndex
+            val mccIndex = cursor.getColumnIndexOrThrow("mcc")
+            val mncIndex = cursor.getColumnIndexOrThrow("mnc")
             val areaIndex = cursor.getColumnIndexOrThrow("area_code")
             val cellIdIndex = cursor.getColumnIndexOrThrow("cell_id")
             val sourceIdIndex = cursor.getColumnIndexOrThrow("source_id")
@@ -4591,8 +4590,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             val areaIndex = cursor.getColumnIndexOrThrow("area_code")
             val cellIdIndex = cursor.getColumnIndexOrThrow("cell_id")
             val sourceIdIndex = cursor.getColumnIndexOrThrow("source_id")
-            val sourceWeightIndex = sourceWeightIndex
-            val segmentWeightIndex = segmentWeightIndex
+            val sourceWeightIndex = cursor.getColumnIndexOrThrow("source_weight")
+            val segmentWeightIndex = cursor.getColumnIndexOrThrow("segment_weight")
             val accuracyIndex = cursor.getColumnIndexOrThrow("accuracy")
             val latitudeIndex = cursor.getColumnIndexOrThrow("latitude")
             val longitudeIndex = cursor.getColumnIndexOrThrow("longitude")
