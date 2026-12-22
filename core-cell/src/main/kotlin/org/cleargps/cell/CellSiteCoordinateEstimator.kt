@@ -51,9 +51,15 @@ object CellSiteCoordinateEstimator {
             )
         }
 
+        // Cache uncertainty and weight once per unique evidence item. These values are
+        // reused during dependency-group selection and all subsequent estimator passes.
+        val uncertaintyById = valid.associate { it.evidenceId to effectiveUncertainty(it, config) }
+        val weightById = valid.associate { item ->
+            item.evidenceId to weight(item, uncertaintyById.getValue(item.evidenceId))
+        }
         val grouped = valid.groupBy { it.dependencyGroup?.takeIf(String::isNotBlank) ?: "id:" + it.evidenceId }
         val selected = grouped.values.mapNotNull { group ->
-            group.maxByOrNull { weight(it, effectiveUncertainty(it, config)) }
+            group.maxByOrNull { weightById.getValue(it.evidenceId) }
         }
         if (selected.isEmpty()) return null
         val chosenIds = selected.map { it.evidenceId }.toSet()
@@ -67,29 +73,36 @@ object CellSiteCoordinateEstimator {
         val distances = selected.map { distanceMeters(medianLat, normalizeLongitude(medianLon), it.latitude, it.longitude) }
         val medianDistance = median(distances)
         val mad = median(distances.map { abs(it - medianDistance) })
-        val medianUncertainty = median(selected.map { effectiveUncertainty(it, config) })
+        val medianUncertainty = median(selected.map { uncertaintyById.getValue(it.evidenceId) })
         val threshold = max(config.minimumOutlierDistanceMeters,
             max(medianDistance + 3.0 * 1.4826 * mad, medianUncertainty * 3.0))
         val retained = if (selected.size >= config.minimumIndependentEvidenceForOutlierRejection) {
             selected.filterIndexed { index, item ->
                 distances[index] <= threshold ||
-                    distances[index] <= 3.0 * (effectiveUncertainty(item, config) + medianUncertainty)
+                    distances[index] <= 3.0 * (uncertaintyById.getValue(item.evidenceId) + medianUncertainty)
             }.takeIf { it.size >= max(3, (selected.size + 1) / 2) } ?: selected
         } else selected
-        val center = sphericalCenter(retained, config) ?: return null
-        val totalWeight = retained.sumOf { weight(it, effectiveUncertainty(it, config)) }
+        val center = sphericalCenter(retained, uncertaintyById, weightById) ?: return null
+        var totalWeight = 0.0
+        var varianceNumerator = 0.0
+        var dispersionNumerator = 0.0
+        var reliabilityTotal = 0.0
+        var minimumUncertainty = Double.POSITIVE_INFINITY
+        retained.forEach { item ->
+            val uncertaintyMeters = uncertaintyById.getValue(item.evidenceId)
+            val itemWeight = weightById.getValue(item.evidenceId)
+            val distance = distanceMeters(center.first, center.second, item.latitude, item.longitude)
+            val distanceSquared = distance * distance
+            totalWeight += itemWeight
+            varianceNumerator += itemWeight * (uncertaintyMeters * uncertaintyMeters + distanceSquared)
+            dispersionNumerator += itemWeight * distanceSquared
+            reliabilityTotal += item.reliability
+            minimumUncertainty = minOf(minimumUncertainty, uncertaintyMeters)
+        }
         if (!totalWeight.isFinite() || totalWeight <= 0.0) return null
-        val variance = retained.sumOf {
-            val d = distanceMeters(center.first, center.second, it.latitude, it.longitude)
-            weight(it, effectiveUncertainty(it, config)) *
-                (effectiveUncertainty(it, config).let { u -> u * u } + d * d)
-        } / totalWeight
-        val uncertainty = sqrt(variance).coerceAtLeast(retained.minOf { effectiveUncertainty(it, config) })
-        val reliability = retained.map { it.reliability }.average()
-        val dispersion = sqrt(retained.sumOf {
-            val d = distanceMeters(center.first, center.second, it.latitude, it.longitude)
-            weight(it, effectiveUncertainty(it, config)) * d * d
-        } / totalWeight) / medianUncertainty.coerceAtLeast(1.0)
+        val uncertainty = sqrt(varianceNumerator / totalWeight).coerceAtLeast(minimumUncertainty)
+        val reliability = reliabilityTotal / retained.size
+        val dispersion = sqrt(dispersionNumerator / totalWeight) / medianUncertainty.coerceAtLeast(1.0)
         val confidence = ((1.0 - exp(-0.45 * retained.size)) / (1.0 + dispersion) * reliability)
             .coerceIn(0.0, 1.0)
         val retainedIds = retained.map { it.evidenceId }.toSet()
@@ -109,12 +122,14 @@ object CellSiteCoordinateEstimator {
         e.reliability / (uncertainty * uncertainty)
 
     private fun sphericalCenter(
-        items: List<CellSiteCoordinateEvidence>, config: CellSiteEstimatorConfig
+        items: List<CellSiteCoordinateEvidence>,
+        uncertaintyById: Map<String, Double>,
+        weightById: Map<String, Double>
     ): Pair<Double, Double>? {
         var x = 0.0; var y = 0.0; var z = 0.0
         items.forEach {
             val lat = Math.toRadians(it.latitude); val lon = Math.toRadians(it.longitude)
-            val w = weight(it, effectiveUncertainty(it, config))
+            val w = weightById.getValue(it.evidenceId)
             x += w * cos(lat) * cos(lon); y += w * cos(lat) * sin(lon); z += w * sin(lat)
         }
         val horizontal = sqrt(x * x + y * y)
