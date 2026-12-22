@@ -202,4 +202,31 @@ class CellSiteClustererTest {
 
         assertEquals(2, CellSiteClusterer.group(listOf(first, second)).groups.size)
     }
+
+    @Test fun spatialLookupHandlesHighLatitudesWithoutLongitudeGridArtifacts() {
+        val result = CellSiteClusterer.group(listOf(
+            candidate(cellId = 8101L, latitude = 89.999, longitude = 0.0, uncertainty = 20.0),
+            candidate(cellId = 8102L, latitude = 89.999, longitude = 0.02, uncertainty = 20.0)
+        ))
+
+        assertEquals(1, result.groups.size)
+        assertEquals(2, result.groups.single().memberCount)
+    }
+
+    @Test fun spatialLookupKeepsWidelyDistributedSitesSeparate() {
+        val candidates = (0 until 400).map { index ->
+            candidate(
+                cellId = 20_000L + index,
+                latitude = -80.0 + index * 0.4,
+                longitude = -170.0 + (index * 37 % 340),
+                uncertainty = 12.0
+            )
+        }
+
+        val result = CellSiteClusterer.group(candidates)
+
+        assertEquals(400, result.groups.size)
+        assertTrue(result.groups.all { it.memberCount == 1 })
+    }
+
 }
