@@ -82,7 +82,7 @@ object CellSiteCoordinateEstimator {
                     distances[index] <= 3.0 * (uncertaintyById.getValue(item.evidenceId) + medianUncertainty)
             }.takeIf { it.size >= max(3, (selected.size + 1) / 2) } ?: selected
         } else selected
-        val center = sphericalCenter(retained, uncertaintyById, weightById) ?: return null
+        val center = sphericalCenter(retained, weightById) ?: return null
         var totalWeight = 0.0
         var varianceNumerator = 0.0
         var dispersionNumerator = 0.0
@@ -123,7 +123,6 @@ object CellSiteCoordinateEstimator {
 
     private fun sphericalCenter(
         items: List<CellSiteCoordinateEvidence>,
-        uncertaintyById: Map<String, Double>,
         weightById: Map<String, Double>
     ): Pair<Double, Double>? {
         var x = 0.0; var y = 0.0; var z = 0.0
