@@ -4817,9 +4817,9 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             val segmentWeightIndex = cursor.getColumnIndexOrThrow("segment_weight")
             val rssiIndex = cursor.getColumnIndexOrThrow("rssi")
             val observedAtIndex = cursor.getColumnIndexOrThrow("observed_at")
-            val channelIndex = channelIndex
-            val timingValueIndex = timingValueIndex
-            val timingUnitIndex = timingUnitIndex
+            val channelIndex = cursor.getColumnIndexOrThrow("channel_number")
+            val timingValueIndex = cursor.getColumnIndexOrThrow("timing_advance_value")
+            val timingUnitIndex = cursor.getColumnIndexOrThrow("timing_advance_unit")
             val timingDeltaIndex = cursor.getColumnIndexOrThrow("timing_advance_position_delta_ms")
             while (cursor.moveToNext()) {
                 val sourceId = cursor.getLong(sourceIdIndex)
@@ -4842,7 +4842,6 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                     "wigle", "custom" -> ObservationLocationOrigin.IMPORTED
                     else -> continue
                 }
-                val channelIndex = channelIndex
                 result.add(
                     CellObservationSample(
                         identity = identity,
