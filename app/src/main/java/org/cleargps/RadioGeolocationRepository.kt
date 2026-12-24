@@ -176,6 +176,9 @@ class RadioGeolocationRepository(private val context: Context) {
             )) {
             " Precise location permission is required for this app to use nearby Wi‑Fi, cellular and Bluetooth identifiers for positioning. Grant Precise location in app permissions. Radio-only mode still does not request GPS fixes."
         } else ""
+        val wifiLocationHint = if (useWifi && !isSystemLocationEnabled()) {
+            " Wi‑Fi scanning is unavailable because Android system Location is turned off. Turn on Location to allow Android to provide nearby access-point scan results."
+        } else ""
         val snapshotStartedAtNanos = System.nanoTime()
         val snapshot = snapshotMutex.withLock {
             withContext(Dispatchers.Main.immediate) {
@@ -583,7 +586,7 @@ class RadioGeolocationRepository(private val context: Context) {
         }.takeIf { it.isNotEmpty() }
             ?.joinToString(prefix = " Используется кэш радиосигналов (", postfix = "); погрешность увеличена.")
             .orEmpty()
-        val fullMessage = message + cacheAgeHints + precisePermissionHint
+        val fullMessage = message + cacheAgeHints + precisePermissionHint + wifiLocationHint
         val totalScanDurationMillis = ((System.nanoTime() - scanStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(
             context, "RADIO",
@@ -1377,6 +1380,26 @@ class RadioGeolocationRepository(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
+    private fun isSystemLocationEnabled(): Boolean = try {
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            locationManager?.isLocationEnabled == true
+        } else {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.LOCATION_MODE,
+                Settings.Secure.LOCATION_MODE_OFF
+            ) != Settings.Secure.LOCATION_MODE_OFF
+        }
+    } catch (error: RuntimeException) {
+        DiagnosticLogStore.log(
+            context, "RADIO_WIFI",
+            "Не удалось проверить системную геолокацию: ${error.javaClass.simpleName}",
+            "WARN"
+        )
+        false
+    }
+
     private suspend fun collectWifi(awaitFreshResult: Boolean = true): TimedRadioSignals {
         val fineGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
@@ -1384,25 +1407,7 @@ class RadioGeolocationRepository(private val context: Context) {
             DiagnosticLogStore.log(context, "RADIO_WIFI", "Wi-Fi пропущен: нет разрешения точной геолокации")
             return TimedRadioSignals(emptyList(), null)
         }
-        val locationEnabled = try {
-            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                locationManager?.isLocationEnabled == true
-            } else {
-                Settings.Secure.getInt(
-                    context.contentResolver,
-                    Settings.Secure.LOCATION_MODE,
-                    Settings.Secure.LOCATION_MODE_OFF
-                ) != Settings.Secure.LOCATION_MODE_OFF
-            }
-        } catch (error: RuntimeException) {
-            DiagnosticLogStore.log(
-                context, "RADIO_WIFI",
-                "Не удалось проверить системную геолокацию: ${error.javaClass.simpleName}",
-                "WARN"
-            )
-            false
-        }
+        val locationEnabled = isSystemLocationEnabled()
         if (!locationEnabled) {
             DiagnosticLogStore.log(
                 context, "RADIO_WIFI",
