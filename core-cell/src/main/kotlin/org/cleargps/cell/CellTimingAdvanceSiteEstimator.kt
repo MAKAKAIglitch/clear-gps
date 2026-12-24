@@ -298,7 +298,8 @@ object CellTimingAdvanceSiteEstimator {
         val anchorSquared = anchor.x * anchor.x + anchor.y * anchor.y -
             anchor.rangeMeters * anchor.rangeMeters
 
-        measurements.drop(1).forEach { sample ->
+        for (sampleIndex in 1 until measurements.size) {
+            val sample = measurements[sampleIndex]
             val a = 2.0 * (sample.x - anchor.x)
             val b = 2.0 * (sample.y - anchor.y)
             val rhs = sample.x * sample.x + sample.y * sample.y -
@@ -367,25 +368,35 @@ object CellTimingAdvanceSiteEstimator {
             if (hypot(stepX, stepY) < 0.1) break
         }
 
-        val absoluteResiduals = measurements.map {
-            abs(hypot(x - it.x, y - it.y) - it.rangeMeters)
-        }.sorted()
+        // A primitive array avoids boxing every residual into a temporary List<Double>.
+        val absoluteResiduals = DoubleArray(measurements.size) { index ->
+            val sample = measurements[index]
+            abs(hypot(x - sample.x, y - sample.y) - sample.rangeMeters)
+        }
+        absoluteResiduals.sort()
         val median = percentile(absoluteResiduals, 0.50)
         val p90 = percentile(absoluteResiduals, 0.90)
-        val bins = measurements.mapNotNull { sample ->
+
+        // Bearing bins are few (4..24); count them directly instead of building
+        // mapNotNull + Set temporary collections.
+        val occupiedBins = BooleanArray(360 / config.bearingBinDegrees)
+        var bins = 0
+        for (sample in measurements) {
             val east = sample.x - x
             val north = sample.y - y
-            if (hypot(east, north) < 1.0) null
-            else {
-                val bearing = ((Math.toDegrees(atan2(east, north)) % 360.0) + 360.0) % 360.0
-                (bearing / config.bearingBinDegrees).toInt()
+            if (hypot(east, north) < 1.0) continue
+            val bearing = ((Math.toDegrees(atan2(east, north)) % 360.0) + 360.0) % 360.0
+            val bin = (bearing / config.bearingBinDegrees).toInt()
+            if (!occupiedBins[bin]) {
+                occupiedBins[bin] = true
+                bins++
             }
-        }.toSet().size
+        }
 
         return Fit(x, y, h11, h12, h22, median, p90, bins)
     }
 
-    private fun percentile(sorted: List<Double>, fraction: Double): Double {
+    private fun percentile(sorted: DoubleArray, fraction: Double): Double {
         if (sorted.isEmpty()) return Double.POSITIVE_INFINITY
         val index = ((sorted.size - 1) * fraction).toInt().coerceIn(0, sorted.lastIndex)
         return sorted[index]
