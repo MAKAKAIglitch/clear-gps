@@ -213,6 +213,21 @@ class CellSiteClustererTest {
         assertEquals(2, result.groups.single().memberCount)
     }
 
+    @Test fun equalCompatibilityScoresKeepStableClusterKeyTieBreak() {
+        val first = candidate(cellId = 1001L, latitude = -0.00018, longitude = 0.0, confidence = 0.9)
+        val second = candidate(cellId = 1002L, latitude = 0.00018, longitude = 0.0, confidence = 0.9)
+        val middle = candidate(cellId = 1003L, latitude = 0.0, longitude = 0.0, confidence = 0.8)
+
+        val result = CellSiteClusterer.group(listOf(second, middle, first))
+
+        assertEquals(2, result.groups.size)
+        val merged = result.groups.single { it.memberCount == 2 }
+        assertEquals(
+            setOf(first.identity.stableKey, middle.identity.stableKey),
+            merged.members.map { it.stableKey }.toSet()
+        )
+    }
+
     @Test fun spatialLookupKeepsWidelyDistributedSitesSeparate() {
         val candidates = (0 until 400).map { index ->
             candidate(
