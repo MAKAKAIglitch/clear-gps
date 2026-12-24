@@ -125,9 +125,16 @@ object CellSiteClusterer {
             // maximumMergeDistanceMeters. Query nearby ECEF buckets before the exact complete-link
             // checks; this avoids scanning every geographically unrelated cluster.
             val nearbyClusterIndexes = spatialIndex.nearbyClusterIndexes(candidate)
-            val compatible = nearbyClusterIndexes.mapNotNull { clusterIndex ->
+            var destination: Int? = null
+            var bestCompatibilityScore = Double.POSITIVE_INFINITY
+            var bestClusterKey: String? = null
+
+            for (clusterIndex in nearbyClusterIndexes) {
                 val cluster = clusters[clusterIndex]
-                val pairScores = cluster.candidates.mapNotNull { existing ->
+                var compatible = true
+                var compatibilityScore = 0.0
+
+                for (existing in cluster.candidates) {
                     val distance = CellSiteCoordinateEstimator.distanceMeters(
                         candidate.estimate.latitude,
                         candidate.estimate.longitude,
@@ -137,17 +144,37 @@ object CellSiteClusterer {
                     // Two different manual anchors are distinct user decisions. Never auto-merge them.
                     if (candidate.estimate.lockedByUser && existing.estimate.lockedByUser &&
                         distance > 0.01
-                    ) return@mapNotNull null
+                    ) {
+                        compatible = false
+                        break
+                    }
 
                     val maximumDistance = allowedDistance(candidate.estimate, existing.estimate, config)
-                    if (distance > maximumDistance) null else distance / maximumDistance
+                    if (distance > maximumDistance) {
+                        compatible = false
+                        break
+                    }
+                    compatibilityScore = maxOf(compatibilityScore, distance / maximumDistance)
+                    // A worse score cannot win, so avoid calculating the cluster's sorted string key.
+                    if (compatibilityScore > bestCompatibilityScore) {
+                        compatible = false
+                        break
+                    }
                 }
-                if (pairScores.size != cluster.candidates.size) null
-                else Triple(clusterIndex, pairScores.maxOrNull() ?: 0.0, clusterKey(cluster))
+
+                if (!compatible) continue
+                if (compatibilityScore < bestCompatibilityScore) {
+                    destination = clusterIndex
+                    bestCompatibilityScore = compatibilityScore
+                    bestClusterKey = clusterKey(cluster)
+                } else if (compatibilityScore == bestCompatibilityScore) {
+                    val candidateClusterKey = clusterKey(cluster)
+                    if (bestClusterKey == null || candidateClusterKey < bestClusterKey!!) {
+                        destination = clusterIndex
+                        bestClusterKey = candidateClusterKey
+                    }
+                }
             }
-            val destination = compatible.minWithOrNull(
-                compareBy<Triple<Int, Double, String>> { it.second }.thenBy { it.third }
-            )?.first
 
             if (destination == null) {
                 val clusterIndex = clusters.size
