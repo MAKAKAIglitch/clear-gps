@@ -141,34 +141,56 @@ object CellTimingAdvanceSiteEstimator {
                 .thenBy { it.timingAdvancePositionDeltaMillis ?: Long.MAX_VALUE }
                 .thenByDescending { it.observedAtMillis }
         )
-        val originLatitude = ordered.map { it.latitude }.average()
-        val originLongitude = circularMeanLongitude(ordered.map { it.longitude })
+        // Accumulate the latitude mean and circular longitude mean together.
+        // This replaces two intermediate coordinate lists and their separate passes.
+        var latitudeSum = 0.0
+        var longitudeVectorX = 0.0
+        var longitudeVectorY = 0.0
+        for (sample in ordered) {
+            latitudeSum += sample.latitude
+            val longitudeRadians = Math.toRadians(sample.longitude)
+            longitudeVectorX += cos(longitudeRadians)
+            longitudeVectorY += sin(longitudeRadians)
+        }
+        val originLatitude = latitudeSum / ordered.size
+        val originLongitude = normalizeLongitude(
+            Math.toDegrees(atan2(longitudeVectorY, longitudeVectorX))
+        )
         val latitudeScale = cos(Math.toRadians(originLatitude))
         if (!originLatitude.isFinite() || abs(latitudeScale) < 0.05) return null
 
-        fun localPoint(sample: CellObservationSample): Pair<Double, Double> {
-            val longitudeDelta = normalizeLongitudeDelta(sample.longitude - originLongitude)
-            val x = Math.toRadians(longitudeDelta) * EARTH_RADIUS_METERS * latitudeScale
-            val y = Math.toRadians(sample.latitude - originLatitude) * EARTH_RADIUS_METERS
-            return x to y
-        }
-
         val measurements = ArrayList<Measurement>()
-        val spatialBuckets = HashMap<Pair<Long, Long>, MutableList<Measurement>>()
+        // Valid sample coordinates and the configured 5m minimum bucket size keep these
+        // signed bucket coordinates well inside Int range (at most about 4.1 million).
+        // Packing both signed Int coordinates into one Long avoids allocating Pair keys,
+        // including the nine neighboring lookups performed for each sample.
+        val spatialBuckets = HashMap<Long, MutableList<Measurement>>()
         val bucketSize = config.spatialDeduplicationMeters
-        ordered.forEach { sample ->
-            val point = localPoint(sample)
-            val bucketX = floor(point.first / bucketSize).toLong()
-            val bucketY = floor(point.second / bucketSize).toLong()
-            val duplicate = (-1L..1L).any { offsetX ->
-                (-1L..1L).any { offsetY ->
-                    spatialBuckets[bucketX + offsetX to bucketY + offsetY].orEmpty().any { existing ->
-                        hypot(point.first - existing.x, point.second - existing.y) <
+        for (sample in ordered) {
+            val longitudeDelta = normalizeLongitudeDelta(sample.longitude - originLongitude)
+            val pointX = Math.toRadians(longitudeDelta) * EARTH_RADIUS_METERS * latitudeScale
+            val pointY = Math.toRadians(sample.latitude - originLatitude) * EARTH_RADIUS_METERS
+            val bucketX = floor(pointX / bucketSize).toInt()
+            val bucketY = floor(pointY / bucketSize).toInt()
+
+            var duplicate = false
+            for (offsetX in -1..1) {
+                for (offsetY in -1..1) {
+                    val nearby = spatialBuckets[packBucketKey(bucketX + offsetX, bucketY + offsetY)]
+                        ?: continue
+                    for (existing in nearby) {
+                        if (hypot(pointX - existing.x, pointY - existing.y) <
                             config.spatialDeduplicationMeters
+                        ) {
+                            duplicate = true
+                            break
+                        }
                     }
+                    if (duplicate) break
                 }
+                if (duplicate) break
             }
-            if (duplicate) return@forEach
+            if (duplicate) continue
 
             val range = CellTimingAdvanceRangePolicy.from(
                 sample.timingAdvanceValue, sample.timingAdvanceUnit
@@ -194,14 +216,14 @@ object CellTimingAdvanceSiteEstimator {
                 append(sample.longitude)
             }
             val measurement = Measurement(
-                x = point.first,
-                y = point.second,
+                x = pointX,
+                y = pointY,
                 rangeMeters = range.nominalDistanceMeters,
                 sigmaMeters = sigma.coerceAtLeast(1.0),
                 evidenceId = evidenceId
             )
             measurements += measurement
-            spatialBuckets.getOrPut(bucketX to bucketY) { ArrayList() }.add(measurement)
+            spatialBuckets.getOrPut(packBucketKey(bucketX, bucketY)) { ArrayList() }.add(measurement)
         }
         if (measurements.size < config.minimumSpatialSamples) return null
 
@@ -369,11 +391,8 @@ object CellTimingAdvanceSiteEstimator {
         return sorted[index]
     }
 
-    private fun circularMeanLongitude(longitudes: List<Double>): Double {
-        val x = longitudes.sumOf { cos(Math.toRadians(it)) }
-        val y = longitudes.sumOf { sin(Math.toRadians(it)) }
-        return normalizeLongitude(Math.toDegrees(atan2(y, x)))
-    }
+    private fun packBucketKey(x: Int, y: Int): Long =
+        (x.toLong() shl 32) or (y.toLong() and 0xffff_ffffL)
 
     private fun normalizeLongitudeDelta(value: Double): Double =
         ((value + 540.0) % 360.0) - 180.0
