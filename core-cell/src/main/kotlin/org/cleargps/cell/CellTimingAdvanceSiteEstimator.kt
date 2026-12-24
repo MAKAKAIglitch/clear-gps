@@ -194,8 +194,8 @@ object CellTimingAdvanceSiteEstimator {
 
             val range = CellTimingAdvanceRangePolicy.from(
                 sample.timingAdvanceValue, sample.timingAdvanceUnit
-            ) ?: return@forEach
-            val deltaMillis = sample.timingAdvancePositionDeltaMillis ?: return@forEach
+            ) ?: continue
+            val deltaMillis = sample.timingAdvancePositionDeltaMillis ?: continue
             val movementAllowance = config.maximumAssumedSpeedMetersPerSecond *
                 (deltaMillis / 1_000.0)
             // GPS error, TA quantization and possible handset movement are added, not averaged away.
