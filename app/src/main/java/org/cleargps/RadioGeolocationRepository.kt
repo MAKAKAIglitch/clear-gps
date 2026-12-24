@@ -8,6 +8,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -1383,6 +1384,33 @@ class RadioGeolocationRepository(private val context: Context) {
             DiagnosticLogStore.log(context, "RADIO_WIFI", "Wi-Fi пропущен: нет разрешения точной геолокации")
             return TimedRadioSignals(emptyList(), null)
         }
+        val locationEnabled = try {
+            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                locationManager?.isLocationEnabled == true
+            } else {
+                Settings.Secure.getInt(
+                    context.contentResolver,
+                    Settings.Secure.LOCATION_MODE,
+                    Settings.Secure.LOCATION_MODE_OFF
+                ) != Settings.Secure.LOCATION_MODE_OFF
+            }
+        } catch (error: RuntimeException) {
+            DiagnosticLogStore.log(
+                context, "RADIO_WIFI",
+                "Не удалось проверить системную геолокацию: ${error.javaClass.simpleName}",
+                "WARN"
+            )
+            false
+        }
+        if (!locationEnabled) {
+            DiagnosticLogStore.log(
+                context, "RADIO_WIFI",
+                "Wi-Fi scan results недоступны: системная геолокация выключена. Android требует включённую геолокацию для чтения списка точек доступа.",
+                "WARN"
+            )
+            return TimedRadioSignals(emptyList(), null)
+        }
         val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             ?: run {
                 DiagnosticLogStore.log(context, "RADIO_WIFI", "WifiManager недоступен", "ERROR")
@@ -1483,18 +1511,30 @@ class RadioGeolocationRepository(private val context: Context) {
 
         val nowMicros = SystemClock.elapsedRealtimeNanos() / 1_000L
         return try {
+            var invalidTimestampCount = 0
+            var staleCount = 0
+            var invalidBssidCount = 0
+            var invalidRssiCount = 0
             val validResults = rawResults.filter { result ->
-                result.timestamp > 0L && nowMicros >= result.timestamp &&
-                    nowMicros - result.timestamp <= RadioFixReliability.WIFI_MAX_CACHE_AGE_MS * 1_000L &&
-                    result.BSSID.isNotBlank() && result.BSSID.matches(MAC_REGEX) &&
-                    result.level in -110..0
+                val validTimestamp = result.timestamp > 0L && nowMicros >= result.timestamp
+                val freshTimestamp = validTimestamp &&
+                    nowMicros - result.timestamp <= RadioFixReliability.WIFI_MAX_CACHE_AGE_MS * 1_000L
+                val validBssid = result.BSSID.isNotBlank() && result.BSSID.matches(MAC_REGEX)
+                val validRssi = result.level in -110..0
+                if (!validTimestamp) invalidTimestampCount++
+                else if (!freshTimestamp) staleCount++
+                if (!validBssid) invalidBssidCount++
+                if (!validRssi) invalidRssiCount++
+                validTimestamp && freshTimestamp && validBssid && validRssi
             }
             // Use the oldest contributing radio result for conservative freshness checks.
             // A single new AP must not make an otherwise stale scan look fresh.
             val ageMillis = validResults.maxOfOrNull { (nowMicros - it.timestamp) / 1_000L }
             DiagnosticLogStore.log(
                 context, "RADIO_WIFI",
-                "Результаты Wi-Fi: валидных BSSID=${validResults.size}, возраст самого старого сигнала=${ageMillis?.div(1_000) ?: "unknown"}s"
+                "Результаты Wi-Fi: raw=${rawResults.size}, valid BSSID=${validResults.size}, " +
+                    "отброшено(timestamp=${invalidTimestampCount}, stale=${staleCount}, BSSID=${invalidBssidCount}, RSSI=${invalidRssiCount}), " +
+                    "возраст самого старого сигнала=${ageMillis?.div(1_000) ?: "unknown"}s"
             )
             val signals = validResults.asSequence()
                 .distinctBy { it.BSSID.lowercase(Locale.ROOT) + "|" + it.frequency }
