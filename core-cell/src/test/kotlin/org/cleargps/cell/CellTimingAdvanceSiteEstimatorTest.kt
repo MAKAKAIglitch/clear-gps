@@ -56,6 +56,27 @@ class CellTimingAdvanceSiteEstimatorTest {
     }
 
     @Test
+    fun spatialDeduplicationRemainsCorrectAcrossTheAntimeridian() {
+        val samples = (0 until 16).map { index ->
+            val bearing = index * 22.5
+            val distance = 600.0 + (index % 4) * 180.0
+            sample(index, bearing, distance).let { original ->
+                val shiftedLongitude = ((original.longitude + 180.0 + 540.0) % 360.0) - 180.0
+                original.copy(longitude = shiftedLongitude)
+            }
+        }
+
+        val result = CellTimingAdvanceSiteEstimator.estimate(identity, samples)
+
+        assertNotNull(result)
+        result!!
+        val expectedLongitude = ((siteLongitude + 180.0 + 540.0) % 360.0) - 180.0
+        assertTrue(
+            distanceMeters(siteLatitude, expectedLongitude, result.latitude, result.longitude) < 100.0
+        )
+    }
+
+    @Test
     fun rejectsUnsynchronizedUnknownOrPoorGeometrySamples() {
         val unsynchronized = (0 until 12).map { index ->
             sample(index, index * 30.0, 800.0).copy(timingAdvancePositionDeltaMillis = 2_000L)
