@@ -536,16 +536,14 @@ class RadioGeolocationRepository(private val context: Context) {
         val referenceForRecord = safeReference?.takeUnless {
             spoofZoneService.assess(it.latitude, it.longitude, it.accuracyMeters).blocksRadioData
         }
-        // In radio-only mode safeReference is intentionally absent. Reuse the trust engine's
-        // recent physical GNSS fix solely as calibration truth; never promote it to a radio fix.
-        val calibrationReferenceCandidate = safeReference?.takeIf {
-            RadioAccuracyCalibration.isTrustedReference(it)
-        } ?: trustedPhysicalFix?.let {
+        // Use only the trust engine's explicitly accepted physical GPS fix as calibration truth.
+        // This also works in radio-only mode without promoting GPS into the radio estimate.
+        val calibrationReferenceCandidate = trustedPhysicalFix?.let {
             RadioReference(
                 latitude = it.latitude,
                 longitude = it.longitude,
                 accuracyMeters = it.accuracyMeters,
-                source = "android-location",
+                source = "trusted-gps",
                 measurementElapsedRealtimeNanos = it.elapsedRealtimeNanos
             )
         }

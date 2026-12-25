@@ -38,7 +38,7 @@ internal object RadioAccuracyCalibration {
     )
 
     fun isTrustedReference(reference: RadioReference): Boolean =
-        reference.source == "android-location" &&
+        reference.source == "trusted-gps" &&
             reference.accuracyMeters.isFinite() &&
             reference.accuracyMeters in MIN_REFERENCE_ACCURACY_METERS..MAX_REFERENCE_ACCURACY_METERS &&
             reference.measurementElapsedRealtimeNanos?.let { it > 0L } == true

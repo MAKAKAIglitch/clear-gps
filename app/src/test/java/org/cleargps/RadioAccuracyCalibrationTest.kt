@@ -10,7 +10,7 @@ import org.junit.Test
 class RadioAccuracyCalibrationTest {
     private fun reference(
         accuracy: Double = 5.0,
-        source: String = "android-location",
+        source: String = "trusted-gps",
         timestamp: Long? = 10_000_000_000L
     ) = RadioReference(52.0, 13.0, accuracy, source, timestamp)
 
