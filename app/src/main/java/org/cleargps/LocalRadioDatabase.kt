@@ -96,7 +96,8 @@ data class TransmitterGroundTruth(
     val label: String,
     val latitude: Double,
     val longitude: Double,
-    val createdAt: Long
+    val createdAt: Long,
+    val accuracyMeters: Double? = null
 )
 
 data class RadioPointRecord(
@@ -1179,6 +1180,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 point_id INTEGER PRIMARY KEY REFERENCES radio_points(id) ON DELETE CASCADE,
                 latitude REAL NOT NULL,
                 longitude REAL NOT NULL,
+                accuracy REAL NOT NULL DEFAULT 25.0,
                 created_at INTEGER NOT NULL
             )
         """.trimIndent())
@@ -1197,18 +1199,16 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val point = findPoint(pointId) ?: return null
         if (point.type !in setOf("wifi", "cell", "ble")) return null
         val now = System.currentTimeMillis()
-        db.execSQL(
-            "UPDATE radio_points SET latitude = ?, longitude = ?, accuracy = ?, position_source = 'manual-edit' WHERE id = ?",
-            arrayOf(latitude, longitude, accuracyMeters, pointId)
-        )
+        // Ground truth is independent of the radio point's calculated/observed position.
         val values = ContentValues().apply {
             put("point_id", pointId)
             put("latitude", latitude)
             put("longitude", longitude)
+            put("accuracy", accuracyMeters)
             put("created_at", now)
         }
         if (db.insertWithOnConflict("transmitter_ground_truth", null, values, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
-        return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now)
+        return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now, accuracyMeters)
     }
 
     /** Creates a local radio record when needed and pins its manually surveyed reference point. */
@@ -1237,25 +1237,22 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                     put("label", label)
                     put("ssid", signal.ssid)
                     put("notes", "")
-                    put("latitude", latitude)
-                    put("longitude", longitude)
-                    put("accuracy", accuracyMeters)
+                    // Keep the calculated radio position empty until actual observations locate it.
                     put("last_rssi", signal.rssi)
                     put("peak_rssi", signal.rssi)
                     put("frequency", signal.frequency.coerceAtLeast(0))
                     put("first_seen", now)
                     put("last_seen", now)
                     put("sightings", 1)
-                    put("position_source", "manual-edit")
-                    put("position_observed_at", now)
                 }
                 val insertedId = db.insertWithOnConflict("radio_points", null, values, SQLiteDatabase.CONFLICT_IGNORE)
                 if (insertedId < 0L) return null
                 point = findPoint(db, signal.type, canonical) ?: return null
             } else {
+                // Updating a reference point must not overwrite the calculated radio position.
                 db.execSQL(
-                    "UPDATE radio_points SET latitude = ?, longitude = ?, accuracy = ?, position_source = 'manual-edit', last_seen = MAX(last_seen, ?) WHERE id = ?",
-                    arrayOf(latitude, longitude, accuracyMeters, now, point.id)
+                    "UPDATE radio_points SET last_seen = MAX(last_seen, ?) WHERE id = ?",
+                    arrayOf(now, point.id)
                 )
                 point = findPoint(db, signal.type, canonical) ?: return null
             }
@@ -1263,11 +1260,12 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 put("point_id", point.id)
                 put("latitude", latitude)
                 put("longitude", longitude)
+                put("accuracy", accuracyMeters)
                 put("created_at", now)
             }
             if (db.insertWithOnConflict("transmitter_ground_truth", null, truth, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
             db.setTransactionSuccessful()
-            return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now)
+            return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now, accuracyMeters)
         } finally {
             db.endTransaction()
         }
@@ -1275,13 +1273,13 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     fun getTransmitterGroundTruth(pointId: Long): TransmitterGroundTruth? =
         readableDatabase.rawQuery(
-            "SELECT p.id, p.radio_type, p.identifier, COALESCE(NULLIF(p.ssid, ''), p.label, ''), g.latitude, g.longitude, g.created_at " +
+            "SELECT p.id, p.radio_type, p.identifier, COALESCE(NULLIF(p.ssid, ''), p.label, ''), g.latitude, g.longitude, g.created_at, g.accuracy " +
                 "FROM transmitter_ground_truth g JOIN radio_points p ON p.id = g.point_id WHERE g.point_id = ?",
             arrayOf(pointId.toString())
         ).use { cursor ->
             if (!cursor.moveToFirst()) null else TransmitterGroundTruth(
                 cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
-                cursor.getDouble(4), cursor.getDouble(5), cursor.getLong(6)
+                cursor.getDouble(4), cursor.getDouble(5), cursor.getLong(6), cursor.getDouble(7)
             )
         }
 
@@ -1398,6 +1396,9 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
         if (oldVersion < 22) createTransmitterGroundTruthTable(db)
         if (oldVersion < 23) createCellSiteGroundTruthTable(db)
+        if (oldVersion < 24 && "accuracy" !in tableColumns(db, "transmitter_ground_truth")) {
+            db.execSQL("ALTER TABLE transmitter_ground_truth ADD COLUMN accuracy REAL NOT NULL DEFAULT 25.0")
+        }
     }
 
 
@@ -7877,7 +7878,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 23
+        private const val DB_VERSION = 24
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2
