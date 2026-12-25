@@ -1053,7 +1053,7 @@ fun ClearGpsApp(
         publishedMockCoordinate = null
         publishedMockAccuracy = null
         pendingRadioMapFocus = mode.includesRadio
-        if (mode.usesRadio || mode.gpsOnly) {
+        if (!mode.usesGps) {
             liveLocation = null
             liveGnssLocation = null
         }
@@ -2804,7 +2804,7 @@ fun ClearGpsApp(
         !it.provider.equals(LocationManager.GPS_PROVIDER, true) || !gpsCoordinateHeld
     } else null
     val freshVehicleFix = vehicleLocationState.fix?.takeIf {
-        System.currentTimeMillis() - it.receivedAtMillis in 0..5_000L
+        System.currentTimeMillis() - it.receivedAtMillis in 0..10_000L
     }
     val vehicleCoordinate = freshVehicleFix?.let { MapCoordinate(it.latitude, it.longitude) }
     val vehicleAccuracy = freshVehicleFix?.accuracyMeters
@@ -2812,12 +2812,10 @@ fun ClearGpsApp(
     val estimatedRadioCoordinate = currentRadioEstimate?.let { MapCoordinate(it.latitude, it.longitude) }
     // Prefer the service's exact published fix when available; otherwise show the latest
     // local estimate (including its bounded stale fallback) on the map.
-    val radioCoordinate = if (positionMode == PositionMode.RADIO_ONLY && mockOutputActive) {
-        publishedMockCoordinate ?: estimatedRadioCoordinate
-    } else {
-        estimatedRadioCoordinate
-    }
-    val radioAccuracy = if (positionMode == PositionMode.RADIO_ONLY && mockOutputActive && publishedMockCoordinate != null) {
+    val publishedRadioOutput = mockOutputActive && publishedMockCoordinate != null &&
+        riskEventSource.startsWith("LOCAL_RADIO")
+    val radioCoordinate = if (publishedRadioOutput) publishedMockCoordinate else estimatedRadioCoordinate
+    val radioAccuracy = if (publishedRadioOutput) {
         publishedMockAccuracy ?: currentRadioEstimate?.accuracyMeters
     } else {
         currentRadioEstimate?.accuracyMeters
@@ -2865,7 +2863,7 @@ fun ClearGpsApp(
         else -> primaryAccuracy
     }
     val radioEstimateAgeMillis = currentRadioEstimate?.let { System.currentTimeMillis() - it.updatedAt } ?: Long.MAX_VALUE
-    val radioEstimateStale = publishedMockCoordinate == null && currentRadioEstimate != null &&
+    val radioEstimateStale = !publishedRadioOutput && currentRadioEstimate != null &&
         radioEstimateAgeMillis > maxOf(15_000L, scanIntervalSeconds * 2_000L)
 
     val primarySource = when {
@@ -2907,13 +2905,19 @@ fun ClearGpsApp(
     }
     val mapPrimaryAccuracy = if (mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld) publishedMockAccuracy ?: primaryAccuracy else primaryAccuracy
 
+    val radioSearchModeKey = when (positionMode) {
+        PositionMode.AUTO_ALL -> "auto"
+        PositionMode.ANDROID_AUTO_RADIO -> "radio"
+        else -> positionMode.key
+    }
+
     fun centerMapOnCurrentPosition() {
         if (!positionMode.includesRadio && vehicleCoordinate != null && primaryCoordinate == vehicleCoordinate) {
             mapController.focus(vehicleCoordinate, 16.0)
             return
         }
         val shouldRefreshRadio = ForegroundRadioPositionSearchPolicy.shouldRefreshMapCenter(
-            positionModeKey = positionMode.key,
+            positionModeKey = radioSearchModeKey,
             hasActiveAndroidLocation = activeLocation != null,
             autoRadioFallbackActive = autoRadioFallbackActive
         )
@@ -2929,7 +2933,7 @@ fun ClearGpsApp(
     val shouldRunForegroundRadioSearch = ForegroundRadioPositionSearchPolicy.shouldSearch(
         appVisible = appVisible && positionMode.includesRadio,
         monitoring = monitorEnabled,
-        positionModeKey = positionMode.key,
+        positionModeKey = radioSearchModeKey,
         hasActiveAndroidLocation = activeLocation != null,
         hasLocationPermission = hasAnyLocationPermission(context),
         autoRadioFallbackActive = autoRadioFallbackActive
