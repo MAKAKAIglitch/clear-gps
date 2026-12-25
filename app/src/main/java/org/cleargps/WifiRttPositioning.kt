@@ -143,6 +143,8 @@ internal object WifiRttPositioning {
             successful++
             val bssid = result.macAddress?.toString()?.lowercase(Locale.ROOT) ?: continue
             val scan = scanByBssid[bssid] ?: continue
+            val oneSided = result.isOneSidedMeasurement(scan)
+            if (oneSided) oneSidedMeasurements++ else twoSidedMeasurements++
             val location = try {
                 if (Build.VERSION.SDK_INT >= 29) result.unverifiedResponderLocation else null
             } catch (_: RuntimeException) { null } ?: continue
@@ -150,7 +152,7 @@ internal object WifiRttPositioning {
                 bssid,
                 result.distanceMm / 1_000.0,
                 result.distanceStdDevMm.coerceAtLeast(0) / 1_000.0,
-                !scan.isTwoSidedRttResponder()
+                oneSided
             ) ?: continue
             anchors += anchor
         }
