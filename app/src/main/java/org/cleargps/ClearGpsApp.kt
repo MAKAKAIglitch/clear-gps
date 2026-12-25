@@ -156,6 +156,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -496,6 +497,7 @@ fun ClearGpsApp(
     var mapHeaderHeightPx by remember { mutableStateOf(0) }
     var mapHeaderBottomInWindowPx by remember { mutableStateOf(0) }
     var selectedPointObservations by remember { mutableStateOf(emptyList<RadioPointObservation>()) }
+    var selectedPointGroundTruth by remember { mutableStateOf<TransmitterGroundTruth?>(null) }
     var selectedPointCenter by remember { mutableStateOf<RadioPointCenter?>(null) }
     var selectedPointFocusRequest by remember { mutableStateOf(0) }
     var selectedObservationId by remember { mutableStateOf<Long?>(null) }
@@ -870,6 +872,7 @@ fun ClearGpsApp(
                             )
                         }
                     }
+                    val groundTruth = database.getTransmitterGroundTruth(point.id)
                     val group = if (point.type == "wifi") database.findWifiNetworkGroup(point.id) else null
                     val candidates = if (point.type == "wifi") {
                         val allWifi = radioRepository.loadLocalPoints(
@@ -882,7 +885,7 @@ fun ClearGpsApp(
                             excludedPointIds = group?.members?.map { it.id }?.toSet().orEmpty()
                         )
                     } else emptyList()
-                    Triple(point, RadioObservationSortPolicy.strongestFirst(history), group to candidates)
+                    Triple(point, RadioObservationSortPolicy.strongestFirst(history), Triple(group, candidates, groundTruth))
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -901,6 +904,7 @@ fun ClearGpsApp(
             selectedMapPoint = point
             selectedWifiNetworkGroup = data.third.first
             selectedWifiNetworkCandidates = data.third.second
+            selectedPointGroundTruth = data.third.third
             selectedPointObservations = observations
             selectedPointCenter = center
             selectedObservationId = null
@@ -912,6 +916,7 @@ fun ClearGpsApp(
         mapController.clearPendingFocus()
         selectedMapPlacePoints = emptyList()
         selectedMapPoint = null
+        selectedPointGroundTruth = null
         selectedWifiNetworkGroup = null
         selectedWifiNetworkCandidates = emptyList()
         selectedPointObservations = emptyList()
@@ -2970,19 +2975,19 @@ fun ClearGpsApp(
     LaunchedEffect(zones, draftZone) {
         mapController.updateZones(zones, draftZone)
     }
-    LaunchedEffect(selectedMapPoint?.id, selectedPointObservations, selectedObservationId, selectedPointCenter) {
+    LaunchedEffect(selectedMapPoint?.id, selectedPointObservations, selectedObservationId, selectedPointCenter, selectedPointGroundTruth) {
         val point = selectedMapPoint
-        val isCellObservation = point?.type.equals("cell", ignoreCase = true)
-        val evidenceCenter = if (isCellObservation) null else selectedPointCenter ?: point?.let {
+        val evidenceCenter = selectedPointCenter ?: selectedPointGroundTruth?.let { truth ->
+            RadioPointCenter(truth.latitude, truth.longitude, truth.accuracyMeters ?: 25.0, 0)
+        } ?: point?.let {
             val latitude = it.latitude
             val longitude = it.longitude
-            if (latitude != null && longitude != null) {
-                RadioPointCenter(latitude, longitude, it.accuracyMeters ?: 1_000.0, 0)
-            } else null
+            if (latitude != null && longitude != null) RadioPointCenter(latitude, longitude, it.accuracyMeters ?: 1_000.0, 0) else null
         }
+        // Cell observations are receiver-location samples too; keep them visible.
         mapController.updateSelectedPointEvidence(
-            observations = if (isCellObservation) emptyList() else selectedPointObservations,
-            selectedId = if (isCellObservation) null else selectedObservationId,
+            observations = selectedPointObservations,
+            selectedId = selectedObservationId,
             center = evidenceCenter
         )
     }
@@ -4437,7 +4442,7 @@ fun ClearGpsApp(
                         Icons.Outlined.GpsFixed,
                         contentDescription = "Прицел эталонной точки",
                         tint = colors.primary,
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(42.dp).zIndex(10f)
                     )
                 }
                 Surface(
@@ -4507,6 +4512,7 @@ fun ClearGpsApp(
                     point = selectedMapPoint!!,
                     observations = selectedPointObservations,
                     center = selectedPointCenter,
+                    groundTruth = selectedPointGroundTruth,
                     selectedObservationId = selectedObservationId,
                     wifiNetworkGroup = selectedWifiNetworkGroup,
                     wifiNetworkCandidates = selectedWifiNetworkCandidates,
@@ -7784,6 +7790,7 @@ private fun RadioPointDetailsSheet(
     point: RadioPointRecord,
     observations: List<RadioPointObservation>,
     center: RadioPointCenter?,
+    groundTruth: TransmitterGroundTruth?,
     selectedObservationId: Long?,
     wifiNetworkGroup: WifiNetworkGroupRecord?,
     wifiNetworkCandidates: List<WifiNetworkCandidate>,
@@ -7942,6 +7949,11 @@ private fun RadioPointDetailsSheet(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
+                            }
+                            if (groundTruth != null) {
+                                Text("Эталонное место передатчика", fontWeight = FontWeight.SemiBold, color = colors.primary)
+                                Text(String.format(Locale.US, "%.6f, %.6f", groundTruth.latitude, groundTruth.longitude), style = MaterialTheme.typography.titleMedium)
+                                Text("Ручная привязка · погрешность ±${(groundTruth.accuracyMeters ?: 25.0).toInt()} м", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                             }
                             Text(
                                 "Источник сохранённой позиции: " + point.positionSource,
