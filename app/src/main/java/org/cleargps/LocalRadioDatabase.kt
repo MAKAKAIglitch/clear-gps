@@ -1156,6 +1156,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         createRadioDeletionUndoTables(db)
         createTransmitterGroundTruthTable(db)
         createCellSiteGroundTruthTable(db)
+        createRadioAccuracyCalibrationTable(db)
     }
 
     private fun createCellSiteGroundTruthTable(db: SQLiteDatabase) {
@@ -1195,6 +1196,22 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 cursor.getDouble(2), cursor.getDouble(3), cursor.getLong(4)
             )
         }
+
+    private fun createRadioAccuracyCalibrationTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS radio_accuracy_samples (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                provider TEXT NOT NULL,
+                predicted_accuracy REAL NOT NULL CHECK(predicted_accuracy > 0),
+                error_bound REAL NOT NULL CHECK(error_bound >= 0),
+                location_bucket TEXT NOT NULL,
+                recorded_at INTEGER NOT NULL,
+                time_bucket INTEGER NOT NULL,
+                UNIQUE(provider, location_bucket, time_bucket)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS radio_accuracy_provider_time ON radio_accuracy_samples(provider, recorded_at DESC)")
+    }
 
     private fun createTransmitterGroundTruthTable(db: SQLiteDatabase) {
         db.execSQL("""
@@ -1531,6 +1548,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         if (oldVersion < 24 && "accuracy" !in tableColumns(db, "transmitter_ground_truth")) {
             db.execSQL("ALTER TABLE transmitter_ground_truth ADD COLUMN accuracy REAL NOT NULL DEFAULT 25.0")
         }
+        if (oldVersion < 25) createRadioAccuracyCalibrationTable(db)
     }
 
 
@@ -1911,6 +1929,58 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val patterns = RadioSsidFilter.compilePatterns(configured)
         if (patterns.isEmpty()) return signals
         return signals.filterNot { signal -> RadioSsidFilter.excludes(signal.type, signal.ssid, patterns) }
+    }
+
+    /** Store only an error sample and a one-way coarse location bucket, never exact reference coordinates. */
+    fun recordAccuracyCalibrationSample(
+        provider: String, predictedAccuracyMeters: Double, errorBoundMeters: Double,
+        referenceLatitude: Double, referenceLongitude: Double,
+        recordedAtMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (!provider.matches(Regex("^[a-z0-9._-]{1,64}$")) ||
+            !predictedAccuracyMeters.isFinite() || predictedAccuracyMeters !in 1.0..100_000.0 ||
+            !errorBoundMeters.isFinite() || errorBoundMeters !in 0.0..100_000.0 ||
+            !referenceLatitude.isFinite() || referenceLatitude !in -90.0..90.0 ||
+            !referenceLongitude.isFinite() || referenceLongitude !in -180.0..180.0 ||
+            recordedAtMillis <= 0L
+        ) return false
+        val locationBucket = RadioAccuracyCalibration.locationBucketHash(referenceLatitude, referenceLongitude) ?: return false
+        val values = ContentValues().apply {
+            put("provider", provider); put("predicted_accuracy", predictedAccuracyMeters)
+            put("error_bound", errorBoundMeters); put("location_bucket", locationBucket)
+            put("recorded_at", recordedAtMillis)
+            put("time_bucket", recordedAtMillis / RadioAccuracyCalibration.SAMPLE_TIME_BUCKET_MILLIS)
+        }
+        val db = writableDatabase
+        val inserted = db.insertWithOnConflict("radio_accuracy_samples", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        if (inserted <= 0L) return false
+        db.delete("radio_accuracy_samples", "recorded_at < ?", arrayOf(
+            (recordedAtMillis - RadioAccuracyCalibration.RETENTION_MILLIS).coerceAtLeast(0L).toString()
+        ))
+        db.execSQL("DELETE FROM radio_accuracy_samples WHERE id NOT IN (" +
+            "SELECT id FROM radio_accuracy_samples ORDER BY recorded_at DESC LIMIT " +
+            RadioAccuracyCalibration.MAX_STORED_SAMPLES + ")")
+        return true
+    }
+
+    fun getAccuracyCalibrationModel(provider: String): RadioAccuracyCalibration.Model? {
+        if (!provider.matches(Regex("^[a-z0-9._-]{1,64}$"))) return null
+        val samples = readableDatabase.rawQuery(
+            "SELECT predicted_accuracy, error_bound, location_bucket, recorded_at " +
+                "FROM radio_accuracy_samples WHERE provider = ? ORDER BY recorded_at DESC LIMIT " +
+                RadioAccuracyCalibration.MAX_MODEL_INPUT_SAMPLES,
+            arrayOf(provider)
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(RadioAccuracyCalibration.Sample(
+                    predictedAccuracyMeters = cursor.getDouble(0),
+                    errorBoundMeters = cursor.getDouble(1),
+                    locationBucket = cursor.getString(2).orEmpty(),
+                    recordedAtMillis = cursor.getLong(3)
+                ))
+            }
+        }
+        return RadioAccuracyCalibration.buildModel(provider, samples)
     }
 
     fun recordScan(
@@ -8112,7 +8182,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 24
+        private const val DB_VERSION = 25
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2

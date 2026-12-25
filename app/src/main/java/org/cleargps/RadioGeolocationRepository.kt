@@ -474,8 +474,30 @@ class RadioGeolocationRepository(private val context: Context) {
                 }
             }
         }
+        // Apply provider-specific empirical correction factors learned only from time-aligned,
+        // high-quality Android GNSS references. The raw estimates remain available for training.
+        val rawCombinedEstimate = if (preferredPositionBlocked) null else RadioPositionFusion.combine(sourceEstimates)
+        val calibrationModels = withContext(Dispatchers.IO) {
+            sourceEstimates.associate { it.source to database.getAccuracyCalibrationModel(it.source) }
+        }
+        val calibratedSourceEstimates = sourceEstimates.map { source ->
+            source.copy(estimate = source.estimate.copy(
+                accuracyMeters = RadioAccuracyCalibration.apply(
+                    source.estimate.accuracyMeters, calibrationModels[source.source]
+                )
+            ))
+        }
         val fusionStartedAtNanos = System.nanoTime()
-        val combinedEstimate = if (preferredPositionBlocked) null else RadioPositionFusion.combine(sourceEstimates)
+        val calibratedCombinedEstimate = if (preferredPositionBlocked) null
+            else RadioPositionFusion.combine(calibratedSourceEstimates)
+        val fusionCalibrationModel = withContext(Dispatchers.IO) {
+            database.getAccuracyCalibrationModel(RadioAccuracyCalibration.FUSION_PROVIDER)
+        }
+        val combinedEstimate = calibratedCombinedEstimate?.let { combined ->
+            combined.copy(accuracyMeters = RadioAccuracyCalibration.apply(
+                combined.accuracyMeters, fusionCalibrationModel
+            ))
+        }
         val fusionDurationMillis =
             ((System.nanoTime() - fusionStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         val snapshotProcessingAgeMillis =
@@ -513,6 +535,30 @@ class RadioGeolocationRepository(private val context: Context) {
         }
         val referenceForRecord = safeReference?.takeUnless {
             spoofZoneService.assess(it.latitude, it.longitude, it.accuracyMeters).blocksRadioData
+        }
+        // Train only against fresh, non-mock Android location fixes. Manual anchors, cached
+        // provider results, stale radio evidence and low-quality GNSS are not ground truth.
+        if (radioDataAllowed && referenceForRecord != null &&
+            RadioAccuracyCalibration.isTrustedReference(referenceForRecord)
+        ) {
+            val candidates = sourceEstimates.map { it.source to it.estimate } +
+                listOfNotNull(rawCombinedEstimate?.let { RadioAccuracyCalibration.FUSION_PROVIDER to it })
+            val accepted = candidates.filter { (_, candidate) ->
+                RadioAccuracyCalibration.isTimeAligned(referenceForRecord, candidate)
+            }
+            if (accepted.isNotEmpty()) withContext(Dispatchers.IO) {
+                accepted.forEach { (provider, candidate) ->
+                    val errorBound = RadioAccuracyCalibration.conservativeErrorBoundMeters(
+                        candidate, referenceForRecord
+                    ) ?: return@forEach
+                    database.recordAccuracyCalibrationSample(
+                        provider = provider, predictedAccuracyMeters = candidate.accuracyMeters,
+                        errorBoundMeters = errorBound,
+                        referenceLatitude = referenceForRecord.latitude,
+                        referenceLongitude = referenceForRecord.longitude
+                    )
+                }
+            }
         }
         val recordSignals = snapshot.signals.map { signal ->
             val metadata = signal.cellMetadata ?: return@map signal
