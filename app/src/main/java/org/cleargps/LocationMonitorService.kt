@@ -738,6 +738,7 @@ class LocationMonitorService : Service(), LocationListener {
         vehicleLocationJob = null
         if (positionMode !in setOf("android_auto", "android_auto_radio", "android_auto_gps", "auto_all")) return
         vehicleLocationJob = serviceScope.launch {
+            var lastPublishedSignature: String? = null
             while (isActive && prefs.getBoolean(KEY_MONITORING, false) &&
                 prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") == positionMode
             ) {
@@ -745,25 +746,27 @@ class LocationMonitorService : Service(), LocationListener {
                 val nowElapsed = SystemClock.elapsedRealtimeNanos()
                 val candidates = mutableListOf<Pair<String, Location>>()
                 val vehicle = VehicleLocationRepository.state.value.fix
-                if (vehicle != null && nowWall - vehicle.receivedAtMillis in 0..10_000L &&
-                    nowElapsed >= vehicle.receivedAtElapsedRealtimeNanos &&
-                    nowElapsed - vehicle.receivedAtElapsedRealtimeNanos <= 10_000_000_000L
-                ) {
-                    val carLocation = Location(LocationManager.NETWORK_PROVIDER).apply {
-                        latitude = vehicle.latitude
-                        longitude = vehicle.longitude
-                        time = vehicle.receivedAtMillis
-                        elapsedRealtimeNanos = vehicle.receivedAtElapsedRealtimeNanos
-                        vehicle.accuracyMeters?.let { accuracy = it.toFloat() }
+                val vehicleCandidate = vehicle?.takeIf {
+                    nowWall - it.receivedAtMillis in 0..10_000L &&
+                        nowElapsed >= it.receivedAtElapsedRealtimeNanos &&
+                        nowElapsed - it.receivedAtElapsedRealtimeNanos <= 10_000_000_000L
+                }?.let { fix ->
+                    Location(LocationManager.NETWORK_PROVIDER).apply {
+                        latitude = fix.latitude
+                        longitude = fix.longitude
+                        time = fix.receivedAtMillis
+                        elapsedRealtimeNanos = fix.receivedAtElapsedRealtimeNanos
+                        fix.accuracyMeters?.let { accuracy = it.toFloat() }
                     }
-                    candidates += "ANDROID_AUTO" to carLocation
                 }
+                if (positionMode != "auto_all") vehicleCandidate?.let { candidates += "ANDROID_AUTO" to it }
                 if (positionMode in setOf("android_auto_gps", "auto_all")) {
                     val gps = lastTrustedGpsFixForObd2
                     if (gps != null && nowElapsed >= gps.elapsedRealtimeNanos &&
                         nowElapsed - gps.elapsedRealtimeNanos <= 15_000_000_000L
                     ) candidates += "GPS" to Location(gps)
                 }
+                if (positionMode == "auto_all") vehicleCandidate?.let { candidates += "ANDROID_AUTO" to it }
                 if (positionMode in setOf("android_auto_radio", "auto_all")) {
                     val radio = lastRadioMockFix
                     val age = if (lastRadioMockFixAtElapsedMs > 0L) SystemClock.elapsedRealtime() - lastRadioMockFixAtElapsedMs else Long.MAX_VALUE
@@ -776,10 +779,16 @@ class LocationMonitorService : Service(), LocationListener {
                 if (selected != null) {
                     val (source, output) = selected
                     val mockRequested = prefs.getBoolean(KEY_MOCK_ENABLED, false)
+                    val signature = "$source:${output.latitude}:${output.longitude}:${if (output.hasAccuracy()) output.accuracy else "unknown"}:${output.elapsedRealtimeNanos}:$mockRequested"
+                    if (signature == lastPublishedSignature) {
+                        delay(1_000L)
+                        continue
+                    }
                     val published = !mockRequested || mock?.publish(
                         output, alsoPublishNetworkProvider = true, publishGpsProvider = false
                     ) == true
                     if (published) {
+                        lastPublishedSignature = signature
                         val edit = prefs.edit()
                             .putBoolean(KEY_HAS_OUTPUT, true)
                             .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, mockRequested)
@@ -795,6 +804,7 @@ class LocationMonitorService : Service(), LocationListener {
                         saveServiceStatus("Android Auto source selected, but mock location publication failed")
                     }
                 } else if (prefs.getString(KEY_SOURCE, "") == "ANDROID_AUTO") {
+                    lastPublishedSignature = null
                     mock?.disable()
                     prefs.edit().putBoolean(KEY_HAS_OUTPUT, false)
                         .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false)
@@ -2156,6 +2166,8 @@ class LocationMonitorService : Service(), LocationListener {
                     // A radio result is never allowed to resurrect mock output after trust has
                     // changed. This check is kept immediately before publication.
                     if (!radioFusionCurrentlyAllowed()) continue
+                    lastRadioMockFix = Location(fusedLocation)
+                    lastRadioMockFixAtElapsedMs = SystemClock.elapsedRealtime()
                     val mockRequested = prefs.getBoolean(KEY_MOCK_ENABLED, false)
                     // Persist the current valid estimate even if the optional system mock-provider
                     // publication fails; otherwise the map would keep exposing an older coordinate.

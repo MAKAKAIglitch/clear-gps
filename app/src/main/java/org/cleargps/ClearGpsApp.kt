@@ -2875,7 +2875,7 @@ fun ClearGpsApp(
             "Mock GPS · опубликованная радиопозиция"
         gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"
-        positionMode.includesRadio && primaryCoordinate == radioCoordinate ->
+        positionMode.includesRadio && radioCoordinate != null && primaryCoordinate == radioCoordinate ->
             "Локальная радиобаза"
         predictedGpsPosition != null ->
             "GPS + OBD-II · расчёт по скорости (" + predictedGpsPosition.travelledMeters.toInt() + " м)"
