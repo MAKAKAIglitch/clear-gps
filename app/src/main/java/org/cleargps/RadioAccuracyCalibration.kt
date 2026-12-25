@@ -72,8 +72,14 @@ internal object RadioAccuracyCalibration {
         val distance = distanceMeters(
             estimate.latitude, estimate.longitude, reference.latitude, reference.longitude
         )
-        val bound = distance + reference.accuracyMeters
-        return bound.takeIf { it.isFinite() && it in 0.0..100_000.0 }
+        // Independent horizontal 68% radii approximately combine in quadrature.
+        // Remove the reference contribution instead of adding its full radius.
+        // This is a statistical approximation, not an exact per-sample radio error.
+        val radioResidual = sqrt(
+            (distance * distance - reference.accuracyMeters * reference.accuracyMeters)
+                .coerceAtLeast(0.0)
+        )
+        return radioResidual.takeIf { it.isFinite() && it in 0.0..100_000.0 }
     }
 
     fun apply(predictedAccuracyMeters: Double, model: Model?): Double {
@@ -96,7 +102,8 @@ internal object RadioAccuracyCalibration {
         val ratios = balanced.map {
             (it.errorBoundMeters / it.predictedAccuracyMeters).coerceIn(0.01, 1_000.0)
         }.sorted()
-        val percentileIndex = (ceil(ratios.size * 0.90).toInt() - 1).coerceIn(ratios.indices)
+        // Android horizontal accuracy is a 68% radial confidence radius.
+        val percentileIndex = (ceil(ratios.size * 0.68).toInt() - 1).coerceIn(ratios.indices)
         val multiplier = ratios[percentileIndex]
         if (!multiplier.isFinite() || multiplier <= 0.0) return null
         return Model(provider, multiplier, balanced.size, locationCellCount)
