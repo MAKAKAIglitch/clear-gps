@@ -107,12 +107,12 @@ internal object WifiRttPositioning {
                 Build.VERSION.SDK_INT >= 31 -> {
                     val twoSidedCandidates = candidates.filter { it.is80211mcResponder() }
                     val oneSidedCandidates = candidates.filterNot { it.is80211mcResponder() }
-                    if (twoSidedCandidates.isNotEmpty()) builder.addAccessPoints(twoSidedCandidates)
-                    if (oneSidedCandidates.isNotEmpty()) builder.addNon80211mcCapableAccessPoints(oneSidedCandidates)
+                    if (twoSidedCandidates.isNotEmpty()) builder.addAccessPoints(twoSidedCandidates.toMutableList())
+                    if (oneSidedCandidates.isNotEmpty()) builder.addNon80211mcCapableAccessPoints(oneSidedCandidates.toMutableList())
                 }
                 else -> {
                     @Suppress("DEPRECATION")
-                    builder.addAccessPoints(candidates)
+                    builder.addAccessPoints(candidates.toMutableList())
                 }
             }
             builder.build()
