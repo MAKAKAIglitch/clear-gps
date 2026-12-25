@@ -220,6 +220,7 @@ internal object OpenCellIdPositionEstimator {
             val latitude: Double,
             val longitude: Double,
             val uncertainty: Double,
+            val coverageRadiusMeters: Double,
             val weight: Double
         )
 
@@ -231,7 +232,7 @@ internal object OpenCellIdPositionEstimator {
                 !longitude.isFinite() || longitude !in -180.0..180.0
             ) return@mapNotNull null
 
-            val uncertainty = OpenCellIdLookupPolicy.coordinateUncertaintyMeters(record, nowMillis)
+            val uncertainty = OpenCellIdLookupPolicy.baseCoordinateUncertaintyMeters(record, nowMillis)
                 ?: return@mapNotNull null
             val range = OpenCellIdLookupPolicy.reportedRangeMeters(record)
             val rssiWeight = (0.4 + (signal.rssi + 120).coerceIn(0, 80) / 100.0)
@@ -241,7 +242,7 @@ internal object OpenCellIdPositionEstimator {
             // OpenCellID marks changeable as deprecated and always 1; it is not a
             // reliable mobility signal and therefore must not change source confidence.
             val weight = rssiWeight * samplesWeight / uncertainty.pow(2.0)
-            Anchor(signal, record, latitude, longitude, uncertainty, weight)
+            Anchor(signal, record, latitude, longitude, uncertainty, range, weight)
         }.distinctBy { it.record.key }.take(16)
 
         if (valid.isEmpty()) return null
@@ -265,12 +266,21 @@ internal object OpenCellIdPositionEstimator {
         val spreadSquared = valid.sumOf { anchor ->
             anchor.weight * distanceMeters(latitude, longitude, anchor.latitude, anchor.longitude).pow(2.0)
         } / totalWeight
-        val averageRange = valid.sumOf {
-            it.weight * OpenCellIdLookupPolicy.reportedRangeMeters(it.record)
-        } / totalWeight
+        val coverageEstimate = RadioSpatialUncertaintyModel.estimateCoverageUncertainty(
+            valid.map { anchor ->
+                RadioSpatialUncertaintyModel.CoverageSample(
+                    latitude = anchor.latitude,
+                    longitude = anchor.longitude,
+                    coverageRadiusMeters = anchor.coverageRadiusMeters,
+                    coordinateUncertaintyMeters = anchor.uncertainty,
+                    weight = anchor.weight
+                )
+            },
+            minimumUncertaintyMeters = OpenCellIdLookupPolicy.MIN_CELL_COORDINATE_UNCERTAINTY_METERS
+        ) ?: return null
         val accuracy = max(
-            max(OpenCellIdLookupPolicy.MIN_CELL_COORDINATE_UNCERTAINTY_METERS, sqrt(1.0 / totalWeight)),
-            sqrt(spreadSquared) + averageRange * 0.75
+            coverageEstimate.uncertaintyMeters,
+            sqrt(1.0 / totalWeight)
         ).coerceAtMost(100_000.0)
 
         val identifiers = valid.map { "cell|${it.signal.identifier}" }.toSet()
@@ -291,8 +301,16 @@ internal object OpenCellIdPositionEstimator {
             matchedCount = valid.size,
             matchedRadioTypes = setOf("cell"),
             matchedRadioIdentifiers = identifiers,
-            contributingSources = setOf("opencellid")
+            contributingSources = setOf("opencellid"),
+            coverageRadiusMeters = coverageEstimate.representativeCoverageRadiusMeters
         )
+    }
+
+    private fun normalizeLongitude(value: Double): Double {
+        var normalized = value
+        while (normalized > 180.0) normalized -= 360.0
+        while (normalized < -180.0) normalized += 360.0
+        return normalized
     }
 
     private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -362,12 +380,21 @@ internal object RadioPositionFusion {
                 source.estimate.latitude, source.estimate.longitude
             ).pow(2.0)
         } / totalWeight)
+        val geometrySpread = RadioSpatialUncertaintyModel.fusionSpreadRadiusMeters(
+            weighted.map { (source, weight) ->
+                val latitudeScale = cos(Math.toRadians(selectedCentre.first)).coerceAtLeast(0.01)
+                val x = Math.toRadians(normalizeLongitude(source.estimate.longitude - selectedCentre.second)) *
+                    EARTH_RADIUS_METERS * latitudeScale
+                val y = Math.toRadians(source.estimate.latitude - selectedCentre.first) * EARTH_RADIUS_METERS
+                Triple(x, y, weight)
+            }
+        )
         val nominalAccuracy = sqrt(1.0 / totalWeight)
         val accuracy = if (conflict) {
             val bestAccuracy = weighted.maxBy { it.second }.first.estimate.accuracyMeters
             max(bestAccuracy, maxPairDistance / 2.0)
         } else {
-            max(nominalAccuracy, weightedSpread)
+            max(nominalAccuracy, max(weightedSpread, geometrySpread))
         }.coerceIn(50.0, 100_000.0)
 
         val contributing = if (conflict) {
@@ -394,7 +421,10 @@ internal object RadioPositionFusion {
                 it.estimate.measurementElapsedRealtimeNanos
             }.minOrNull(),
             contributingSources = sourceNames.toSet(),
-            sourceConflictDetected = conflict
+            sourceConflictDetected = conflict,
+            coverageRadiusMeters = contributing.mapNotNull {
+                it.estimate.coverageRadiusMeters
+            }.maxOrNull()
         )
     }
 
