@@ -2872,7 +2872,7 @@ fun ClearGpsApp(
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld &&
             serviceStatus.contains("BeaconDB", ignoreCase = true) ->
             "BeaconDB · временная публикация mock GPS"
-        positionMode == PositionMode.RADIO_ONLY && publishedMockCoordinate != null && !mockCoordinateHeld &&
+        positionMode == PositionMode.RADIO_ONLY && publishedMockCoordinate != null && !mockCoordinateHeld ->
             "Mock GPS · опубликованная радиопозиция"
         gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"

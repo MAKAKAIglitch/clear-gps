@@ -80,6 +80,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("androidx.work:work-runtime:2.12.0")
+    implementation("androidx.car.app:app:1.7.0")
     implementation("androidx.car.app:app-projected:1.7.0")
     // Debug-only memory leak detector; must never be included in release APKs.
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
