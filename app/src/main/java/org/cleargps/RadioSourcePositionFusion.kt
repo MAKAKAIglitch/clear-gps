@@ -338,7 +338,7 @@ internal object RadioPositionFusion {
         }
 
         val weighted = valid.map { source ->
-            val uncertainty = source.estimate.accuracyMeters.coerceIn(50.0, 100_000.0)
+            val uncertainty = source.estimate.accuracyMeters.coerceIn(1.0, 100_000.0)
             source to (source.trustWeight.coerceIn(0.01, 1.0) / uncertainty.pow(2.0))
         }
         val totalWeight = weighted.sumOf { it.second }
@@ -385,7 +385,7 @@ internal object RadioPositionFusion {
             max(bestAccuracy, maxPairDistance / 2.0)
         } else {
             max(nominalAccuracy, max(weightedSpread, geometrySpread))
-        }.coerceIn(50.0, 100_000.0)
+        }.coerceIn(1.0, 100_000.0)
 
         val contributing = if (conflict) {
             listOf(weighted.maxBy { it.second }.first)
