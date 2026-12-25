@@ -35,6 +35,8 @@ internal data class WifiRttSnapshot(
     val responderCount: Int = 0,
     val successfulRangeCount: Int = 0,
     val locatedResponderCount: Int = 0,
+    val oneSidedMeasurementCount: Int = 0,
+    val twoSidedMeasurementCount: Int = 0,
     val oneSidedDeviceSupported: Boolean? = null,
     val message: String = "not-run"
 )
@@ -72,7 +74,13 @@ internal object WifiRttPositioning {
         val now = SystemClock.elapsedRealtime()
         if (lastRequestAtElapsedMs > 0L && now >= lastRequestAtElapsedMs &&
             now - lastRequestAtElapsedMs < MIN_REQUEST_INTERVAL_MS
-        ) return lastSnapshot.copy(message = "rate-limited")
+        ) {
+            val ageMillis = now - lastRequestAtElapsedMs
+            val cachedEstimate = lastSnapshot.estimate?.copy(
+                accuracyMeters = (lastSnapshot.estimate.accuracyMeters + ageMillis * 0.002).coerceAtMost(500.0)
+            )
+            return lastSnapshot.copy(estimate = cachedEstimate, message = "rate-limited")
+        }
 
         val validScanResults = scanResults.asSequence()
             .filter { it.BSSID.isNotBlank() && it.BSSID.matches(Regex("(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")) }
@@ -128,6 +136,8 @@ internal object WifiRttPositioning {
         val scanByBssid = candidates.associateBy { it.BSSID.lowercase(Locale.ROOT) }
         val anchors = ArrayList<WifiRttAnchor>(results.size)
         var successful = 0
+        var oneSidedMeasurements = 0
+        var twoSidedMeasurements = 0
         for (result in results) {
             if (result.status != RangingResult.STATUS_SUCCESS) continue
             successful++
@@ -151,6 +161,8 @@ internal object WifiRttPositioning {
             responderCount = candidates.size,
             successfulRangeCount = successful,
             locatedResponderCount = anchors.size,
+            oneSidedMeasurementCount = oneSidedMeasurements,
+            twoSidedMeasurementCount = twoSidedMeasurements,
             oneSidedDeviceSupported = oneSidedSupported,
             message = when {
                 results.isEmpty() -> "no-ranging-results"

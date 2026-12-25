@@ -129,6 +129,8 @@ private data class ScanSnapshot(
     val wifiRttEstimate: RadioEstimate? = null,
     val wifiRttResponderCount: Int = 0,
     val wifiRttLocatedResponderCount: Int = 0,
+    val wifiRttOneSidedMeasurementCount: Int = 0,
+    val wifiRttTwoSidedMeasurementCount: Int = 0,
     val wifiRttOneSidedDeviceSupported: Boolean? = null
 )
 
@@ -208,7 +210,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val snapshotDurationMillis = ((System.nanoTime() - snapshotStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(context, "RADIO_SCAN", "Сбор радиосводки=" + snapshotDurationMillis + " мс; сигналов=" + snapshot.signals.size + " (Wi-Fi=" + snapshot.wifiCount + ", соты=" + snapshot.cellCount + ", BLE=" + snapshot.bleCount + "); ожидание свежего Wi-Fi=" + awaitFreshWifiScan)
         if (snapshot.wifiRttResponderCount > 0 || snapshot.wifiRttEstimate != null) {
-            DiagnosticLogStore.log(context, "RADIO_WIFI_RTT", "RTT responders=" + snapshot.wifiRttResponderCount + ", координат LCI=" + snapshot.wifiRttLocatedResponderCount + ", оценка=" + (snapshot.wifiRttEstimate != null) + ", one-sided на устройстве=" + (snapshot.wifiRttOneSidedDeviceSupported?.toString() ?: "unknown"))
+            DiagnosticLogStore.log(context, "RADIO_WIFI_RTT", "RTT responders=" + snapshot.wifiRttResponderCount + ", координат LCI=" + snapshot.wifiRttLocatedResponderCount + ", оценка=" + (snapshot.wifiRttEstimate != null) + ", RTT one-sided=" + snapshot.wifiRttOneSidedMeasurementCount + ", two-sided=" + snapshot.wifiRttTwoSidedMeasurementCount + ", one-sided на устройстве=" + (snapshot.wifiRttOneSidedDeviceSupported?.toString() ?: "unknown"))
         }
         val localSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_LOCAL_ENABLED, true)
         val beaconSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true)
@@ -1402,6 +1404,8 @@ class RadioGeolocationRepository(private val context: Context) {
             wifiRttEstimate = wifiRtt.estimate,
             wifiRttResponderCount = wifiRtt.responderCount,
             wifiRttLocatedResponderCount = wifiRtt.locatedResponderCount,
+            wifiRttOneSidedMeasurementCount = wifiRtt.oneSidedMeasurementCount,
+            wifiRttTwoSidedMeasurementCount = wifiRtt.twoSidedMeasurementCount,
             wifiRttOneSidedDeviceSupported = wifiRtt.oneSidedDeviceSupported
         )
     }
