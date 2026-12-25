@@ -132,6 +132,11 @@ class RadioGeolocationRepository(private val context: Context) {
     private val spoofZoneService = SpoofZoneService(context.applicationContext)
     private val applicationContext = context.applicationContext
 
+    /** Releases this repository's SQLite helper when its owning service loop ends. */
+    fun close() {
+        database.close()
+    }
+
     /**
      * Lets the foreground radio loop sleep until either Android reports fresh Wi-Fi results
      * or its normal scan interval expires. This is passive: it never calls startScan().

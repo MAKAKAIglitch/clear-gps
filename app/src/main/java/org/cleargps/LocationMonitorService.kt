@@ -1226,6 +1226,7 @@ class LocationMonitorService : Service(), LocationListener {
         radioOnlyLocationTemplate = null
         radioOnlyJob = serviceScope.launch {
             val repository = RadioGeolocationRepository(applicationContext)
+            try {
             // Auto fallback must not resurrect a radio fix from before the GNSS outage.
             if (!isAutoRadioFallbackActive()) restoreRecentRadioMockFixWhileScanning()
             while (isActive && prefs.getBoolean(KEY_MONITORING, false) &&
@@ -1491,6 +1492,8 @@ class LocationMonitorService : Service(), LocationListener {
                     }
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
                         notification(prefs.getString(KEY_SERVICE_STATUS, "Radio-only") ?: "Radio-only"))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     DiagnosticLogStore.log(
                         this@LocationMonitorService, "RADIO_FIX",
@@ -1579,6 +1582,9 @@ class LocationMonitorService : Service(), LocationListener {
                         delay(remainingDelayMillis)
                     }
                 }
+            }
+            } finally {
+                repository.close()
             }
         }
     }
