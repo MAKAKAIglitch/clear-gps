@@ -491,10 +491,13 @@ internal fun canonicalRadioIdentifier(value: String): String {
         cellParts[3].matches(Regex("^[0-9]+$")) &&
         cellParts[4].matches(Regex("^[0-9]+$"))
     ) {
-        // Android emits RAT:MCC:MNC:TAC/CID; imports store RAT:PLMN:TAC/CID.
-        // Keep MNC as text so a leading zero and three-digit MNCs remain significant.
-        return cellParts[0] + ":" + cellParts[1] + cellParts[2] + ":" +
-            cellParts[3].toLongOrNull() + ":" + cellParts[4].toLongOrNull()
+        val area = cellParts[3].toLongOrNull()
+        val cellId = cellParts[4].toLongOrNull()
+        if (area != null && cellId != null) {
+            // Android emits RAT:MCC:MNC:TAC/CID; imports store RAT:PLMN:TAC/CID.
+            // Keep MNC as text so a leading zero and three-digit MNCs remain significant.
+            return cellParts[0] + ":" + cellParts[1] + cellParts[2] + ":" + area + ":" + cellId
+        }
     }
     val compact = normalized.filterNot { it == ':' || it == '-' || it == '.' }
     val hexOnly = normalized.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '-' || it == '.' }
