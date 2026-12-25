@@ -2895,6 +2895,7 @@ fun ClearGpsApp(
     }
     val mapPrimaryCoordinate = when {
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockCoordinate
+        positionMode.usesAndroidAuto && primaryCoordinate == vehicleCoordinate -> null
         positionMode.usesRadio && primaryCoordinate == radioCoordinate -> null
         else -> primaryCoordinate
     }
@@ -3554,7 +3555,7 @@ fun ClearGpsApp(
                                     gnssLiveSnapshot = gnssLiveSnapshot,
                                     onMode = { requestedMode -> selectPositionMode(requestedMode) },
                                     obd2Connected = obd2Connected,
-                                    onOpenObd2 = { navigateToTab(AppTab.CAR) },
+                                    onOpenObd2 = { selectedCarSubTab = CarSubTab.OBD2; navigateToTab(AppTab.CAR) },
                                     onFixToggle = { if (monitorEnabled && mockEnabled) stopFix() else runFix() },
                                     onScan = { startScan(recording) },
                                     onManualAnchor = {

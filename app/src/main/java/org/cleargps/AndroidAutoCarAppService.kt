@@ -24,9 +24,10 @@ import androidx.lifecycle.LifecycleEventObserver
 
 internal class AndroidAutoCarAppService : CarAppService() {
     override fun createHostValidator(): HostValidator {
-        // Development-only validator for DHU/physical-head-unit testing.
-        // Replace with an explicit Android Auto host certificate allowlist before release.
-        return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+        // The DHU/host allow-all mode is restricted to debug builds.
+        // Release builds deny hosts until the official Android Auto certificate allowlist is configured.
+        return if (BuildConfig.DEBUG) HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+        else HostValidator.Builder(this).build()
     }
 
     override fun onCreateSession(): Session = object : Session() {
