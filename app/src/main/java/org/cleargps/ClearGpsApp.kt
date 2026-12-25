@@ -2870,8 +2870,10 @@ fun ClearGpsApp(
             "BeaconDB · временная публикация mock GPS"
         positionMode.usesRadio && publishedMockCoordinate != null && !mockCoordinateHeld ->
             "Mock GPS · опубликованная радиопозиция"
-        gpsCoordinateHeld && activeLocation == null && !positionMode.usesRadio ->
+        gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"
+        positionMode.usesAndroidAuto && vehicleCoordinate != null && primaryCoordinate == vehicleCoordinate ->
+            "Android Auto"
         predictedGpsPosition != null ->
             "GPS + OBD-II · расчёт по скорости (" + predictedGpsPosition.travelledMeters.toInt() + " м)"
         positionMode == PositionMode.RADIO_ONLY && currentRadioEstimate != null && radioEstimateStale ->
@@ -2892,9 +2894,9 @@ fun ClearGpsApp(
         else -> "Нет фикса"
     }
     val mapPrimaryCoordinate = when {
-        positionMode.usesRadio -> null
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockCoordinate
-        else -> predictedGpsPosition?.coordinate ?: measuredCoordinate
+        positionMode.usesRadio && primaryCoordinate == radioCoordinate -> null
+        else -> primaryCoordinate
     }
     val mapPrimaryAccuracy = if (mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld) publishedMockAccuracy ?: primaryAccuracy else primaryAccuracy
 
@@ -3025,6 +3027,14 @@ fun ClearGpsApp(
         VehicleLocationRepository.state.collect { state ->
             vehicleLocationState = state
             mapController.updateVehicleLocation(state.fix?.let { MapCoordinate(it.latitude, it.longitude) }, state.fix?.accuracyMeters)
+        }
+    }
+    LaunchedEffect(vehicleLocationState.fix) {
+        val fix = vehicleLocationState.fix ?: return@LaunchedEffect
+        val remaining = (10_000L - (System.currentTimeMillis() - fix.receivedAtMillis)).coerceAtLeast(0L)
+        if (remaining > 0L) delay(remaining)
+        if (VehicleLocationRepository.state.value.fix == fix) {
+            VehicleLocationRepository.setStatus("Нет свежих координат Android Auto")
         }
     }
     LaunchedEffect(radioCoordinate, radioAccuracy) {
