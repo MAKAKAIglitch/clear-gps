@@ -10,7 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
-import android.net.wifi.ScanResult
+import android.net.wifi.ScanResult as WifiScanResult
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -64,7 +64,7 @@ private data class TimedRadioSignals(
     val ageMillis: Long?,
     val bleProtocols: Set<String> = emptySet(),
     val bleDetails: List<String> = emptyList(),
-    val wifiScanResults: List<ScanResult> = emptyList()
+    val wifiScanResults: List<WifiScanResult> = emptyList()
 )
 
 private data class BleScanPayload(
