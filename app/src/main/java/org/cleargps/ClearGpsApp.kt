@@ -1272,7 +1272,7 @@ fun ClearGpsApp(
     }
 
     fun startMonitoringWithPermission(enableMock: Boolean) {
-        if (positionMode.gpsOnly && !hasFineLocationPermission(context)) {
+        if ((positionMode.gpsOnly || positionMode.usesAndroidAuto) && !hasFineLocationPermission(context)) {
             serviceStatus = "Для режима «Только GPS» требуется разрешение «Точное местоположение»."
             Toast.makeText(context, serviceStatus, Toast.LENGTH_LONG).show()
             return
@@ -1312,7 +1312,7 @@ fun ClearGpsApp(
             }
         } else if (pendingMonitorStart) {
             pendingMonitorStart = false
-            val requiredPermissionGranted = if (positionMode.gpsOnly) {
+            val requiredPermissionGranted = if (positionMode.gpsOnly || positionMode.usesAndroidAuto) {
                 hasFineLocationPermission(context)
             } else {
                 hasAnyLocationPermission(context)
@@ -1322,7 +1322,9 @@ fun ClearGpsApp(
                 pendingMockEnable = false
             } else {
                 pendingMockEnable = false
-                val message = if (positionMode.gpsOnly) {
+                val message = if (positionMode.usesAndroidAuto) {
+                    "Android Auto не запущен: дай Clear GPS разрешение «Точное местоположение»."
+                } else if (positionMode.gpsOnly) {
                     "Режим «Только GPS» не запущен: дай Clear GPS разрешение «Точное местоположение»."
                 } else {
                     "Мониторинг не запущен: разрешение геолокации отклонено."
@@ -2906,6 +2908,10 @@ fun ClearGpsApp(
     val mapPrimaryAccuracy = if (mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld) publishedMockAccuracy ?: primaryAccuracy else primaryAccuracy
 
     fun centerMapOnCurrentPosition() {
+        if (!positionMode.includesRadio && vehicleCoordinate != null && primaryCoordinate == vehicleCoordinate) {
+            mapController.focus(vehicleCoordinate, 16.0)
+            return
+        }
         val shouldRefreshRadio = ForegroundRadioPositionSearchPolicy.shouldRefreshMapCenter(
             positionModeKey = positionMode.key,
             hasActiveAndroidLocation = activeLocation != null,
@@ -3196,7 +3202,7 @@ fun ClearGpsApp(
 
     fun needsLocationPermissionForCurrentMode(): Boolean =
         !hasAnyLocationPermission(context) ||
-            (positionMode.gpsOnly && !hasFineLocationPermission(context))
+            ((positionMode.gpsOnly || positionMode.usesAndroidAuto) && !hasFineLocationPermission(context))
 
     val runMonitoring: () -> Unit = {
         pendingMockEnable = false
