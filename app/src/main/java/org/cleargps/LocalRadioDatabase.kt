@@ -46,6 +46,12 @@ data class RadioSignal(
     /** Android's stable Wi-Fi 7 Multi-Link Device address, when the scan API exposes it. */
     val wifiMldMac: String? = null,
     val cellMetadata: CellSignalMetadata? = null,
+    /** Protocol-calibrated RSSI at one metre; populated only by supported beacon frames. */
+    val bleReferenceRssiAtOneMeterDbm: Int? = null,
+    /** Median absolute deviation of the BLE packet RSSI window, in dB. */
+    val bleRssiMadDb: Double? = null,
+    /** Number of packets represented by the BLE RSSI aggregate. */
+    val bleRssiSampleCount: Int? = null,
 )
 
 data class BeaconDbRefinementCandidate(
@@ -2131,6 +2137,85 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         )
     }
 
+    /**
+     * Build calibrated BLE ranges only from user-confirmed transmitter coordinates.
+     * Beacon observations/imported receiver positions are deliberately not anchor locations.
+     */
+    private fun estimateBleBeaconCentroidPosition(
+        signals: List<RadioSignal>,
+        now: Long
+    ): RadioEstimate? {
+        val eligible = signals.asSequence()
+            .filter { signal ->
+                signal.type == "ble" &&
+                    signal.identifier.isNotBlank() &&
+                    signal.rssi in -110..-20 &&
+                    signal.bleReferenceRssiAtOneMeterDbm != null &&
+                    signal.bleRssiMadDb != null &&
+                    signal.bleRssiSampleCount != null
+            }
+            .distinctBy { canonicalIdentifier(it.identifier) }
+            .sortedByDescending { it.rssi }
+            .take(24)
+            .toList()
+        if (eligible.size < 3) return null
+
+        val arguments = ArrayList<String>(eligible.size)
+        val values = eligible.joinToString(",") {
+            arguments += canonicalIdentifier(it.identifier)
+            "(?)"
+        }
+        val sql = """
+            WITH requested(identifier) AS (VALUES $values)
+            SELECT requested.identifier,
+                   g.latitude, g.longitude, g.accuracy
+            FROM requested
+            JOIN radio_points p
+              ON p.radio_type = 'ble' AND p.identifier = requested.identifier
+            JOIN transmitter_ground_truth g ON g.point_id = p.id
+            ORDER BY requested.identifier
+        """.trimIndent()
+        val anchors = readableDatabase.rawQuery(sql, arguments.toTypedArray()).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val identifier = cursor.getString(0).orEmpty()
+                    val signal = eligible.firstOrNull {
+                        canonicalIdentifier(it.identifier) == identifier
+                    } ?: continue
+                    add(
+                        BleBeaconCentroidProfile.Anchor(
+                            identifier = identifier,
+                            latitude = cursor.getDouble(1),
+                            longitude = cursor.getDouble(2),
+                            rssiDbm = signal.rssi,
+                            referenceRssiAtOneMeterDbm = signal.bleReferenceRssiAtOneMeterDbm ?: continue,
+                            rssiMadDb = signal.bleRssiMadDb ?: continue,
+                            sampleCount = signal.bleRssiSampleCount ?: continue,
+                            coordinateAccuracyMeters = cursor.getDouble(3)
+                        )
+                    )
+                }
+            }
+        }
+        val estimate = BleBeaconCentroidProfile.estimate(anchors) ?: return null
+        return RadioEstimate(
+            latitude = estimate.latitude,
+            longitude = estimate.longitude,
+            accuracyMeters = estimate.accuracyMeters,
+            updatedAt = now,
+            fingerprint = radioSignalHash(
+                eligible.filter { canonicalIdentifier(it.identifier) in estimate.matchedIdentifiers }
+            ),
+            fallbackUsed = true,
+            matchedCount = estimate.anchorCount,
+            matchedRadioTypes = setOf("ble"),
+            matchedRadioIdentifiers = estimate.matchedIdentifiers.map {
+                "ble|" + canonicalIdentifier(it)
+            }.toSet(),
+            contributingSources = setOf(BleBeaconCentroidProfile.PROFILE_ID)
+        )
+    }
+
     fun estimatePosition(
         signals: List<RadioSignal>, useWifi: Boolean, useCells: Boolean, useBle: Boolean,
         excludeCoordinate: ((Double, Double, Double?) -> Boolean)? = null
@@ -2332,14 +2417,34 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 }
             }
         }
-        // Wi-Fi gets its own 2.4/5/6 GHz profile. It is never mixed with BLE or cell anchors.
-        // Non-Wi-Fi radios retain their existing independent conservative fallback.
+        // Use the calibrated BLE solver only with explicit transmitter ground truth.
+        // Ordinary receiver observations/imported coordinates are not beacon locations.
+        val bleCentroidEstimate = estimateBleBeaconCentroidPosition(current, now)
         val wifiAnchorEstimate = estimateWifiBandCentroidPosition(matches, now)
-        val nonWifiAnchorEstimate = estimateRadioAnchorPosition(
-            matches.filterNot { it.first.type == "wifi" },
-            now
-        )
-        val anchorEstimate = wifiAnchorEstimate ?: nonWifiAnchorEstimate
+        // Avoid counting BLE evidence twice when the dedicated solver succeeds.
+        val nonWifiMatches = matches.filterNot {
+            it.first.type == "wifi" || (bleCentroidEstimate != null && it.first.type == "ble")
+        }
+        val nonWifiAnchorEstimate = estimateRadioAnchorPosition(nonWifiMatches, now)
+        val anchorEstimate = if (bleCentroidEstimate != null) {
+            RadioSourcePositionFusion.combine(
+                listOfNotNull(
+                    wifiAnchorEstimate?.let {
+                        RadioSourcePositionFusion.SourceEstimate("wifi-band-centroid", it, 0.9)
+                    },
+                    nonWifiAnchorEstimate?.let {
+                        RadioSourcePositionFusion.SourceEstimate("radio-anchor", it, 0.8)
+                    },
+                    RadioSourcePositionFusion.SourceEstimate(
+                        BleBeaconCentroidProfile.PROFILE_ID,
+                        bleCentroidEstimate,
+                        1.0
+                    )
+                )
+            ) ?: bleCentroidEstimate
+        } else {
+            wifiAnchorEstimate ?: nonWifiAnchorEstimate
+        }
         val fallbackEstimateDurationMillis =
             ((System.nanoTime() - fallbackStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(
