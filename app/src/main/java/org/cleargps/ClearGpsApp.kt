@@ -2906,7 +2906,9 @@ fun ClearGpsApp(
             // Periodic position searches never save a new radio observation/fingerprint (R5).
             performScan(false, awaitFreshWifiScan = false)
 
-            val shouldFallbackToOpenCellId =
+            val radioPositioningNeeded =
+                positionMode.usesRadio || autoRadioFallbackActive || activeLocation == null
+            val shouldFallbackToOpenCellId = radioPositioningNeeded &&
                 ForegroundRadioPositionSearchPolicy.shouldUseOpenCellIdFallback(
                     hasCurrentEstimate = lastRadioScanHadFreshEstimate,
                     useCells = useCells,
