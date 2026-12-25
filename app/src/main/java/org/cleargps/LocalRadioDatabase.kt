@@ -1963,7 +1963,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return true
     }
 
-    fun getAccuracyCalibrationModel(provider: String): RadioAccuracyCalibration.Model? {
+    internal fun getAccuracyCalibrationModel(provider: String): RadioAccuracyCalibration.Model? {
         if (!provider.matches(Regex("^[a-z0-9._-]{1,64}$"))) return null
         val samples = readableDatabase.rawQuery(
             "SELECT predicted_accuracy, error_bound, location_bucket, recorded_at " +
