@@ -4,7 +4,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class VehicleLocationFix(val latitude: Double, val longitude: Double, val accuracyMeters: Double?, val receivedAtMillis: Long)
+internal data class VehicleLocationFix(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Double?,
+    val receivedAtMillis: Long,
+    val receivedAtElapsedRealtimeNanos: Long
+)
 internal data class VehicleLocationState(val fix: VehicleLocationFix? = null, val status: String = "Ожидание Android Auto")
 
 internal object VehicleLocationRepository {

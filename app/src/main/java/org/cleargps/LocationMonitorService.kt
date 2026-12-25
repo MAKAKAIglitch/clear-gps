@@ -79,6 +79,7 @@ class LocationMonitorService : Service(), LocationListener {
     private var mock: MockLocationOutput? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var radioOnlyJob: Job? = null
+    private var vehicleLocationJob: Job? = null
     private var radioFusionJob: Job? = null
     private var autoPositionModeJob: Job? = null
     private var autoRadioDatabaseRefreshJob: Job? = null
@@ -696,7 +697,7 @@ class LocationMonitorService : Service(), LocationListener {
     private fun startAutoRadioDatabaseRefreshLoop() {
         val selectedMode = prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") ?: "auto"
         // "auto" is the combined GPS + radio mode; pure GPS must not scan or send radio IDs.
-        if (selectedMode !in setOf("auto", "radio", "radio_obd2") ||
+        if (selectedMode !in setOf("auto", "auto_all", "radio", "radio_obd2", "android_auto_radio") ||
             !prefs.getBoolean(KEY_MONITORING, false)
         ) {
             autoRadioDatabaseRefreshJob?.cancel()
@@ -729,6 +730,80 @@ class LocationMonitorService : Service(), LocationListener {
                 )
             }
             autoRadioDatabaseRefreshJob = null
+        }
+    }
+
+    private fun startVehicleLocationPublisher(positionMode: String) {
+        vehicleLocationJob?.cancel()
+        vehicleLocationJob = null
+        if (positionMode !in setOf("android_auto", "android_auto_radio", "android_auto_gps", "auto_all")) return
+        vehicleLocationJob = serviceScope.launch {
+            while (isActive && prefs.getBoolean(KEY_MONITORING, false) &&
+                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") == positionMode
+            ) {
+                val nowWall = System.currentTimeMillis()
+                val nowElapsed = SystemClock.elapsedRealtimeNanos()
+                val candidates = mutableListOf<Pair<String, Location>>()
+                val vehicle = VehicleLocationRepository.state.value.fix
+                if (vehicle != null && nowWall - vehicle.receivedAtMillis in 0..10_000L &&
+                    nowElapsed >= vehicle.receivedAtElapsedRealtimeNanos &&
+                    nowElapsed - vehicle.receivedAtElapsedRealtimeNanos <= 10_000_000_000L
+                ) {
+                    val carLocation = Location(LocationManager.NETWORK_PROVIDER).apply {
+                        latitude = vehicle.latitude
+                        longitude = vehicle.longitude
+                        time = vehicle.receivedAtMillis
+                        elapsedRealtimeNanos = vehicle.receivedAtElapsedRealtimeNanos
+                        vehicle.accuracyMeters?.let { accuracy = it.toFloat() }
+                    }
+                    candidates += "ANDROID_AUTO" to carLocation
+                }
+                if (positionMode in setOf("android_auto_gps", "auto_all")) {
+                    val gps = lastTrustedGpsFixForObd2
+                    if (gps != null && nowElapsed >= gps.elapsedRealtimeNanos &&
+                        nowElapsed - gps.elapsedRealtimeNanos <= 15_000_000_000L
+                    ) candidates += "GPS" to Location(gps)
+                }
+                if (positionMode in setOf("android_auto_radio", "auto_all")) {
+                    val radio = lastRadioMockFix
+                    val age = if (lastRadioMockFixAtElapsedMs > 0L) SystemClock.elapsedRealtime() - lastRadioMockFixAtElapsedMs else Long.MAX_VALUE
+                    if (radio != null && age in 0..30_000L) candidates += "LOCAL_RADIO" to Location(radio)
+                }
+                val selected = candidates.minByOrNull { (_, location) ->
+                    if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy > 0f) location.accuracy.toDouble()
+                    else Double.MAX_VALUE
+                }
+                if (selected != null) {
+                    val (source, output) = selected
+                    val mockRequested = prefs.getBoolean(KEY_MOCK_ENABLED, false)
+                    val published = !mockRequested || mock?.publish(
+                        output, alsoPublishNetworkProvider = true, publishGpsProvider = false
+                    ) == true
+                    if (published) {
+                        val edit = prefs.edit()
+                            .putBoolean(KEY_HAS_OUTPUT, true)
+                            .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, mockRequested)
+                            .putString(KEY_SOURCE, source)
+                            .putString(KEY_LAT, output.latitude.toString())
+                            .putString(KEY_LON, output.longitude.toString())
+                        if (output.hasAccuracy()) edit.putFloat(KEY_ACCURACY, output.accuracy) else edit.remove(KEY_ACCURACY)
+                        edit.apply()
+                        saveServiceStatus("$source · Android Auto source selection" +
+                            (if (output.hasAccuracy()) " · ±${output.accuracy.toInt()} m" else " · accuracy unavailable"))
+                    } else {
+                        prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
+                        saveServiceStatus("Android Auto source selected, but mock location publication failed")
+                    }
+                } else if (prefs.getString(KEY_SOURCE, "") == "ANDROID_AUTO") {
+                    mock?.disable()
+                    prefs.edit().putBoolean(KEY_HAS_OUTPUT, false)
+                        .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false)
+                        .putString(KEY_SOURCE, "NONE")
+                        .remove(KEY_LAT).remove(KEY_LON).remove(KEY_ACCURACY).apply()
+                    saveServiceStatus("Android Auto fix expired; waiting for a fresh vehicle location")
+                }
+                delay(1_000L)
+            }
         }
     }
 
@@ -799,13 +874,13 @@ class LocationMonitorService : Service(), LocationListener {
             obd2FallbackJob = null
             if (obd2FallbackPublished) clearObd2FallbackOutput("OBD-II fallback cleared while restarting location monitoring")
 
-            if (nextPositionMode in setOf("radio", "radio_obd2")) GnssReplayRecorder.stop(this, "SERVICE_STOP")
+            if (nextPositionMode in setOf("radio", "radio_obd2", "android_auto_radio")) GnssReplayRecorder.stop(this, "SERVICE_STOP")
             val modeChanged = activePositionMode != nextPositionMode
             if (modeChanged) {
                 gpsFirstFixReceived = false
                 lastGpsLocationElapsedRealtimeNanos = 0L
                 gpsAcquisitionStartedAtElapsedMs = SystemClock.elapsedRealtime()
-                if (nextPositionMode == "auto") {
+                if (nextPositionMode in setOf("auto", "auto_all")) {
                     autoPositionModeState = AutoPositionModePolicy.initialState()
                     autoPositionModeStartedAtElapsedMs = SystemClock.elapsedRealtime()
                     autoGpsFixEverReceived = false
@@ -847,6 +922,7 @@ class LocationMonitorService : Service(), LocationListener {
                 .putBoolean(KEY_AUTO_RADIO_FALLBACK_ACTIVE, isAutoRadioFallbackActive())
                 .apply()
             startAutoRadioDatabaseRefreshLoop()
+            startVehicleLocationPublisher(nextPositionMode)
             // IMU may adjust a short prediction, but never creates a position anchor or trust signal.
             barometerReader?.start()
             imuMotionReader?.start()
@@ -860,6 +936,15 @@ class LocationMonitorService : Service(), LocationListener {
             )
 
             when (nextPositionMode) {
+                "android_auto" -> {
+                    saveServiceStatus("Android Auto-only: waiting for fresh vehicle coordinates")
+                    return
+                }
+                "android_auto_radio" -> {
+                    saveServiceStatus("Android Auto + local radio: selecting the freshest, most accurate fix")
+                    startRadioOnlyLoop()
+                    return
+                }
                 "radio", "radio_obd2" -> {
                     // Radio-based modes never request Android GPS for their coordinates.
                     // A same-mode ACTION_START is often just a refresh-setting update: preserve
@@ -885,7 +970,7 @@ class LocationMonitorService : Service(), LocationListener {
                     startRadioOnlyLoop()
                     return
                 }
-                "gps", "gps_obd2" -> {
+                "gps", "gps_obd2", "android_auto_gps" -> {
                     val gpsAvailable = manager.allProviders.contains(LocationManager.GPS_PROVIDER)
                     val gpsEnabled = gpsAvailable && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                     if (hasFineLocationPermission && gpsEnabled) {
@@ -898,7 +983,7 @@ class LocationMonitorService : Service(), LocationListener {
                     startObd2FallbackLoop()
                 }
                 else -> {
-                    val autoRadioFallback = nextPositionMode == "auto" &&
+                    val autoRadioFallback = nextPositionMode in setOf("auto", "auto_all") &&
                         autoPositionModeState.mode == AutoPositionMode.GPS_RADIO
                     val autoGpsProbe = autoRadioFallback && autoPositionModeState.isGpsProbeActive
                     val gpsAvailable = manager.allProviders.contains(LocationManager.GPS_PROVIDER)
@@ -931,7 +1016,7 @@ class LocationMonitorService : Service(), LocationListener {
                 }
             }
             startRadioFusionLoop(nextPositionMode)
-            if (nextPositionMode == "auto") startAutoPositionModeLoop()
+            if (nextPositionMode in setOf("auto", "auto_all")) startAutoPositionModeLoop()
             if (GpsFixAcquisitionPolicy.requiresPreciseLocationPermission(nextPositionMode)) {
                 startGpsAcquisitionWatchdog()
             } else {
@@ -1230,7 +1315,7 @@ class LocationMonitorService : Service(), LocationListener {
             // Auto fallback must not resurrect a radio fix from before the GNSS outage.
             if (!isAutoRadioFallbackActive()) restoreRecentRadioMockFixWhileScanning()
             while (isActive && prefs.getBoolean(KEY_MONITORING, false) &&
-                (prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("radio", "radio_obd2") ||
+                (prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("radio", "radio_obd2", "android_auto_radio") ||
                     isAutoRadioFallbackActive())) {
                 val cycleStartedAtElapsedMillis = SystemClock.elapsedRealtime()
                 try {
@@ -1590,7 +1675,7 @@ class LocationMonitorService : Service(), LocationListener {
     }
 
     private fun isAutoRadioFallbackActive(): Boolean =
-        prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") == "auto" &&
+        prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("auto", "auto_all") &&
             autoPositionModeState.mode == AutoPositionMode.GPS_RADIO
 
     private fun isAutoGpsProbeActive(): Boolean =
@@ -1600,7 +1685,7 @@ class LocationMonitorService : Service(), LocationListener {
     private fun startAutoPositionModeLoop() {
         autoPositionModeJob?.cancel()
         autoPositionModeJob = null
-        if (prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") != "auto" ||
+        if (prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") !in setOf("auto", "auto_all") ||
             !prefs.getBoolean(KEY_MONITORING, false)
         ) return
         if (autoPositionModeStartedAtElapsedMs <= 0L) {
@@ -1610,7 +1695,7 @@ class LocationMonitorService : Service(), LocationListener {
         autoPositionModeJob = serviceScope.launch {
             while (isActive &&
                 prefs.getBoolean(KEY_MONITORING, false) &&
-                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") == "auto"
+                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("auto", "auto_all")
             ) {
                 val nowElapsedMs = SystemClock.elapsedRealtime()
                 val nowElapsedNanos = SystemClock.elapsedRealtimeNanos()
@@ -1958,14 +2043,14 @@ class LocationMonitorService : Service(), LocationListener {
     private fun startRadioFusionLoop(positionMode: String) {
         radioFusionJob?.cancel()
         radioFusionJob = null
-        if (positionMode != "auto" || isAutoRadioFallbackActive()) return
+        if (positionMode !in setOf("auto", "auto_all") || isAutoRadioFallbackActive()) return
 
         radioFusionJob = serviceScope.launch {
             val repository = RadioGeolocationRepository(applicationContext)
             var previousCycleStartedAtElapsedMillis = SystemClock.elapsedRealtime()
             while (isActive &&
                 prefs.getBoolean(KEY_MONITORING, false) &&
-                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") == "auto"
+                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("auto", "auto_all")
             ) {
                 // Wi-Fi, cell and BLE collectors enforce their own refresh cooldowns.
                 // Keep a start-to-start cadence without overlapping position evaluations.
@@ -2143,7 +2228,7 @@ class LocationMonitorService : Service(), LocationListener {
      */
     private fun radioScanCaptureCurrentlyAllowed(): Boolean {
         if (!prefs.getBoolean(KEY_MONITORING, false) ||
-            prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") != "auto" ||
+            prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") !in setOf("auto", "auto_all") ||
             isAutoRadioFallbackActive()
         ) return false
         val current = engine.currentDecision()
@@ -2180,7 +2265,7 @@ class LocationMonitorService : Service(), LocationListener {
 
     private fun radioFusionCurrentlyAllowed(): Boolean {
         if (!prefs.getBoolean(KEY_MONITORING, false) ||
-            prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") != "auto" ||
+            prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") !in setOf("auto", "auto_all") ||
             isAutoRadioFallbackActive()
         ) return false
 
@@ -2282,6 +2367,8 @@ class LocationMonitorService : Service(), LocationListener {
         obd2FallbackJob = null
         mockFreshnessJob?.cancel()
         mockFreshnessJob = null
+        vehicleLocationJob?.cancel()
+        vehicleLocationJob = null
         if (obd2FallbackPublished) clearObd2FallbackOutput("OBD-II fallback stopped with location monitoring")
         lastTrustedGpsFixForObd2 = null
         try { manager.removeUpdates(this) } catch (_: SecurityException) {}

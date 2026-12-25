@@ -49,7 +49,8 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
                     location.latitude,
                     location.longitude,
                     location.takeIf { it.hasAccuracy() }?.accuracy?.toDouble(),
-                    System.currentTimeMillis()
+                    System.currentTimeMillis(),
+                    android.os.SystemClock.elapsedRealtimeNanos()
                 )
             )
         } else {
