@@ -173,14 +173,21 @@ internal object OpenCellIdLookupPolicy {
         record.rangeMeters?.toDouble()?.coerceIn(100.0, 100_000.0) ?: DEFAULT_CELL_RANGE_METERS
 
     /**
-     * Community catalogue coordinates are deliberately coarse. Keep the same 5 km floor
-     * used by radio position fusion; they must not be mistaken for surveyed mast coordinates.
+     * Base uncertainty of the community catalogue coordinate, kept separate from the
+     * reported radio coverage radius so the latter is incorporated exactly once downstream.
      */
-    fun coordinateUncertaintyMeters(record: OpenCellIdCellRecord, nowMillis: Long): Double? {
+    fun baseCoordinateUncertaintyMeters(record: OpenCellIdCellRecord, nowMillis: Long): Double? {
         if (!shouldUseForPosition(record, nowMillis)) return null
         val ageMillis = nowMillis - record.checkedAtMillis
         val agePenalty = ageMillis / 86_400_000.0 * 50.0
-        return (max(MIN_CELL_COORDINATE_UNCERTAINTY_METERS, reportedRangeMeters(record) * 1.25) +
-            agePenalty).coerceAtMost(100_000.0)
+        return (MIN_CELL_COORDINATE_UNCERTAINTY_METERS + agePenalty).coerceAtMost(100_000.0)
+    }
+
+    /**
+     * Conservative legacy uncertainty for consumers that do not model coverage geometry.
+     */
+    fun coordinateUncertaintyMeters(record: OpenCellIdCellRecord, nowMillis: Long): Double? {
+        val base = baseCoordinateUncertaintyMeters(record, nowMillis) ?: return null
+        return max(base, reportedRangeMeters(record) * 1.25).coerceAtMost(100_000.0)
     }
 }
