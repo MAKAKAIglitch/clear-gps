@@ -27,7 +27,9 @@ internal class AndroidAutoCarAppService : CarAppService() {
         // The DHU/host allow-all mode is restricted to debug builds.
         // Release builds deny hosts until the official Android Auto certificate allowlist is configured.
         return if (BuildConfig.DEBUG) HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-        else HostValidator.Builder(this).build()
+        else HostValidator.Builder(this)
+            .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+            .build()
     }
 
     override fun onCreateSession(): Session = object : Session() {

@@ -2896,7 +2896,7 @@ fun ClearGpsApp(
     val mapPrimaryCoordinate = when {
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockCoordinate
         positionMode.usesAndroidAuto && primaryCoordinate == vehicleCoordinate -> null
-        positionMode.usesRadio && primaryCoordinate == radioCoordinate -> null
+        primaryCoordinate == radioCoordinate -> null
         else -> primaryCoordinate
     }
     val mapPrimaryAccuracy = if (mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld) publishedMockAccuracy ?: primaryAccuracy else primaryAccuracy
