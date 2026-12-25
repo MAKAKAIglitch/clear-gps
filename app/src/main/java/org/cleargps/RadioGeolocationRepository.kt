@@ -297,31 +297,24 @@ class RadioGeolocationRepository(private val context: Context) {
             )
         }
         val localEstimateWithFreshness = localEvaluation?.estimate?.let { candidate ->
-            val staleWifiPenalty = RadioFixReliability.wifiAgePenaltyMeters(
-                ageMillis = snapshot.wifiAgeMillis,
-                wifiSignalCount = snapshot.wifiCount,
-                totalSignalCount = snapshot.signals.size
+            val stalePenalty = RadioFixReliability.contributingAgePenaltyMeters(
+                matchedRadioTypes = candidate.matchedRadioTypes,
+                matchedRadioIdentifiers = candidate.matchedRadioIdentifiers,
+                matchedCount = candidate.matchedCount,
+                wifiAgeMillis = snapshot.wifiAgeMillis,
+                cellAgeMillis = snapshot.cellAgeMillis,
+                bleAgeMillis = snapshot.bleAgeMillis
             )
-            val staleCellPenalty = RadioFixReliability.cellAgePenaltyMeters(
-                ageMillis = snapshot.cellAgeMillis,
-                cellSignalCount = snapshot.cellCount,
-                totalSignalCount = snapshot.signals.size
-            )
-            val staleBlePenalty = RadioFixReliability.bleAgePenaltyMeters(
-                ageMillis = snapshot.bleAgeMillis,
-                bleSignalCount = snapshot.bleCount,
-                totalSignalCount = snapshot.signals.size
-            )
-            val oldestEvidenceAgeMillis = listOfNotNull(
-                snapshot.wifiAgeMillis.takeIf { snapshot.wifiCount > 0 },
-                snapshot.cellAgeMillis.takeIf { snapshot.cellCount > 0 },
-                snapshot.bleAgeMillis.takeIf { snapshot.bleCount > 0 }
-            ).maxOrNull()?.coerceAtLeast(0L) ?: 0L
+            val oldestEvidenceAgeMillis = RadioFixReliability.oldestContributingAgeMillis(
+                matchedRadioTypes = candidate.matchedRadioTypes,
+                wifiAgeMillis = snapshot.wifiAgeMillis,
+                cellAgeMillis = snapshot.cellAgeMillis,
+                bleAgeMillis = snapshot.bleAgeMillis
+            ) ?: 0L
             val evidenceTimestamp = (System.currentTimeMillis() - oldestEvidenceAgeMillis).coerceAtLeast(0L)
             candidate.copy(
                 updatedAt = evidenceTimestamp,
-                accuracyMeters = (candidate.accuracyMeters + staleWifiPenalty + staleCellPenalty + staleBlePenalty)
-                    .coerceAtMost(50_000.0),
+                accuracyMeters = (candidate.accuracyMeters + stalePenalty).coerceAtMost(50_000.0),
                 measurementElapsedRealtimeNanos =
                     RadioMeasurementTimestampPolicy.oldestMatchingEvidenceTimestampNanos(
                         signals = snapshot.signals,
