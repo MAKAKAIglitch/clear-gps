@@ -53,7 +53,7 @@ class RadioAccuracyCalibrationTest {
         assertEquals(9, model.locationCellCount)
     }
 
-    @Test fun modelUsesNinetiethPercentileAndCorrectsPredictedRadius() {
+    @Test fun modelUsesSixtyEighthPercentileAndCorrectsPredictedRadius() {
         val samples = (0 until 40).map {
             RadioAccuracyCalibration.Sample(
                 20.0, if (it == 39) 100.0 else 40.0, "cell-" + (it % 8), it + 1L
@@ -80,11 +80,16 @@ class RadioAccuracyCalibrationTest {
         ))
     }
 
-    @Test fun conservativeErrorBoundIncludesReferenceUncertainty() {
+    @Test fun residualRemovesIndependentReferenceUncertaintyInQuadrature() {
         val distance = RadioAccuracyCalibration.distanceMeters(52.0001, 13.0001, 52.0, 13.0)
-        val bound = RadioAccuracyCalibration.conservativeErrorBoundMeters(estimate(), reference())
-        assertNotNull(bound)
-        assertEquals(distance + 5.0, bound!!, 0.001)
+        val residual = RadioAccuracyCalibration.conservativeErrorBoundMeters(estimate(), reference())
+        assertNotNull(residual)
+        assertEquals(kotlin.math.sqrt((distance * distance - 25.0).coerceAtLeast(0.0)), residual!!, 0.001)
+    }
+
+    @Test fun residualNeverBecomesNegativeWhenReferenceNoiseExceedsObservedOffset() {
+        val closeEstimate = estimate(latitude = 52.0, longitude = 13.0)
+        assertEquals(0.0, RadioAccuracyCalibration.conservativeErrorBoundMeters(closeEstimate, reference())!!, 0.0)
     }
 
     @Test fun coarseLocationBucketDoesNotExposeExactCoordinates() {
