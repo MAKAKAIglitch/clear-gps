@@ -1212,6 +1212,7 @@ fun ClearGpsApp(
             missing += "геолокация"
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT) &&
             context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
             missing += "устройства Wi-Fi поблизости"
         }
@@ -1355,6 +1356,7 @@ fun ClearGpsApp(
             if (!hasAnyLocationPermission(context)) {
                 locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT) &&
                 context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
                 wifiRttPermissionLauncher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
             } else if (useBle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -2628,6 +2630,7 @@ fun ClearGpsApp(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT) &&
             context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
             permissionsToRequest += Manifest.permission.NEARBY_WIFI_DEVICES
         }

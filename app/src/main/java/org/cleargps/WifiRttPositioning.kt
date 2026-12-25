@@ -49,6 +49,9 @@ internal object WifiRttPositioning {
 
     suspend fun measure(context: Context, scanResults: List<ScanResult>): WifiRttSnapshot {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return publish(WifiRttSnapshot(message = "android-api-below-28"))
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
+            return publish(WifiRttSnapshot(message = "wifi-rtt-hardware-feature-missing"))
+        }
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return publish(WifiRttSnapshot(message = "fine-location-permission-missing"))
         }
@@ -76,10 +79,10 @@ internal object WifiRttPositioning {
             .distinctBy { it.BSSID.lowercase(Locale.ROOT) }
             .sortedByDescending { it.level }
             .toList()
-        val candidates = if (Build.VERSION.SDK_INT >= 33) {
-            validScanResults.take(MAX_RESPONDERS)
-        } else {
-            validScanResults.filter { it.is80211mcResponder() }.take(MAX_RESPONDERS)
+        val candidates = when {
+            Build.VERSION.SDK_INT >= 33 -> validScanResults.take(MAX_RESPONDERS)
+            Build.VERSION.SDK_INT >= 31 -> validScanResults.take(MAX_RESPONDERS)
+            else -> validScanResults.filter { it.is80211mcResponder() }.take(MAX_RESPONDERS)
         }
         if (candidates.isEmpty()) {
             return publish(WifiRttSnapshot(oneSidedDeviceSupported = oneSidedSupported, message = "no-rtt-eligible-access-points"))
@@ -163,9 +166,10 @@ internal object WifiRttPositioning {
         return snapshot
     }
 
-    private fun ScanResult.isTwoSidedRttResponder(): Boolean {
-        if (is80211mcResponder()) return true
-        return Build.VERSION.SDK_INT >= 35 && is80211azNtbResponder()
+    private fun RangingResult.isOneSidedMeasurement(scan: ScanResult): Boolean {
+        if (Build.VERSION.SDK_INT >= 35) return !is80211mcMeasurement && !is80211azNtbMeasurement
+        if (Build.VERSION.SDK_INT >= 31) return !is80211mcMeasurement
+        return !scan.is80211mcResponder()
     }
 
     private fun ResponderLocation.toAnchor(
