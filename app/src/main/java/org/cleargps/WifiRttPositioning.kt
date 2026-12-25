@@ -76,10 +76,12 @@ internal object WifiRttPositioning {
             now - lastRequestAtElapsedMs < MIN_REQUEST_INTERVAL_MS
         ) {
             val ageMillis = now - lastRequestAtElapsedMs
-            val cachedEstimate = lastSnapshot.estimate?.copy(
-                accuracyMeters = (lastSnapshot.estimate.accuracyMeters + ageMillis * 0.002).coerceAtMost(500.0)
+            val cachedSnapshot = lastSnapshot
+            val previousEstimate = cachedSnapshot.estimate
+            val cachedEstimate = previousEstimate?.copy(
+                accuracyMeters = (previousEstimate.accuracyMeters + ageMillis * 0.002).coerceAtMost(500.0)
             )
-            return lastSnapshot.copy(estimate = cachedEstimate, message = "rate-limited")
+            return cachedSnapshot.copy(estimate = cachedEstimate, message = "rate-limited")
         }
 
         val validScanResults = scanResults.asSequence()
