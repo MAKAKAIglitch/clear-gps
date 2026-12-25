@@ -341,7 +341,7 @@ fun ClearGpsApp(
         context.getSharedPreferences(RadioRefinementSettings.PREFS_NAME, Context.MODE_PRIVATE)
     }
     val initialRadioPointCounts = remember { radioRepository.pointCounts() }
-    val mapController = remember { ClearGpsMapController() }
+    val mapController = remember { ClearGpsMapController().apply { setEsriApiKey(EsriApiKeyStore.read(context)) } }
     val obd2Repository = remember { Obd2Repository(context.applicationContext) }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
@@ -354,6 +354,11 @@ fun ClearGpsApp(
     }
     var mapSourceMode by remember {
         mutableStateOf(MapSourceMode.values().firstOrNull { it.key == prefs.getString(ClearGpsPreferences.KEY_MAP_SOURCE, "online") } ?: MapSourceMode.ONLINE)
+    }
+    var esriApiKeyConfigured by remember { mutableStateOf(EsriApiKeyStore.hasKey(context)) }
+    var esriApiKeyInput by remember { mutableStateOf("") }
+    var esriApiKeyMessage by remember {
+        mutableStateOf(if (EsriApiKeyStore.hasKey(context)) "API-ключ Esri сохранён в зашифрованном хранилище." else "Для спутника Esri нужен API-ключ.")
     }
     val panelFraction = remember { Animatable(0.46f) }
     var panelVisible by remember { mutableStateOf(true) }
@@ -1524,6 +1529,26 @@ fun ClearGpsApp(
             }
         }
         openCellIdLookupJob = queryJob
+    }
+
+    fun saveEsriApiKey() {
+        val saved = EsriApiKeyStore.save(context, esriApiKeyInput)
+        if (saved) {
+            esriApiKeyConfigured = true
+            esriApiKeyInput = ""
+            esriApiKeyMessage = "API-ключ Esri зашифрован Android Keystore и сохранён локально."
+            mapController.setEsriApiKey(EsriApiKeyStore.read(context))
+        } else {
+            esriApiKeyMessage = "Не удалось сохранить ключ. Проверь формат API-ключа и доступность Android Keystore."
+        }
+    }
+
+    fun forgetEsriApiKey() {
+        EsriApiKeyStore.clear(context)
+        esriApiKeyConfigured = false
+        esriApiKeyInput = ""
+        esriApiKeyMessage = "API-ключ Esri удалён. Спутниковые тайлы не загружаются."
+        mapController.setEsriApiKey(null)
     }
 
     fun saveOpenCellIdApiKey() {
@@ -2973,6 +2998,9 @@ fun ClearGpsApp(
     LaunchedEffect(mapIsDark) {
         mapController.setDarkMode(mapIsDark)
     }
+    LaunchedEffect(esriApiKeyConfigured) {
+        mapController.setEsriApiKey(EsriApiKeyStore.read(context))
+    }
     LaunchedEffect(mapSourceMode) {
         mapController.setBaseMapMode(
             offline = mapSourceMode == MapSourceMode.OFFLINE,
@@ -4138,6 +4166,12 @@ fun ClearGpsApp(
                                     wifiSsidBlacklist = wifiSsidBlacklist,
                                     manualFallbackEnabled = manualFallbackEnabled,
                                     mapSource = mapSourceMode, scanIntervalSeconds = scanIntervalSeconds, adaptiveScan = adaptiveScan,
+                                    esriApiKeyConfigured = esriApiKeyConfigured,
+                                    esriApiKeyInput = esriApiKeyInput,
+                                    esriApiKeyMessage = esriApiKeyMessage,
+                                    onEsriApiKeyInput = { esriApiKeyInput = it },
+                                    onSaveEsriApiKey = { saveEsriApiKey() },
+                                    onForgetEsriApiKey = { forgetEsriApiKey() },
                                     batteryProfile = batteryProfile,
                                     powerSavingEnabled = powerSavingEnabled,
                                     lowBatteryThresholdPercent = lowBatteryThresholdPercent,
@@ -8569,7 +8603,10 @@ private fun SettingsScreen(
     onBeaconDbEnabled: (Boolean) -> Unit,
     onDetailedLogging: (Boolean) -> Unit, onDiagnosticLogMaxKb: (Int) -> Unit,
     onViewDiagnosticLogs: () -> Unit, onClearDiagnosticLogs: () -> Unit,
-    mapSource: MapSourceMode, scanIntervalSeconds: Int, adaptiveScan: Boolean, batteryProfile: BatteryProfile,
+    mapSource: MapSourceMode,
+    esriApiKeyConfigured: Boolean, esriApiKeyInput: String, esriApiKeyMessage: String,
+    onEsriApiKeyInput: (String) -> Unit, onSaveEsriApiKey: () -> Unit, onForgetEsriApiKey: () -> Unit,
+    scanIntervalSeconds: Int, adaptiveScan: Boolean, batteryProfile: BatteryProfile,
     powerSavingEnabled: Boolean, lowBatteryThresholdPercent: Int,
     publishLowAccuracy: Boolean, onPublishLowAccuracy: (Boolean) -> Unit,
     onMode: (PositionMode) -> Unit, onMapTheme: (MapThemeMode) -> Unit, onMapSource: (MapSourceMode) -> Unit,
@@ -8617,7 +8654,8 @@ private fun SettingsScreen(
             Triple("Режим положения", "авто gps радио геолокация источник координат", "position"),
             Triple("GPS only", "спутники gnss точность", "position"),
             Triple("Радио only", "соты wifi bluetooth без gps", "position"),
-            Triple("Источник карты", "онлайн офлайн тайлы openfreemap", "map"),
+            Triple("Источник карты", "онлайн офлайн тайлы openfreemap спутник esri api ключ", "map"),
+            Triple("API-ключ Esri", "спутниковые снимки гибрид карта токен", "map"),
             Triple("Тема карты", "светлая темная системная оформление", "map"),
             Triple("Wi-Fi сканирование", "вайфай bssid rssi беспроводная сеть", "radio"),
             Triple("Мобильные соты", "gsm wcdma lte nr 4g 5g сотовая связь", "radio"),
@@ -8972,8 +9010,8 @@ private fun SettingsScreen(
                                 Text(
                                     when (item) {
                                         MapSourceMode.ONLINE -> "Схема OpenFreeMap; сервер тайлов видит IP и область карты."
-                                        MapSourceMode.SATELLITE -> "Спутниковые снимки Esri без подписей; нужен интернет."
-                                        MapSourceMode.HYBRID -> "Спутник Esri с дорогами и подписями; нужны онлайн-тайлы."
+                                        MapSourceMode.SATELLITE -> "Спутниковые снимки Esri без подписей; нужны интернет и API-ключ."
+                                        MapSourceMode.HYBRID -> "Спутник Esri с дорогами и подписями; нужны интернет и API-ключ."
                                         MapSourceMode.OFFLINE -> "Без внешних тайлов: фон пустой, локальные точки остаются видны."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
@@ -8981,6 +9019,37 @@ private fun SettingsScreen(
                                 )
                             }
                             RadioButton(selected = mapSource == item, onClick = { onMapSource(item) })
+                        }
+                    }
+                    if (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) {
+                        Divider(color = colors.outlineVariant)
+                        Text("API-ключ Esri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (esriApiKeyConfigured) "Ключ сохранён локально в зашифрованном виде. Повторный ввод не нужен."
+                            else "Введи API-ключ Esri Developer, чтобы загрузить спутниковые тайлы.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = esriApiKeyInput,
+                            onValueChange = onEsriApiKeyInput,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Esri API key") },
+                            placeholder = { Text("Вставь API-ключ") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        Text(esriApiKeyMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onSaveEsriApiKey,
+                                enabled = esriApiKeyInput.isNotBlank(),
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (esriApiKeyConfigured) "Заменить ключ" else "Сохранить ключ") }
+                            if (esriApiKeyConfigured) {
+                                OutlinedButton(onClick = onForgetEsriApiKey) { Text("Удалить") }
+                            }
                         }
                     }
                     Divider(color = colors.outlineVariant)
