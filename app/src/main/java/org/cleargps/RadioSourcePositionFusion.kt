@@ -303,13 +303,6 @@ internal object OpenCellIdPositionEstimator {
         )
     }
 
-    private fun normalizeLongitude(value: Double): Double {
-        var normalized = value
-        while (normalized > 180.0) normalized -= 360.0
-        while (normalized < -180.0) normalized += 360.0
-        return normalized
-    }
-
     private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)
@@ -441,6 +434,13 @@ internal object RadioPositionFusion {
         val norm = sqrt(x * x + y * y + z * z)
         if (!norm.isFinite() || norm < 1e-12) return null
         return Math.toDegrees(atan2(z, sqrt(x * x + y * y))) to Math.toDegrees(atan2(y, x))
+    }
+
+    private fun normalizeLongitude(value: Double): Double {
+        var normalized = value
+        while (normalized > 180.0) normalized -= 360.0
+        while (normalized < -180.0) normalized += 360.0
+        return normalized
     }
 
     private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
