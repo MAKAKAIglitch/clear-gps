@@ -188,7 +188,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class AppTab { HOME, MAP, POINTS, ZONES, OBD2, SETTINGS }
+private enum class AppTab { HOME, MAP, POINTS, ZONES, CAR, SETTINGS }
+internal enum class CarSubTab { ANDROID_AUTO, OBD2 }
 private enum class PointsView { POINTS, HISTORY, SOURCES, REFINEMENT }
 private const val RADIO_POINT_LIST_LIMIT = 5_000
 private const val KEY_DATABASE_POINT_SORT_FIELD = "database_point_sort_field"
@@ -212,11 +213,17 @@ private enum class PositionMode(
     val key: String,
     val title: String,
     val usesRadio: Boolean = false,
-    val gpsOnly: Boolean = false
+    val gpsOnly: Boolean = false,
+    val usesGps: Boolean = true,
+    val usesAndroidAuto: Boolean = false
 ) {
-    AUTO("auto", "Авто"),
-    GPS_ONLY("gps", "GPS", gpsOnly = true),
-    RADIO_ONLY("radio", "Только радио", usesRadio = true)
+    AUTO("auto", "GPS + радио"),
+    GPS_ONLY("gps", "Только GPS", gpsOnly = true),
+    RADIO_ONLY("radio", "Только радио", usesRadio = true, usesGps = false),
+    ANDROID_AUTO_ONLY("android_auto", "Только Android Auto", usesGps = false, usesAndroidAuto = true),
+    ANDROID_AUTO_RADIO("android_auto_radio", "Android Auto + радио", usesRadio = true, usesGps = false, usesAndroidAuto = true),
+    ANDROID_AUTO_GPS("android_auto_gps", "GPS + Android Auto", usesGps = true, usesAndroidAuto = true),
+    AUTO_ALL("auto_all", "Авто · все источники", usesRadio = true, usesGps = true, usesAndroidAuto = true)
 }
 
 private fun loadPositionMode(prefs: android.content.SharedPreferences): PositionMode {
@@ -405,6 +412,8 @@ fun ClearGpsApp(
     var draftZone by remember { mutableStateOf(emptyList<ZonePoint>()) }
     var mapTapMode by remember { mutableStateOf(MapTapMode.NONE) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
+    var selectedCarSubTab by remember { mutableStateOf(CarSubTab.ANDROID_AUTO) }
+    var vehicleLocationState by remember { mutableStateOf(VehicleLocationRepository.state.value) }
     var obd2Adapters by remember { mutableStateOf(emptyList<Obd2Adapter>()) }
     var selectedObd2Address by remember {
         mutableStateOf(prefs.getString(Obd2SharedState.KEY_ADAPTER_ADDRESS, "").orEmpty())
@@ -2240,8 +2249,8 @@ fun ClearGpsApp(
         }
     }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == AppTab.OBD2) refreshPairedObdAdapters()
+    LaunchedEffect(selectedTab, selectedCarSubTab) {
+        if (selectedTab == AppTab.CAR && selectedCarSubTab == CarSubTab.OBD2) refreshPairedObdAdapters()
     }
 
     fun scheduleObdReconnect() {
@@ -2787,14 +2796,14 @@ fun ClearGpsApp(
         source = riskEventSource
     )
     val validLive = liveLocation?.takeIf { System.currentTimeMillis() - it.time in 0..maxLiveAgeMillis }
-    val activeLocation = when (positionMode) {
-        PositionMode.GPS_ONLY ->
-            validLive?.takeIf { it.provider.equals(LocationManager.GPS_PROVIDER, true) && !gpsCoordinateHeld }
-        PositionMode.AUTO -> validLive?.takeIf {
-            !it.provider.equals(LocationManager.GPS_PROVIDER, true) || !gpsCoordinateHeld
-        }
-        PositionMode.RADIO_ONLY -> null
+    val activeLocation = if (positionMode.usesGps) validLive?.takeIf {
+        !it.provider.equals(LocationManager.GPS_PROVIDER, true) || !gpsCoordinateHeld
+    } else null
+    val freshVehicleFix = vehicleLocationState.fix?.takeIf {
+        System.currentTimeMillis() - it.receivedAtMillis in 0..5_000L
     }
+    val vehicleCoordinate = freshVehicleFix?.let { MapCoordinate(it.latitude, it.longitude) }
+    val vehicleAccuracy = freshVehicleFix?.accuracyMeters
     val measuredCoordinate = activeLocation?.let { MapCoordinate(it.latitude, it.longitude) }
     val estimatedRadioCoordinate = currentRadioEstimate?.let { MapCoordinate(it.latitude, it.longitude) }
     // Prefer the service's exact published fix when available; otherwise show the latest
@@ -2828,26 +2837,27 @@ fun ClearGpsApp(
             nowElapsedRealtimeNanos = fusionNowElapsedRealtimeNanos
         )
     } else null
-    val primaryCoordinate = when (positionMode) {
-        PositionMode.GPS_ONLY -> predictedGpsPosition?.coordinate ?: measuredCoordinate
-        PositionMode.AUTO -> predictedGpsPosition?.coordinate ?: measuredCoordinate ?: radioCoordinate
-        PositionMode.RADIO_ONLY -> radioCoordinate
+    val gpsCoordinate = predictedGpsPosition?.coordinate ?: measuredCoordinate
+    val gpsAccuracy = predictedGpsPosition?.accuracyMeters ?: activeLocation?.takeIf { it.hasAccuracy() }?.accuracy?.toDouble()
+    fun bestAvailable(vararg candidates: Pair<MapCoordinate?, Double?>): Pair<MapCoordinate?, Double?> =
+        candidates.filter { it.first != null }.minByOrNull { it.second?.takeIf { a -> a.isFinite() && a > 0.0 } ?: Double.MAX_VALUE } ?: (null to null)
+    val selectedPosition = when (positionMode) {
+        PositionMode.GPS_ONLY -> gpsCoordinate to gpsAccuracy
+        PositionMode.RADIO_ONLY -> radioCoordinate to radioAccuracy
+        PositionMode.AUTO -> gpsCoordinate?.let { it to gpsAccuracy } ?: (radioCoordinate to radioAccuracy)
+        PositionMode.ANDROID_AUTO_ONLY -> vehicleCoordinate to vehicleAccuracy
+        PositionMode.ANDROID_AUTO_RADIO -> bestAvailable(vehicleCoordinate to vehicleAccuracy, radioCoordinate to radioAccuracy)
+        PositionMode.ANDROID_AUTO_GPS -> bestAvailable(vehicleCoordinate to vehicleAccuracy, gpsCoordinate to gpsAccuracy)
+        PositionMode.AUTO_ALL -> bestAvailable(gpsCoordinate to gpsAccuracy, vehicleCoordinate to vehicleAccuracy, radioCoordinate to radioAccuracy)
     }
-    val primaryAccuracy = when {
-        predictedGpsPosition != null -> predictedGpsPosition.accuracyMeters
-        activeLocation?.hasAccuracy() == true -> activeLocation.accuracy.toDouble()
-        radioCoordinate != null && (positionMode.usesRadio ||
-            (positionMode == PositionMode.AUTO && measuredCoordinate == null)) -> radioAccuracy
-        else -> null
-    }
+    val primaryCoordinate = selectedPosition.first
+    val primaryAccuracy = selectedPosition.second
     val displayCoordinate = when {
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockCoordinate
-        positionMode.usesRadio -> radioCoordinate
         else -> primaryCoordinate ?: manualAnchor?.let { MapCoordinate(it.latitude, it.longitude) }
     }
     val displayAccuracy = when {
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockAccuracy ?: primaryAccuracy
-        positionMode.usesRadio -> radioAccuracy
         else -> primaryAccuracy
     }
     val radioEstimateAgeMillis = currentRadioEstimate?.let { System.currentTimeMillis() - it.updatedAt } ?: Long.MAX_VALUE
@@ -2886,12 +2896,7 @@ fun ClearGpsApp(
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockCoordinate
         else -> predictedGpsPosition?.coordinate ?: measuredCoordinate
     }
-    val mapPrimaryAccuracy = when {
-        mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld -> publishedMockAccuracy ?: primaryAccuracy
-        predictedGpsPosition != null -> predictedGpsPosition.accuracyMeters
-        activeLocation?.hasAccuracy() == true -> activeLocation.accuracy.toDouble()
-        else -> null
-    }
+    val mapPrimaryAccuracy = if (mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld) publishedMockAccuracy ?: primaryAccuracy else primaryAccuracy
 
     fun centerMapOnCurrentPosition() {
         val shouldRefreshRadio = ForegroundRadioPositionSearchPolicy.shouldRefreshMapCenter(
@@ -3015,6 +3020,12 @@ fun ClearGpsApp(
     }
     LaunchedEffect(mapPrimaryCoordinate, mapPrimaryAccuracy) {
         mapController.updatePrimary(mapPrimaryCoordinate, mapPrimaryAccuracy)
+    }
+    LaunchedEffect(Unit) {
+        VehicleLocationRepository.state.collect { state ->
+            vehicleLocationState = state
+            mapController.updateVehicleLocation(state.fix?.let { MapCoordinate(it.latitude, it.longitude) }, state.fix?.accuracyMeters)
+        }
     }
     LaunchedEffect(radioCoordinate, radioAccuracy) {
         mapController.updateCalculatedLocation(radioCoordinate, radioAccuracy)
@@ -3533,7 +3544,7 @@ fun ClearGpsApp(
                                     gnssLiveSnapshot = gnssLiveSnapshot,
                                     onMode = { requestedMode -> selectPositionMode(requestedMode) },
                                     obd2Connected = obd2Connected,
-                                    onOpenObd2 = { navigateToTab(AppTab.OBD2) },
+                                    onOpenObd2 = { navigateToTab(AppTab.CAR) },
                                     onFixToggle = { if (monitorEnabled && mockEnabled) stopFix() else runFix() },
                                     onScan = { startScan(recording) },
                                     onManualAnchor = {
@@ -4059,7 +4070,11 @@ fun ClearGpsApp(
                                         mapController.updateZones(zones, draftZone)
                                     }
                                 )
-                                AppTab.OBD2 -> Obd2Screen(
+                                AppTab.CAR -> CarScreen(
+                                    selectedTab = selectedCarSubTab,
+                                    onTabSelected = { selectedCarSubTab = it },
+                                    androidAutoContent = { AndroidAutoPhonePanel() },
+                                    obd2Content = { Obd2Screen(
                                     adapters = obd2Adapters,
                                     selectedAddress = selectedObd2Address,
                                     connected = obd2Connected,
@@ -4142,6 +4157,7 @@ fun ClearGpsApp(
                                             obd2Status = "Не удалось открыть системные настройки Bluetooth. Пробуем резервный вариант: позиционирование продолжается по выбранному GPS/радио источнику."
                                         }
                                     }
+                                ) }
                                 )
                                 AppTab.SETTINGS -> SettingsScreen(
                                     hapticsEnabled = hapticsEnabled,
@@ -4397,8 +4413,8 @@ fun ClearGpsApp(
                                 icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text("База", maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
                                 icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text("Зоны", maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.OBD2, onClick = { navigateToTab(AppTab.OBD2) },
-                                icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("OBD-II", maxLines = 1) })
+                            NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
+                                icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("Автомобиль", maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
                                 icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Настройки", maxLines = 1) })
                         }
@@ -4449,8 +4465,8 @@ fun ClearGpsApp(
                         icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text("База", maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
                         icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text("Зоны", maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.OBD2, onClick = { navigateToTab(AppTab.OBD2) },
-                        icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("OBD-II", maxLines = 1) })
+                    NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
+                        icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("Автомобиль", maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
                         icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Настройки", maxLines = 1) })
                 }
@@ -5767,13 +5783,10 @@ private fun MapHomeScreen(
     val colors = MaterialTheme.colorScheme
     var showDetails by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
-    var pendingUseGps by remember { mutableStateOf(true) }
-    var pendingUseRadio by remember { mutableStateOf(true) }
-    val sourceLabel = when (mode) {
-        PositionMode.AUTO -> "GPS + радио"
-        PositionMode.GPS_ONLY -> "Только GPS"
-        PositionMode.RADIO_ONLY -> "Только радио"
-    }
+    var pendingUseGps by remember { mutableStateOf(mode.usesGps) }
+    var pendingUseRadio by remember { mutableStateOf(mode.usesRadio) }
+    var pendingUseAndroidAuto by remember { mutableStateOf(mode.usesAndroidAuto) }
+    val sourceLabel = mode.title
 
     val gpsWaitHint = if (mode.gpsOnly && monitorEnabled && !mockOutputActive) {
         gpsFixStatusHint(serviceStatus)
@@ -5781,9 +5794,13 @@ private fun MapHomeScreen(
 
     fun applyPendingSourceSelection() {
         val selectedMode = when {
+            pendingUseGps && pendingUseRadio && pendingUseAndroidAuto -> PositionMode.AUTO_ALL
             pendingUseGps && pendingUseRadio -> PositionMode.AUTO
+            pendingUseGps && pendingUseAndroidAuto -> PositionMode.ANDROID_AUTO_GPS
+            pendingUseRadio && pendingUseAndroidAuto -> PositionMode.ANDROID_AUTO_RADIO
             pendingUseGps -> PositionMode.GPS_ONLY
             pendingUseRadio -> PositionMode.RADIO_ONLY
+            pendingUseAndroidAuto -> PositionMode.ANDROID_AUTO_ONLY
             else -> mode
         }
         if (selectedMode != mode) onMode(selectedMode)
@@ -5862,7 +5879,10 @@ private fun MapHomeScreen(
                 } else {
                     Text(
                         when (mode) {
-                            PositionMode.RADIO_ONLY -> "Нет совпадений в локальной базе"
+                            PositionMode.RADIO_ONLY, PositionMode.ANDROID_AUTO_RADIO -> "Нет совпадений в локальной базе"
+                            PositionMode.ANDROID_AUTO_ONLY -> "Ожидание координат от Android Auto"
+                            PositionMode.ANDROID_AUTO_GPS -> "Ожидание GPS или Android Auto"
+                            PositionMode.AUTO_ALL -> "Ожидание доступных источников"
                             PositionMode.GPS_ONLY -> PositionPublicationPolicy.gpsCoordinateHoldReason(
                                 FilterState.values().firstOrNull { it.name == filterState } ?: FilterState.WAITING,
                                 riskScore,
@@ -5924,8 +5944,9 @@ private fun MapHomeScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable {
-                    pendingUseGps = mode != PositionMode.RADIO_ONLY
-                    pendingUseRadio = mode != PositionMode.GPS_ONLY
+                    pendingUseGps = mode.usesGps
+                    pendingUseRadio = mode.usesRadio
+                    pendingUseAndroidAuto = mode.usesAndroidAuto
                     sourceMenuExpanded = true
                 }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -5984,13 +6005,14 @@ private fun MapHomeScreen(
                         onClick = {
                             pendingUseGps = true
                             pendingUseRadio = true
+                            pendingUseAndroidAuto = true
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Icon(Icons.Outlined.CheckCircle, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Включить GPS и радио")
+                        Text("Включить все источники")
                     }
 
                     Text("ИСТОЧНИКИ КООРДИНАТ", style = MaterialTheme.typography.labelLarge, color = colors.primary)
@@ -6004,6 +6026,14 @@ private fun MapHomeScreen(
                         onCheckedChange = { checked ->
                             if (checked || pendingUseRadio) pendingUseGps = checked
                         }
+                    )
+                    PositionSourceOption(
+                        title = "Android Auto",
+                        description = "Координаты автомобиля от Car Hardware API; на карте отдельная белая точка.",
+                        icon = Icons.Outlined.DirectionsCar,
+                        checked = pendingUseAndroidAuto,
+                        enabled = !pendingUseAndroidAuto || pendingUseGps || pendingUseRadio,
+                        onCheckedChange = { checked -> if (checked || pendingUseGps || pendingUseRadio) pendingUseAndroidAuto = checked }
                     )
                     PositionSourceOption(
                         title = "Локальная радиобаза",
@@ -8899,6 +8929,10 @@ private fun SettingsScreen(
                                     PositionMode.AUTO -> "Android location с резервом локальной радиобазы; свежая скорость OBD-II учитывается автоматически, когда доступна."
                                     PositionMode.GPS_ONLY -> "GPS — основной источник; при подключённом OBD-II свежая скорость помогает краткому прогнозу по достоверному GPS-курсу."
                                     PositionMode.RADIO_ONLY -> "Локальная радиобаза; OBD-II может адаптировать частоту сканирования, но без курса не определяет координаты. GPS не запрашивается."
+                                    PositionMode.ANDROID_AUTO_ONLY -> "Только координаты автомобиля из Android Auto."
+                                    PositionMode.ANDROID_AUTO_RADIO -> "Android Auto и локальная радиобаза; выбирается источник с лучшей оценкой качества."
+                                    PositionMode.ANDROID_AUTO_GPS -> "GPS и координаты автомобиля; выбирается более точный свежий источник."
+                                    PositionMode.AUTO_ALL -> "GPS, Android Auto и радио; выбирается наиболее надёжная свежая оценка."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
@@ -9655,7 +9689,7 @@ private fun HeaderCard(
                         AppTab.MAP -> "Карта · слои и точки"
                         AppTab.POINTS -> "Радиоточки и история"
                         AppTab.ZONES -> "Зоны аномалий"
-                        AppTab.OBD2 -> "Автопараметры · только чтение"
+                        AppTab.CAR -> "Android Auto · OBD2"
                         AppTab.SETTINGS -> "Источники и приватность"
                     }, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }

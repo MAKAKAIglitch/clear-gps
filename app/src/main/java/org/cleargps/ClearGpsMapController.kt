@@ -44,6 +44,8 @@ class ClearGpsMapController {
     private var map: MapLibreMap? = null
     private var mapClickListener: MapLibreMap.OnMapClickListener? = null
     private var locationSource: GeoJsonSource? = null
+    private var vehicleLocationSource: GeoJsonSource? = null
+    private var vehicleAccuracySource: GeoJsonSource? = null
     private var calculatedLocationSource: GeoJsonSource? = null
     private var calculatedAccuracySource: GeoJsonSource? = null
     private var accuracySource: GeoJsonSource? = null
@@ -69,6 +71,8 @@ class ClearGpsMapController {
     private var beaconDbCoordinate: MapCoordinate? = null
     private var openCellIdCoordinates: List<MapCoordinate> = emptyList()
     private var primaryLocation: MapCoordinate? = null
+    private var vehicleLocation: MapCoordinate? = null
+    private var vehicleAccuracyMeters: Double? = null
     private var calculatedLocation: MapCoordinate? = null
     /** Radio-estimate position and uncertainty currently displayed by the map animator. */
     private var displayedCalculatedLocation: MapCoordinate? = null
@@ -351,6 +355,8 @@ class ClearGpsMapController {
         onZoneTap = null
         onCellSiteTap = null
         locationSource = null
+        vehicleLocationSource = null
+        vehicleAccuracySource = null
         calculatedLocationSource = null
         calculatedAccuracySource = null
         accuracySource = null
@@ -578,6 +584,12 @@ class ClearGpsMapController {
         val target = map?.cameraPosition?.target ?: return null
         val coordinate = MapCoordinate(target.latitude, target.longitude)
         return coordinate.takeIf(::isValidCoordinate)
+    }
+
+    fun updateVehicleLocation(coordinate: MapCoordinate?, accuracyMeters: Double?) {
+        vehicleLocation = coordinate?.takeIf(::isValidCoordinate)
+        vehicleAccuracyMeters = if (vehicleLocation != null) accuracyMeters?.takeIf { it.isFinite() && it > 0.0 }?.coerceIn(1.0, MAX_ACCURACY_RADIUS_METERS) else null
+        renderVehicleLocation()
     }
 
     fun updatePrimary(location: Location?) {
@@ -1024,6 +1036,8 @@ class ClearGpsMapController {
     private fun installLayers(style: Style) {
         accuracySource = GeoJsonSource(ACCURACY_SOURCE, emptyCollection())
         locationSource = GeoJsonSource(LOCATION_SOURCE, emptyCollection())
+        vehicleLocationSource = GeoJsonSource(VEHICLE_LOCATION_SOURCE, emptyCollection())
+        vehicleAccuracySource = GeoJsonSource(VEHICLE_ACCURACY_SOURCE, emptyCollection())
         anchorSource = GeoJsonSource(ANCHOR_SOURCE, emptyCollection())
         calculatedLocationSource = GeoJsonSource(CALCULATED_SOURCE, emptyCollection())
         calculatedAccuracySource = GeoJsonSource(CALCULATED_ACCURACY_SOURCE, emptyCollection())
@@ -1048,7 +1062,7 @@ class ClearGpsMapController {
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
         cellSiteSectorsSource = GeoJsonSource(CELL_SITE_SECTORS_SOURCE, emptyCollection())
         openStreetMapStructuresSource = GeoJsonSource(OPENSTREETMAP_STRUCTURES_SOURCE, emptyCollection())
-        listOf(locationSource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
+        listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
             polygonSource, lineSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
             wifiPointsSource, cellPointsSource, blePointsSource, beaconDbSource, openCellIdSource,
@@ -1213,6 +1227,16 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#1A73E8"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)
         ))
+        style.addLayer(FillLayer(VEHICLE_ACCURACY_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.fillColor("#FFFFFF"), PropertyFactory.fillOpacity(0.10f)
+        ))
+        style.addLayer(LineLayer(VEHICLE_ACCURACY_OUTLINE_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.85f)
+        ))
+        style.addLayer(CircleLayer(VEHICLE_LOCATION_LAYER, VEHICLE_LOCATION_SOURCE).withProperties(
+            PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleStrokeColor("#202124"), PropertyFactory.circleStrokeWidth(2.2f)
+        ))
         // The radio estimate has its own geodesic uncertainty circle, coloured red to match
         // the calculated marker. It is drawn below the marker, not as a fixed-pixel halo.
         style.addLayer(FillLayer(CALCULATED_ACCURACY_LAYER, CALCULATED_ACCURACY_SOURCE).withProperties(
@@ -1231,6 +1255,7 @@ class ClearGpsMapController {
     private fun renderAll() {
         if (!mapReady) return
         renderPrimaryLayers()
+        renderVehicleLocation()
         renderCalculatedLocation()
         renderAnchor()
         renderZones()
@@ -1254,6 +1279,14 @@ class ClearGpsMapController {
         if (!mapReady) return
         val position = primaryLocation.takeIf { layerVisibility.showPositionCenters }
         locationSource?.setGeoJson(position?.let { pointCollection(it) } ?: emptyCollection())
+        map?.triggerRepaint()
+    }
+
+    private fun renderVehicleLocation() {
+        if (!mapReady) return
+        val position = vehicleLocation.takeIf { layerVisibility.showPositionCenters }
+        vehicleLocationSource?.setGeoJson(position?.let { pointCollection(it) } ?: emptyCollection())
+        vehicleAccuracySource?.setGeoJson(if (position != null) accuracyCollection(position, vehicleAccuracyMeters) else emptyCollection())
         map?.triggerRepaint()
     }
 
@@ -1521,6 +1554,8 @@ class ClearGpsMapController {
         private const val LIGHT_STYLE_URI = "https://tiles.openfreemap.org/styles/liberty"
         private const val DARK_STYLE_URI = "https://tiles.openfreemap.org/styles/dark"
         private const val LOCATION_SOURCE = "cleargps-location"
+        private const val VEHICLE_LOCATION_SOURCE = "cleargps-vehicle-location"
+        private const val VEHICLE_ACCURACY_SOURCE = "cleargps-vehicle-accuracy"
         private const val CALCULATED_SOURCE = "cleargps-calculated-location"
         private const val ACCURACY_SOURCE = "cleargps-accuracy"
         private const val ANCHOR_SOURCE = "cleargps-anchor"
@@ -1562,6 +1597,9 @@ class ClearGpsMapController {
         private const val MAX_OPEN_CELL_ID_MAP_POINTS = 2_000
         private const val LOCATION_HALO_LAYER = "cleargps-location-halo"
         private const val LOCATION_DOT_LAYER = "cleargps-location-dot"
+        private const val VEHICLE_LOCATION_LAYER = "cleargps-vehicle-location-dot"
+        private const val VEHICLE_ACCURACY_LAYER = "cleargps-vehicle-accuracy-area"
+        private const val VEHICLE_ACCURACY_OUTLINE_LAYER = "cleargps-vehicle-accuracy-outline"
         private const val CALCULATED_DOT_LAYER = "cleargps-calculated-location-dot"
         private const val ACCURACY_LAYER = "cleargps-accuracy-area"
         private const val ACCURACY_OUTLINE_LAYER = "cleargps-accuracy-outline"
