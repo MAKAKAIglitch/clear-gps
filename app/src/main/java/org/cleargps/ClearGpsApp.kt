@@ -4492,7 +4492,7 @@ fun ClearGpsApp(
                                             if (saved != null) {
                                                 pendingManualRadioSignal = null
                                                 refreshLocalUi()
-                                                openRadioPointDetails(saved.pointId)
+                                                openRadioPointDetails(saved)
                                                 Toast.makeText(context, "Эталонная точка сохранена в локальной базе.", Toast.LENGTH_SHORT).show()
                                             } else {
                                                 Toast.makeText(context, "Не удалось сохранить устройство в локальную базу.", Toast.LENGTH_LONG).show()
