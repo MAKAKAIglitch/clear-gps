@@ -56,6 +56,17 @@ internal object RadioAccuracyCalibration {
         return delta <= MAX_REFERENCE_TIME_DELTA_NANOS
     }
 
+    fun isFusionTimeAligned(
+        reference: RadioReference,
+        fusedEstimate: RadioEstimate,
+        sourceEstimates: List<RadioPositionFusion.SourceEstimate>
+    ): Boolean {
+        if (!isTimeAligned(reference, fusedEstimate)) return false
+        val contributors = sourceEstimates.filter { it.source in fusedEstimate.contributingSources }
+        return contributors.isNotEmpty() &&
+            contributors.all { isTimeAligned(reference, it.estimate) }
+    }
+
     fun conservativeErrorBoundMeters(estimate: RadioEstimate, reference: RadioReference): Double? {
         if (!isTimeAligned(reference, estimate)) return null
         val distance = distanceMeters(

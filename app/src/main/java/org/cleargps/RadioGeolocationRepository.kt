@@ -555,8 +555,15 @@ class RadioGeolocationRepository(private val context: Context) {
         if (radioDataAllowed && calibrationReference != null &&
             RadioAccuracyCalibration.isTrustedReference(calibrationReference)
         ) {
+            val fusionTrainingEstimate = rawCombinedEstimate?.takeIf {
+                RadioAccuracyCalibration.isFusionTimeAligned(
+                    calibrationReference, it, sourceEstimates
+                )
+            }
             val candidates = sourceEstimates.map { it.source to it.estimate } +
-                listOfNotNull(rawCombinedEstimate?.let { RadioAccuracyCalibration.FUSION_PROVIDER to it })
+                listOfNotNull(fusionTrainingEstimate?.let {
+                    RadioAccuracyCalibration.FUSION_PROVIDER to it
+                })
             val accepted = candidates.filter { (_, candidate) ->
                 RadioAccuracyCalibration.isTimeAligned(calibrationReference, candidate)
             }

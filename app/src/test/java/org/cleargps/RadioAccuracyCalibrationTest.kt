@@ -66,6 +66,20 @@ class RadioAccuracyCalibrationTest {
         assertEquals(20.0, RadioAccuracyCalibration.apply(20.0, null), 0.000001)
     }
 
+    @Test fun fusionTrainingRejectsAnyContributingSourceWithUnknownOrStaleTime() {
+        val fresh = estimate(timestamp = 10_500_000_000L)
+        val unknown = estimate(timestamp = null)
+        val fused = estimate().copy(contributingSources = setOf("local", "beacondb"))
+        val sources = listOf(
+            RadioPositionFusion.SourceEstimate("local", fresh, 1.0),
+            RadioPositionFusion.SourceEstimate("beacondb", unknown, 0.85)
+        )
+        assertFalse(RadioAccuracyCalibration.isFusionTimeAligned(reference(), fused, sources))
+        assertTrue(RadioAccuracyCalibration.isFusionTimeAligned(
+            reference(), fused.copy(contributingSources = setOf("local")), sources
+        ))
+    }
+
     @Test fun conservativeErrorBoundIncludesReferenceUncertainty() {
         val distance = RadioAccuracyCalibration.distanceMeters(52.0001, 13.0001, 52.0, 13.0)
         val bound = RadioAccuracyCalibration.conservativeErrorBoundMeters(estimate(), reference())
