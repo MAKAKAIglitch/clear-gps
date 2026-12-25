@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
+import android.net.wifi.ScanResult
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -62,7 +63,8 @@ private data class TimedRadioSignals(
     val signals: List<RadioSignal>,
     val ageMillis: Long?,
     val bleProtocols: Set<String> = emptySet(),
-    val bleDetails: List<String> = emptyList()
+    val bleDetails: List<String> = emptyList(),
+    val wifiScanResults: List<ScanResult> = emptyList()
 )
 
 private data class BleScanPayload(
@@ -123,7 +125,11 @@ private data class ScanSnapshot(
     val bleAgeMillis: Long?,
     val bleProtocols: Set<String>,
     val bleDetails: List<String>,
-    val collectedAtElapsedRealtimeNanos: Long
+    val collectedAtElapsedRealtimeNanos: Long,
+    val wifiRttEstimate: RadioEstimate? = null,
+    val wifiRttResponderCount: Int = 0,
+    val wifiRttLocatedResponderCount: Int = 0,
+    val wifiRttOneSidedDeviceSupported: Boolean? = null
 )
 
 class RadioGeolocationRepository(private val context: Context) {
@@ -201,6 +207,9 @@ class RadioGeolocationRepository(private val context: Context) {
         }
         val snapshotDurationMillis = ((System.nanoTime() - snapshotStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(context, "RADIO_SCAN", "Сбор радиосводки=" + snapshotDurationMillis + " мс; сигналов=" + snapshot.signals.size + " (Wi-Fi=" + snapshot.wifiCount + ", соты=" + snapshot.cellCount + ", BLE=" + snapshot.bleCount + "); ожидание свежего Wi-Fi=" + awaitFreshWifiScan)
+        if (snapshot.wifiRttResponderCount > 0 || snapshot.wifiRttEstimate != null) {
+            DiagnosticLogStore.log(context, "RADIO_WIFI_RTT", "RTT responders=" + snapshot.wifiRttResponderCount + ", координат LCI=" + snapshot.wifiRttLocatedResponderCount + ", оценка=" + (snapshot.wifiRttEstimate != null) + ", one-sided на устройстве=" + (snapshot.wifiRttOneSidedDeviceSupported?.toString() ?: "unknown"))
+        }
         val localSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_LOCAL_ENABLED, true)
         val beaconSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true)
         val openCellIdSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true)
@@ -424,6 +433,9 @@ class RadioGeolocationRepository(private val context: Context) {
             localEstimateWithFreshness?.let {
                 add(RadioPositionFusion.SourceEstimate("local", it, trustWeight = 1.0))
             }
+            snapshot.wifiRttEstimate?.let { rttEstimate ->
+                add(RadioPositionFusion.SourceEstimate("wifi-rtt-lci", rttEstimate, trustWeight = 0.9))
+            }
             selectedCellCatalogueEstimate?.let { (source, cellEstimate) ->
                 add(
                     RadioPositionFusion.SourceEstimate(
@@ -600,6 +612,7 @@ class RadioGeolocationRepository(private val context: Context) {
             context, "RADIO",
             "Сканирование завершено за " + totalScanDurationMillis + " мс: сбор=" + snapshotDurationMillis + " мс, локальная БД=" + localDbStageDurationMillis + " мс, OpenCellID=" + openCellIdDurationMillis + " мс, база вышек=" + localCellSiteDurationMillis + " мс, fusion=" + fusionDurationMillis + " мс, запись SQLite=" + recordDurationMillis + " мс; " +
             "Wi-Fi=${snapshot.wifiCount}, соты=${snapshot.cellCount}, BLE=${snapshot.bleCount}, " +
+                "Wi-Fi RTT responders=${snapshot.wifiRttResponderCount}, координат=${snapshot.wifiRttLocatedResponderCount}, " +
                 "Wi-Fi age=${snapshot.wifiAgeMillis?.div(1_000) ?: "unknown"}s, cell age=${snapshot.cellAgeMillis?.div(1_000) ?: "unknown"}s, " +
                 "BLE age=${snapshot.bleAgeMillis?.div(1_000) ?: "unknown"}s, " +
                 (estimate?.let { "оценка есть, источники=${it.contributingSources.joinToString("+")}, совпадений=${it.matchedCount}, точность≈${it.accuracyMeters.toInt()} м, конфликт=${it.sourceConflictDetected}" }
@@ -1383,7 +1396,11 @@ class RadioGeolocationRepository(private val context: Context) {
             bleAgeMillis = ble.ageMillis,
             bleProtocols = ble.bleProtocols,
             bleDetails = ble.bleDetails,
-            collectedAtElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            collectedAtElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(),
+            wifiRttEstimate = WifiRttPositioning.measure(applicationContext, wifi.wifiScanResults).estimate,
+            wifiRttResponderCount = WifiRttPositioning.lastSnapshot.responderCount,
+            wifiRttLocatedResponderCount = WifiRttPositioning.lastSnapshot.locatedResponderCount,
+            wifiRttOneSidedDeviceSupported = WifiRttPositioning.lastSnapshot.oneSidedDeviceSupported
         )
     }
 
@@ -1574,7 +1591,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     )
                 }
                 .toList()
-            TimedRadioSignals(signals, ageMillis)
+            TimedRadioSignals(signals, ageMillis, wifiScanResults = validResults)
         } catch (error: SecurityException) {
             DiagnosticLogStore.log(context, "RADIO_WIFI", "Чтение результатов Wi-Fi запрещено: ${error.message ?: "SecurityException"}", "ERROR")
             TimedRadioSignals(emptyList(), null)
