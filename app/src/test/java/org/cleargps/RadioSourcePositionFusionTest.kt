@@ -95,6 +95,21 @@ class RadioSourcePositionFusionTest {
     }
 
     @Test
+    fun multiplePreciseSourcesCanProduceAccuracyBelowFiftyMeters() {
+        val first = estimate(51.5, -0.1, 20.0, "first")
+        val second = estimate(51.5, -0.1, 30.0, "second")
+        val combined = RadioPositionFusion.combine(
+            listOf(
+                RadioPositionFusion.SourceEstimate("local", first, 1.0),
+                RadioPositionFusion.SourceEstimate("beacondb", second, 1.0)
+            )
+        )
+        assertNotNull(combined)
+        assertTrue(combined!!.accuracyMeters < 50.0)
+        assertEquals(kotlin.math.sqrt(1.0 / (1.0 / 400.0 + 1.0 / 900.0)), combined.accuracyMeters, 0.001)
+    }
+
+    @Test
     fun invalidCoordinatesAndWeightsAreIgnored() {
         val combined = RadioPositionFusion.combine(
             listOf(
