@@ -1174,7 +1174,7 @@ fun ClearGpsApp(
         val estimateCoordinate = currentRadioEstimate?.let {
             MapCoordinate(it.latitude, it.longitude)
         }
-        val coordinate = if (positionMode.usesRadio && mockOutputActive) {
+        val coordinate = if (riskEventSource.startsWith("LOCAL_RADIO") && mockOutputActive) {
             publishedMockCoordinate ?: estimateCoordinate
         } else {
             estimateCoordinate
@@ -9646,6 +9646,7 @@ private fun HeaderCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val statusLabel = when {
+        mode.usesRadio && mode.usesAndroidAuto -> "Android Auto + радио"
         mode.usesRadio -> "Только радио"
         !monitorEnabled -> "Мониторинг выключен"
         filterState == FilterState.WAITING.name -> "Ждёт координаты…"
@@ -9675,7 +9676,7 @@ private fun HeaderCard(
         else -> colors.onPrimaryContainer
     }
     // A persisted score is not current evidence when the monitor is stopped or GNSS is intentionally unused.
-    val riskAvailable = tab == AppTab.MAP && monitorEnabled && !mode.usesRadio &&
+    val riskAvailable = tab == AppTab.MAP && monitorEnabled && mode.usesGps &&
         filterState != FilterState.WAITING.name
     val visibleScore = riskScore.coerceIn(0, 100)
     val animatedRisk by animateFloatAsState(
@@ -9737,7 +9738,10 @@ private fun HeaderCard(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (riskAvailable) "Уровень риска" else if (mode.usesRadio) "Риск GNSS недоступен в режиме «Только радио»" else "Нет свежей оценки риска",
+                                if (riskAvailable) "Уровень риска"
+                                else if (mode.usesAndroidAuto && mode.usesRadio) "Риск GNSS недоступен: GPS не выбран"
+                                else if (!mode.usesGps) "Риск GNSS недоступен: GPS не выбран"
+                                else "Нет свежей оценки риска",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant,
