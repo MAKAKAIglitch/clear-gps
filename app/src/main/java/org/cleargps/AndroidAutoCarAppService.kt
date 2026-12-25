@@ -83,7 +83,7 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
         }
         try {
             sensors = carContext.getCarService(CarHardwareManager::class.java).carSensors
-            sensors?.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_NORMAL, carContext.mainExecutor, locationListener)
+            sensors?.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_NORMAL, ContextCompat.getMainExecutor(carContext), locationListener)
             listening = true
             VehicleLocationRepository.setStatus("Подключено к Android Auto · ожидание координат")
         } catch (error: Exception) {
