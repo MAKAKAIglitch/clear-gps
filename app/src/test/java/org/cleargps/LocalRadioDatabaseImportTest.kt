@@ -265,6 +265,12 @@ class LocalRadioDatabaseImportTest {
         assertEquals(1, countRows(
             "radio_points", "radio_type = ? AND identifier = ?", "cell", canonicalId
         ))
+        assertEquals(canonicalId, canonicalRadioIdentifier("lte:250:02:36820:176395327"))
+        assertEquals(canonicalId, database.findPoint("cell", "lte:250:02:36820:176395327")?.identifier)
+        assertEquals(
+            "nr:250123:36820:176395327",
+            canonicalRadioIdentifier("nr:250:123:36820:176395327")
+        )
         assertEquals(2, countRows(
             "radio_observations", "radio_type = ? AND identifier = ?", "cell", canonicalId
         ))

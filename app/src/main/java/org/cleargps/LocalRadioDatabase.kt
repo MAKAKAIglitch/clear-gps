@@ -483,6 +483,19 @@ internal data class RadioPositionEvaluation(
  */
 internal fun canonicalRadioIdentifier(value: String): String {
     val normalized = value.trim().lowercase(Locale.ROOT)
+    val cellParts = normalized.split(':')
+    if (cellParts.size == 5 &&
+        cellParts[0] in setOf("gsm", "wcdma", "lte", "nr") &&
+        cellParts[1].matches(Regex("^[0-9]{3}$")) &&
+        cellParts[2].matches(Regex("^[0-9]{2,3}$")) &&
+        cellParts[3].matches(Regex("^[0-9]+$")) &&
+        cellParts[4].matches(Regex("^[0-9]+$"))
+    ) {
+        // Android emits RAT:MCC:MNC:TAC/CID; imports store RAT:PLMN:TAC/CID.
+        // Keep MNC as text so a leading zero and three-digit MNCs remain significant.
+        return cellParts[0] + ":" + cellParts[1] + cellParts[2] + ":" +
+            cellParts[3].toLongOrNull() + ":" + cellParts[4].toLongOrNull()
+    }
     val compact = normalized.filterNot { it == ':' || it == '-' || it == '.' }
     val hexOnly = normalized.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '-' || it == '.' }
     return if (hexOnly && compact.length == 12 && compact.all { it in '0'..'9' || it in 'a'..'f' }) {
