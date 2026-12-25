@@ -132,6 +132,47 @@ internal object RadioFixReliability {
             driftMetersPerSecond = BLE_STALE_DRIFT_METERS_PER_SECOND
         )
 
+    /**
+     * Adds age uncertainty only for radio types that actually contributed to this estimate.
+     * The per-type penalties are weighted by the share of matched identifiers, so unrelated
+     * cached networks cannot inflate a fix and multiple radio types do not each receive full
+     * credit for the same handset displacement.
+     */
+    fun contributingAgePenaltyMeters(
+        matchedRadioTypes: Set<String>,
+        matchedRadioIdentifiers: Set<String>,
+        matchedCount: Int,
+        wifiAgeMillis: Long?,
+        cellAgeMillis: Long?,
+        bleAgeMillis: Long?
+    ): Double {
+        val counts = matchedRadioTypes.associateWith { type ->
+            matchedRadioIdentifiers.count { it.startsWith("$type|") }
+                .takeIf { it > 0 } ?: 1
+        }
+        val totalMatched = counts.values.sum().coerceAtLeast(matchedCount.coerceAtLeast(1))
+        return counts.entries.sumOf { (type, count) ->
+            when (type) {
+                "wifi" -> wifiAgePenaltyMeters(wifiAgeMillis, count, totalMatched)
+                "cell" -> cellAgePenaltyMeters(cellAgeMillis, count, totalMatched)
+                "ble" -> bleAgePenaltyMeters(bleAgeMillis, count, totalMatched)
+                else -> 0.0
+            }
+        }
+    }
+
+    /** Oldest cache age among radio types that actually contributed to the estimate. */
+    fun oldestContributingAgeMillis(
+        matchedRadioTypes: Set<String>,
+        wifiAgeMillis: Long?,
+        cellAgeMillis: Long?,
+        bleAgeMillis: Long?
+    ): Long? = listOfNotNull(
+        wifiAgeMillis?.takeIf { "wifi" in matchedRadioTypes },
+        cellAgeMillis?.takeIf { "cell" in matchedRadioTypes },
+        bleAgeMillis?.takeIf { "ble" in matchedRadioTypes }
+    ).maxOrNull()?.coerceAtLeast(0L)
+
     private fun cachedRadioAgePenaltyMeters(
         ageMillis: Long?,
         cachedSignalCount: Int,
