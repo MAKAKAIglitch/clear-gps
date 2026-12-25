@@ -927,8 +927,7 @@ fun ClearGpsApp(
         pendingManualRadioSignal = signal
         manualRadioAccuracyText = "25"
         navigateToTab(AppTab.MAP)
-        val initial = displayCoordinate
-            ?: liveLocation?.let { MapCoordinate(it.latitude, it.longitude) }
+        val initial = liveLocation?.let { MapCoordinate(it.latitude, it.longitude) }
             ?: manualAnchor?.let { MapCoordinate(it.latitude, it.longitude) }
         if (initial != null) scope.launch {
             delay(300)
