@@ -56,7 +56,7 @@ class RadioAccuracyCalibrationTest {
     @Test fun modelUsesSixtyEighthPercentileAndCorrectsPredictedRadius() {
         val samples = (0 until 40).map {
             RadioAccuracyCalibration.Sample(
-                20.0, if (it == 39) 100.0 else 40.0, "cell-" + (it % 8), it + 1L
+                20.0, if (it >= 32) 100.0 else 40.0, "cell-" + (it % 8), it + 1L
             )
         }
         val model = RadioAccuracyCalibration.buildModel("wifi-rtt-lci", samples)
