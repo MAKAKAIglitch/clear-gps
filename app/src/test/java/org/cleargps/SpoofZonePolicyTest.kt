@@ -110,8 +110,8 @@ class SpoofZonePolicyTest {
     fun latitudePrefilterUsesBinarySearchAndKeepsOnlyNearbyLatitudeRows() {
         val airports = listOf(
             airport.copy(ident = "SOUTH", latitude = 45.0),
-            airport.copy(ident = "NEAR-SOUTH", latitude = 46.20),
-            airport.copy(ident = "NEAR-NORTH", latitude = 46.27),
+            airport.copy(ident = "NEAR-SOUTH", latitude = 46.23),
+            airport.copy(ident = "NEAR-NORTH", latitude = 46.25),
             airport.copy(ident = "NORTH", latitude = 47.0)
         ).sortedBy { it.latitude }
 
