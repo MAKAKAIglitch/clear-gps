@@ -2430,15 +2430,15 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
         val nonWifiAnchorEstimate = estimateRadioAnchorPosition(nonWifiMatches, now)
         val anchorEstimate = if (bleCentroidEstimate != null) {
-            RadioSourcePositionFusion.combine(
+            RadioPositionFusion.combine(
                 listOfNotNull(
                     wifiAnchorEstimate?.let {
-                        RadioSourcePositionFusion.SourceEstimate("wifi-band-centroid", it, 0.9)
+                        RadioPositionFusion.SourceEstimate("wifi-band-centroid", it, 0.9)
                     },
                     nonWifiAnchorEstimate?.let {
-                        RadioSourcePositionFusion.SourceEstimate("radio-anchor", it, 0.8)
+                        RadioPositionFusion.SourceEstimate("radio-anchor", it, 0.8)
                     },
-                    RadioSourcePositionFusion.SourceEstimate(
+                    RadioPositionFusion.SourceEstimate(
                         BleBeaconCentroidProfile.PROFILE_ID,
                         bleCentroidEstimate,
                         1.0
