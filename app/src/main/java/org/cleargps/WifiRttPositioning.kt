@@ -52,6 +52,10 @@ internal object WifiRttPositioning {
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return publish(WifiRttSnapshot(message = "fine-location-permission-missing"))
         }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            return publish(WifiRttSnapshot(message = "nearby-wifi-devices-permission-missing"))
+        }
         val manager = context.getSystemService(Context.WIFI_RTT_RANGING_SERVICE) as? WifiRttManager
             ?: return publish(WifiRttSnapshot(message = "wifi-rtt-service-missing"))
         val available = try { manager.isAvailable } catch (_: RuntimeException) { false }

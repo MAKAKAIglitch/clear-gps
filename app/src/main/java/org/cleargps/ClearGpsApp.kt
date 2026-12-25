@@ -1211,6 +1211,10 @@ fun ClearGpsApp(
         if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             missing += "геолокация"
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            missing += "устройства Wi-Fi поблизости"
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
                 missing += "поиск Bluetooth-устройств"
@@ -1230,6 +1234,14 @@ fun ClearGpsApp(
                     ". Часть функций будет ограничена.",
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    val wifiRttPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        launchRadioScan(pendingRecordScan) {
+            if (!granted) scanMessage += " Wi-Fi RTT отключён без разрешения «Устройства поблизости»; обычное Wi-Fi-позиционирование продолжено."
         }
     }
 
@@ -1342,6 +1354,9 @@ fun ClearGpsApp(
             pendingRecordScan = recordNow
             if (!hasAnyLocationPermission(context)) {
                 locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+                wifiRttPermissionLauncher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
             } else if (useBle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
                 bluetoothPermissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN))
@@ -2612,6 +2627,10 @@ fun ClearGpsApp(
             permissionsToRequest += Manifest.permission.ACCESS_COARSE_LOCATION
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            permissionsToRequest += Manifest.permission.NEARBY_WIFI_DEVICES
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
                 permissionsToRequest += Manifest.permission.BLUETOOTH_SCAN

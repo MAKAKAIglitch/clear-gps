@@ -9,14 +9,14 @@ class WifiRttPositionEstimatorTest {
     @Test
     fun threeNonCollinearLocatedRespondersEstimateReceiverPosition() {
         val anchors = listOf(
-            WifiRttAnchor("00:00:00:00:00:01", 60.0000, 24.0000, 70.0, 1.0, 1.0, false),
-            WifiRttAnchor("00:00:00:00:00:02", 60.0000, 24.0020, 70.0, 1.0, 1.0, false),
-            WifiRttAnchor("00:00:00:00:00:03", 60.0010, 24.0010, 45.0, 1.0, 1.0, false)
+            WifiRttAnchor("00:00:00:00:00:01", 60.0000, 24.0000, 68.0, 1.0, 1.0, false),
+            WifiRttAnchor("00:00:00:00:00:02", 60.0000, 24.0020, 69.0, 1.0, 1.0, false),
+            WifiRttAnchor("00:00:00:00:00:03", 60.0010, 24.0010, 71.0, 1.0, 1.0, false)
         )
         val estimate = WifiRttPositionEstimator.estimate(anchors, nowMillis = 1234L)
         assertNotNull(estimate)
-        assertEquals(60.00035, estimate!!.latitude, 0.00015)
-        assertEquals(24.0010, estimate.longitude, 0.00015)
+        assertEquals(60.00036, estimate!!.latitude, 0.00015)
+        assertEquals(24.00099, estimate.longitude, 0.00015)
         assertEquals(3, estimate.matchedCount)
         assertEquals(setOf("wifi-rtt-lci"), estimate.contributingSources)
     }

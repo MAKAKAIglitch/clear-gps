@@ -1386,6 +1386,8 @@ class RadioGeolocationRepository(private val context: Context) {
         val wifi = wifiTask.await()
         val ble = bleTask.await()
         val cells = cellsTask.await()
+        val wifiRtt = if (useWifi) WifiRttPositioning.measure(applicationContext, wifi.wifiScanResults)
+            else WifiRttSnapshot(message = "wifi-disabled")
         ScanSnapshot(
             signals = wifi.signals + cells.signals + ble.signals,
             wifiCount = wifi.signals.size,
@@ -1397,10 +1399,10 @@ class RadioGeolocationRepository(private val context: Context) {
             bleProtocols = ble.bleProtocols,
             bleDetails = ble.bleDetails,
             collectedAtElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos(),
-            wifiRttEstimate = WifiRttPositioning.measure(applicationContext, wifi.wifiScanResults).estimate,
-            wifiRttResponderCount = WifiRttPositioning.lastSnapshot.responderCount,
-            wifiRttLocatedResponderCount = WifiRttPositioning.lastSnapshot.locatedResponderCount,
-            wifiRttOneSidedDeviceSupported = WifiRttPositioning.lastSnapshot.oneSidedDeviceSupported
+            wifiRttEstimate = wifiRtt.estimate,
+            wifiRttResponderCount = wifiRtt.responderCount,
+            wifiRttLocatedResponderCount = wifiRtt.locatedResponderCount,
+            wifiRttOneSidedDeviceSupported = wifiRtt.oneSidedDeviceSupported
         )
     }
 
