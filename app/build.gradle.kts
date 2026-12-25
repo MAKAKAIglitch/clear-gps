@@ -58,6 +58,14 @@ android {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Trusted-source testing build for Android Auto Internal App Sharing.
+        // Play re-signs uploaded artifacts with its dedicated internal-sharing key.
+        internalSharing {
+            initWith(getByName("release"))
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            versionNameSuffix = "-internal-sharing"
+        }
     }
 }
 
