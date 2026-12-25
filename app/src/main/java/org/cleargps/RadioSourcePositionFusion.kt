@@ -263,9 +263,6 @@ internal object OpenCellIdPositionEstimator {
         if (!norm.isFinite() || norm < 1e-12) return null
         val latitude = Math.toDegrees(atan2(z, sqrt(x * x + y * y)))
         val longitude = Math.toDegrees(atan2(y, x))
-        val spreadSquared = valid.sumOf { anchor ->
-            anchor.weight * distanceMeters(latitude, longitude, anchor.latitude, anchor.longitude).pow(2.0)
-        } / totalWeight
         val coverageEstimate = RadioSpatialUncertaintyModel.estimateCoverageUncertainty(
             valid.map { anchor ->
                 RadioSpatialUncertaintyModel.CoverageSample(
