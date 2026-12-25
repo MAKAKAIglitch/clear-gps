@@ -1053,7 +1053,7 @@ class LocationMonitorService : Service(), LocationListener {
         obd2FallbackJob = serviceScope.launch {
             while (isActive &&
                 prefs.getBoolean(KEY_MONITORING, false) &&
-                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("auto", "gps", "gps_obd2")) {
+                prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") in setOf("auto", "gps", "gps_obd2", "android_auto_gps")) {
                 delay(configuredUpdateIntervalMillis())
 
                 val filterState = prefs.getString(KEY_STATE, FilterState.WAITING.name)
@@ -2505,7 +2505,7 @@ class LocationMonitorService : Service(), LocationListener {
             lastGpsLocationElapsedRealtimeNanos = maxOf(
                 lastGpsLocationElapsedRealtimeNanos, location.elapsedRealtimeNanos
             )
-            if (activePositionMode == "auto") autoGpsFixEverReceived = true
+            if (activePositionMode in setOf("auto", "auto_all")) autoGpsFixEverReceived = true
             if (GpsFixAcquisitionPolicy.requiresPreciseLocationPermission(activePositionMode ?: "")) {
                 gpsFirstFixReceived = true
                 gpsAcquisitionJob?.cancel()

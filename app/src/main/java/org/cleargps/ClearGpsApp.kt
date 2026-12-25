@@ -1348,7 +1348,7 @@ fun ClearGpsApp(
     }
 
     fun selectPositionMode(requestedMode: PositionMode) {
-        if (requestedMode.gpsOnly && !hasFineLocationPermission(context)) {
+        if ((requestedMode.gpsOnly || requestedMode.usesAndroidAuto) && !hasFineLocationPermission(context)) {
             pendingPositionMode = requestedMode
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -2865,6 +2865,8 @@ fun ClearGpsApp(
         radioEstimateAgeMillis > maxOf(15_000L, scanIntervalSeconds * 2_000L)
 
     val primarySource = when {
+        positionMode.usesAndroidAuto && vehicleCoordinate != null && primaryCoordinate == vehicleCoordinate ->
+            "Android Auto"
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld &&
             serviceStatus.contains("BeaconDB", ignoreCase = true) ->
             "BeaconDB · временная публикация mock GPS"
@@ -2872,8 +2874,6 @@ fun ClearGpsApp(
             "Mock GPS · опубликованная радиопозиция"
         gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"
-        positionMode.usesAndroidAuto && vehicleCoordinate != null && primaryCoordinate == vehicleCoordinate ->
-            "Android Auto"
         predictedGpsPosition != null ->
             "GPS + OBD-II · расчёт по скорости (" + predictedGpsPosition.travelledMeters.toInt() + " м)"
         positionMode == PositionMode.RADIO_ONLY && currentRadioEstimate != null && radioEstimateStale ->
