@@ -51,8 +51,8 @@ android {
 
     buildTypes {
         debug {
-            // Keep the same application ID as release so Android Auto discovers
-            // the same installed package in debug and release APKs.
+            // Keep debug builds isolated under the original .debug application ID.
+            applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
