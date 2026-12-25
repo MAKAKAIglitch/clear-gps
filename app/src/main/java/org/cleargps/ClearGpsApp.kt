@@ -36,6 +36,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -497,6 +498,7 @@ fun ClearGpsApp(
     var mapHeaderHeightPx by remember { mutableStateOf(0) }
     var mapHeaderBottomInWindowPx by remember { mutableStateOf(0) }
     var selectedPointObservations by remember { mutableStateOf(emptyList<RadioPointObservation>()) }
+    var pendingObservationDeletion by remember { mutableStateOf<RadioPointObservation?>(null) }
     var selectedPointGroundTruth by remember { mutableStateOf<TransmitterGroundTruth?>(null) }
     var selectedPointCenter by remember { mutableStateOf<RadioPointCenter?>(null) }
     var selectedPointFocusRequest by remember { mutableStateOf(0) }
@@ -4462,7 +4464,7 @@ fun ClearGpsApp(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text("Перемести карту так, чтобы прицел указывал на физическое место устройства.", style = MaterialTheme.typography.bodySmall)
+                        Text("Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = manualRadioAccuracyText,
                             onValueChange = { manualRadioAccuracyText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
@@ -4485,7 +4487,7 @@ fun ClearGpsApp(
                                     } else {
                                         scope.launch {
                                             val saved = withContext(Dispatchers.IO) {
-                                                database.saveManualRadioGroundTruth(pendingSignal, coordinate.latitude, coordinate.longitude, accuracy)
+                                                database.saveManualRadioObservation(pendingSignal, coordinate.latitude, coordinate.longitude, accuracy)
                                             }
                                             if (saved != null) {
                                                 pendingManualRadioSignal = null
@@ -4557,6 +4559,7 @@ fun ClearGpsApp(
                         }
                     },
                     onOpenWifiNetworkMember = { memberId -> openRadioPointDetails(memberId) },
+                    onObservationLongClick = { observation -> pendingObservationDeletion = observation },
                     onObservationSelected = { observationId ->
                         selectedObservationId = observationId
                         selectedPointObservations.firstOrNull { it.id == observationId }?.let { observation ->
@@ -4608,6 +4611,37 @@ fun ClearGpsApp(
             },
             confirmButton = { TextButton(onClick = { selectedMapLocation = null }) { Text("Закрыть") } }
 
+        )
+    }
+
+    if (pendingObservationDeletion != null) {
+        val observationToDelete = pendingObservationDeletion!!
+        val pointIdToDelete = selectedMapPoint?.id
+        AlertDialog(
+            onDismissRequest = { pendingObservationDeletion = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Удалить наблюдение?") },
+            text = { Text("Вы уверены, что хотите удалить это наблюдение?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingObservationDeletion = null
+                    if (pointIdToDelete != null) scope.launch {
+                        val deleted = withContext(Dispatchers.IO) {
+                            database.deleteRadioObservation(pointIdToDelete, observationToDelete.id)
+                        }
+                        if (deleted) {
+                            refreshLocalUi()
+                            openRadioPointDetails(pointIdToDelete)
+                            Toast.makeText(context, "Наблюдение удалено.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Наблюдение уже отсутствует или не принадлежит этой точке.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Да") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingObservationDeletion = null }) { Text("Нет") }
+            }
         )
     }
 
@@ -7800,7 +7834,8 @@ private fun RadioPointDetailsSheet(
     onRemoveWifiNetworkGroup: () -> Unit,
     onOpenWifiNetworkMember: (Long) -> Unit,
     onEdit: () -> Unit,
-    onObservationSelected: (Long) -> Unit
+    onObservationSelected: (Long) -> Unit,
+    onObservationLongClick: (RadioPointObservation) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val kind = when (point.type) {
@@ -8134,7 +8169,8 @@ private fun RadioPointDetailsSheet(
                         RadioPointObservationRow(
                             observation = observation,
                             selected = observation.id == selectedObservationId,
-                            onClick = { onObservationSelected(observation.id) }
+                            onClick = { onObservationSelected(observation.id) },
+                            onLongClick = { onObservationLongClick(observation) }
                         )
                     }
                 }
@@ -8166,11 +8202,12 @@ private fun RadioPointDetailsSheet(
 private fun RadioPointObservationRow(
     observation: RadioPointObservation,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(15.dp),
         color = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
     ) {

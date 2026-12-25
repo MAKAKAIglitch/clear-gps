@@ -1227,6 +1227,116 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now, accuracyMeters)
     }
 
+    /** Saves a manually placed receiver-location sample; it never creates transmitter ground truth. */
+    fun saveManualRadioObservation(
+        signal: RadioSignal,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double
+    ): Long? {
+        if (signal.type !in setOf("wifi", "cell", "ble") || signal.identifier.isBlank() ||
+            !latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0 ||
+            !accuracyMeters.isFinite() || accuracyMeters !in 1.0..100_000.0 ||
+            signal.rssi !in -127..0
+        ) return null
+
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            val identifier = canonicalIdentifier(signal.identifier)
+            val sourceId = ensureLocalSource(db)
+            val inserted = insertObservationIfAbsent(
+                db, signal.type, identifier, now, latitude, longitude, accuracyMeters,
+                signal.rssi, signal.frequency.coerceAtLeast(0), "user-confirmed", sourceId
+            )
+            if (!inserted) return null
+            upsertImportedPoint(
+                db, signal.type, identifier, signal.ssid.ifBlank { identifier },
+                latitude, longitude, accuracyMeters, signal.rssi,
+                signal.frequency.coerceAtLeast(0), now, "user-confirmed", sourceId
+            )
+            val point = findPoint(db, signal.type, identifier) ?: return null
+            db.setTransactionSuccessful()
+            return point.id
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Deletes one observation belonging to the supplied radio point and synchronizes its count. */
+    fun deleteRadioObservation(pointId: Long, observationId: Long): Boolean {
+        if (pointId <= 0L || observationId <= 0L) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val identity = db.rawQuery(
+                "SELECT radio_type, identifier FROM radio_points WHERE id = ?",
+                arrayOf(pointId.toString())
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) to cursor.getString(1) else null
+            } ?: return false
+            val deleted = db.delete(
+                "radio_observations",
+                "id = ? AND radio_type = ? AND identifier = ?",
+                arrayOf(observationId.toString(), identity.first, identity.second)
+            )
+            if (deleted != 1) return false
+            db.delete("cell_observation_details", "observation_id = ?", arrayOf(observationId.toString()))
+            val count = db.rawQuery(
+                "SELECT COUNT(*) FROM radio_observations WHERE radio_type = ? AND identifier = ?",
+                arrayOf(identity.first, identity.second)
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+            val remaining = ArrayList<RadioPointObservation>()
+            db.rawQuery(
+                "SELECT id, observed_at, latitude, longitude, accuracy, rssi, frequency, position_source " +
+                    "FROM radio_observations WHERE radio_type = ? AND identifier = ? ORDER BY observed_at DESC",
+                arrayOf(identity.first, identity.second)
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    remaining.add(
+                        RadioPointObservation(
+                            id = cursor.getLong(0),
+                            observedAt = cursor.getLong(1),
+                            latitude = if (cursor.isNull(2)) null else cursor.getDouble(2),
+                            longitude = if (cursor.isNull(3)) null else cursor.getDouble(3),
+                            accuracyMeters = if (cursor.isNull(4)) null else cursor.getDouble(4),
+                            rssi = cursor.getInt(5),
+                            frequency = cursor.getInt(6),
+                            positionSource = cursor.getString(7).orEmpty()
+                        )
+                    )
+                }
+            }
+            val currentPoint = findPoint(db, identity.first, identity.second)
+            val summary = ContentValues().apply {
+                put("sightings", count)
+                if (currentPoint?.positionSource != "manual-edit") {
+                    val center = estimateObservationCenter(remaining)
+                    if (center != null) {
+                        put("latitude", center.latitude)
+                        put("longitude", center.longitude)
+                        put("accuracy", center.accuracyMeters)
+                        put("position_source", "observation-center")
+                    } else {
+                        putNull("latitude")
+                        putNull("longitude")
+                        putNull("accuracy")
+                        put("position_source", "unlocated")
+                    }
+                    putNull("source_id")
+                    putNull("position_observed_at")
+                }
+            }
+            db.update("radio_points", summary, "id = ?", arrayOf(pointId.toString()))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Creates a local radio record when needed and pins its manually surveyed reference point. */
     fun saveManualRadioGroundTruth(
         signal: RadioSignal,

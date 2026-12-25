@@ -579,6 +579,58 @@ class LocalRadioDatabaseImportTest {
             arrayOf(radioType, identifier)
         ).use { cursor -> if (!cursor.moveToFirst()) null else cursor.getString(0) }
 
+    @Test
+    fun manualRadioPlacementCreatesObservationInsteadOfTransmitterGroundTruth() {
+        val signal = RadioSignal(
+            type = "wifi",
+            identifier = "aa:bb:cc:dd:ee:91",
+            rssi = -57,
+            frequency = 2437,
+            ssid = "Manual observation"
+        )
+
+        val pointId = database.saveManualRadioObservation(signal, 52.274, 40.452, 18.0)
+
+        assertNotNull(pointId)
+        assertEquals(1, countRows(
+            "radio_observations",
+            "radio_type = ? AND identifier = ? AND position_source = ?",
+            "wifi", "aa:bb:cc:dd:ee:91", "user-confirmed"
+        ))
+        assertEquals(0, countRows(
+            "transmitter_ground_truth",
+            "point_id = ?",
+            pointId.toString()
+        ))
+        val point = database.findPoint(pointId!!)
+        assertNotNull(point)
+        assertEquals(1, point!!.sightings)
+        assertEquals(52.274, readPointCoordinate("aa:bb:cc:dd:ee:91", "latitude")!!, 0.000001)
+        assertEquals("user-confirmed", readPointPositionSource("aa:bb:cc:dd:ee:91"))
+    }
+
+    @Test
+    fun deletingOneObservationOnlyRemovesThatSampleAndRecountsSightings() {
+        val firstSignal = RadioSignal("ble", "aa:bb:cc:dd:ee:92", -60, 0)
+        val firstPointId = database.saveManualRadioObservation(firstSignal, 52.274, 40.452, 20.0)!!
+        val secondSignal = firstSignal.copy(rssi = -65)
+        // Distinct timestamps ensure two independently stored samples.
+        Thread.sleep(2)
+        assertNotNull(database.saveManualRadioObservation(secondSignal, 52.275, 40.453, 25.0))
+        val point = database.findPoint(firstPointId)!!
+        val observations = database.listObservations(point)
+
+        assertEquals(2, observations.size)
+        assertTrue(database.deleteRadioObservation(firstPointId, observations.first().id))
+        assertEquals(1, countRows(
+            "radio_observations",
+            "radio_type = ? AND identifier = ?",
+            "ble", "aa:bb:cc:dd:ee:92"
+        ))
+        assertEquals(1, database.findPoint(firstPointId)!!.sightings)
+        assertFalse(database.deleteRadioObservation(firstPointId, observations.first().id))
+    }
+
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
     }
