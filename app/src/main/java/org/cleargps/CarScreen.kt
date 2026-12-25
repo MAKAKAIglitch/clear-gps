@@ -1,6 +1,7 @@
 package org.cleargps
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,9 +29,11 @@ internal fun CarScreen(
             Tab(selected = selectedTab == CarSubTab.ANDROID_AUTO, onClick = { onTabSelected(CarSubTab.ANDROID_AUTO) }, text = { Text("Android Auto") })
             Tab(selected = selectedTab == CarSubTab.OBD2, onClick = { onTabSelected(CarSubTab.OBD2) }, text = { Text("OBD2") })
         }
-        when (selectedTab) {
-            CarSubTab.ANDROID_AUTO -> androidAutoContent()
-            CarSubTab.OBD2 -> obd2Content()
+        Box(Modifier.weight(1f)) {
+            when (selectedTab) {
+                CarSubTab.ANDROID_AUTO -> androidAutoContent()
+                CarSubTab.OBD2 -> obd2Content()
+            }
         }
     }
 }

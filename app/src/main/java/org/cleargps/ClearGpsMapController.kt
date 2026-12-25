@@ -1227,16 +1227,6 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#1A73E8"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)
         ))
-        style.addLayer(FillLayer(VEHICLE_ACCURACY_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
-            PropertyFactory.fillColor("#FFFFFF"), PropertyFactory.fillOpacity(0.10f)
-        ))
-        style.addLayer(LineLayer(VEHICLE_ACCURACY_OUTLINE_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
-            PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.85f)
-        ))
-        style.addLayer(CircleLayer(VEHICLE_LOCATION_LAYER, VEHICLE_LOCATION_SOURCE).withProperties(
-            PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleStrokeColor("#202124"), PropertyFactory.circleStrokeWidth(2.2f)
-        ))
         // The radio estimate has its own geodesic uncertainty circle, coloured red to match
         // the calculated marker. It is drawn below the marker, not as a fixed-pixel halo.
         style.addLayer(FillLayer(CALCULATED_ACCURACY_LAYER, CALCULATED_ACCURACY_SOURCE).withProperties(
@@ -1249,6 +1239,17 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#DC2626"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleOpacity(0.98f)
+        ))
+        // Draw the vehicle marker last so other position layers cannot obscure it.
+        style.addLayer(FillLayer(VEHICLE_ACCURACY_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.fillColor("#FFFFFF"), PropertyFactory.fillOpacity(0.10f)
+        ))
+        style.addLayer(LineLayer(VEHICLE_ACCURACY_OUTLINE_LAYER, VEHICLE_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.85f)
+        ))
+        style.addLayer(CircleLayer(VEHICLE_LOCATION_LAYER, VEHICLE_LOCATION_SOURCE).withProperties(
+            PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleStrokeColor("#202124"), PropertyFactory.circleStrokeWidth(2.2f)
         ))
     }
 
