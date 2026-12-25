@@ -29,7 +29,7 @@ internal class AndroidAutoCarAppService : CarAppService() {
         // Release builds deny hosts until the official Android Auto certificate allowlist is configured.
         return if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
         else HostValidator.Builder(this)
-            .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+            .addAllowedHosts(R.array.hosts_allowlist_sample_copy)
             .build()
     }
 
