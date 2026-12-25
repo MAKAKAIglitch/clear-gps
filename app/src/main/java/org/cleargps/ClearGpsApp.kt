@@ -213,17 +213,18 @@ private enum class PositionMode(
     val key: String,
     val title: String,
     val usesRadio: Boolean = false,
+    val includesRadio: Boolean = usesRadio,
     val gpsOnly: Boolean = false,
     val usesGps: Boolean = true,
     val usesAndroidAuto: Boolean = false
 ) {
-    AUTO("auto", "GPS + радио"),
+    AUTO("auto", "GPS + радио", includesRadio = true),
     GPS_ONLY("gps", "Только GPS", gpsOnly = true),
     RADIO_ONLY("radio", "Только радио", usesRadio = true, usesGps = false),
     ANDROID_AUTO_ONLY("android_auto", "Только Android Auto", usesGps = false, usesAndroidAuto = true),
     ANDROID_AUTO_RADIO("android_auto_radio", "Android Auto + радио", usesRadio = true, usesGps = false, usesAndroidAuto = true),
     ANDROID_AUTO_GPS("android_auto_gps", "GPS + Android Auto", usesGps = true, usesAndroidAuto = true),
-    AUTO_ALL("auto_all", "Авто · все источники", usesRadio = true, usesGps = true, usesAndroidAuto = true)
+    AUTO_ALL("auto_all", "Авто · все источники", includesRadio = true, usesGps = true, usesAndroidAuto = true)
 }
 
 private fun loadPositionMode(prefs: android.content.SharedPreferences): PositionMode {
@@ -388,7 +389,7 @@ fun ClearGpsApp(
     var publishedMockCoordinate by remember { mutableStateOf(readPublishedMockCoordinate(prefs)) }
     var publishedMockAccuracy by remember { mutableStateOf(readPublishedMockAccuracy(prefs)) }
     // Focus the map once when a radio mode gets its first estimate; don't fight manual panning.
-    var pendingRadioMapFocus by remember { mutableStateOf(positionMode.usesRadio) }
+    var pendingRadioMapFocus by remember { mutableStateOf(positionMode.includesRadio) }
     var manualAnchor by remember { mutableStateOf(ManualLocationStore.load(context)) }
     var manualFallbackEnabled by remember { mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_MANUAL_FALLBACK_ENABLED, false)) }
     var zones by remember { mutableStateOf(ZoneStore.loadAll(context)) }
@@ -1051,7 +1052,7 @@ fun ClearGpsApp(
         currentRadioEstimate = null
         publishedMockCoordinate = null
         publishedMockAccuracy = null
-        pendingRadioMapFocus = mode.usesRadio
+        pendingRadioMapFocus = mode.includesRadio
         if (mode.usesRadio || mode.gpsOnly) {
             liveLocation = null
             liveGnssLocation = null
@@ -2808,12 +2809,12 @@ fun ClearGpsApp(
     val estimatedRadioCoordinate = currentRadioEstimate?.let { MapCoordinate(it.latitude, it.longitude) }
     // Prefer the service's exact published fix when available; otherwise show the latest
     // local estimate (including its bounded stale fallback) on the map.
-    val radioCoordinate = if (positionMode.usesRadio && mockOutputActive) {
+    val radioCoordinate = if (positionMode.includesRadio && mockOutputActive) {
         publishedMockCoordinate ?: estimatedRadioCoordinate
     } else {
         estimatedRadioCoordinate
     }
-    val radioAccuracy = if (positionMode.usesRadio && mockOutputActive && publishedMockCoordinate != null) {
+    val radioAccuracy = if (positionMode.includesRadio && mockOutputActive && publishedMockCoordinate != null) {
         publishedMockAccuracy ?: currentRadioEstimate?.accuracyMeters
     } else {
         currentRadioEstimate?.accuracyMeters
@@ -2870,10 +2871,12 @@ fun ClearGpsApp(
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld &&
             serviceStatus.contains("BeaconDB", ignoreCase = true) ->
             "BeaconDB · временная публикация mock GPS"
-        positionMode.usesRadio && publishedMockCoordinate != null && !mockCoordinateHeld ->
+        positionMode.usesRadio && publishedMockCoordinate != null && !mockCoordinateHeld &&
             "Mock GPS · опубликованная радиопозиция"
         gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"
+        positionMode.includesRadio && primaryCoordinate == radioCoordinate ->
+            "Локальная радиобаза"
         predictedGpsPosition != null ->
             "GPS + OBD-II · расчёт по скорости (" + predictedGpsPosition.travelledMeters.toInt() + " м)"
         positionMode == PositionMode.RADIO_ONLY && currentRadioEstimate != null && radioEstimateStale ->
@@ -3041,8 +3044,8 @@ fun ClearGpsApp(
     LaunchedEffect(radioCoordinate, radioAccuracy) {
         mapController.updateCalculatedLocation(radioCoordinate, radioAccuracy)
     }
-    LaunchedEffect(positionMode.usesRadio, radioCoordinate, pendingRadioMapFocus) {
-        if (positionMode.usesRadio && pendingRadioMapFocus && radioCoordinate != null) {
+    LaunchedEffect(positionMode.includesRadio, radioCoordinate, pendingRadioMapFocus) {
+        if (positionMode.includesRadio && pendingRadioMapFocus && radioCoordinate != null) {
             mapController.focus(radioCoordinate, 15.0)
             pendingRadioMapFocus = false
         }
@@ -5795,7 +5798,7 @@ private fun MapHomeScreen(
     var showDetails by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
     var pendingUseGps by remember { mutableStateOf(mode.usesGps) }
-    var pendingUseRadio by remember { mutableStateOf(mode.usesRadio) }
+    var pendingUseRadio by remember { mutableStateOf(mode.includesRadio) }
     var pendingUseAndroidAuto by remember { mutableStateOf(mode.usesAndroidAuto) }
     val sourceLabel = mode.title
 
@@ -5956,7 +5959,7 @@ private fun MapHomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth().clickable {
                     pendingUseGps = mode.usesGps
-                    pendingUseRadio = mode.usesRadio
+                    pendingUseRadio = mode.includesRadio
                     pendingUseAndroidAuto = mode.usesAndroidAuto
                     sourceMenuExpanded = true
                 }.padding(horizontal = 14.dp, vertical = 12.dp),
