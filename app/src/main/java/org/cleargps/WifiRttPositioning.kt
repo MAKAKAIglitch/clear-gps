@@ -42,7 +42,7 @@ internal data class WifiRttSnapshot(
 )
 
 internal object WifiRttPositioning {
-    private const val REQUEST_TIMEOUT_MS = 6_000L
+    private const val REQUEST_TIMEOUT_MS = 3_000L
     private const val MIN_REQUEST_INTERVAL_MS = 10_000L
     private const val MAX_RESPONDERS = 8
     private var lastRequestAtElapsedMs = 0L
@@ -100,11 +100,20 @@ internal object WifiRttPositioning {
 
         val request = try {
             val builder = RangingRequest.Builder()
-            if (Build.VERSION.SDK_INT >= 33) {
-                candidates.forEach { builder.addResponder(ResponderConfig.fromScanResult(it)) }
-            } else {
-                @Suppress("DEPRECATION")
-                builder.addAccessPoints(candidates)
+            when {
+                Build.VERSION.SDK_INT >= 33 -> {
+                    candidates.forEach { builder.addResponder(ResponderConfig.fromScanResult(it)) }
+                }
+                Build.VERSION.SDK_INT >= 31 -> {
+                    val twoSidedCandidates = candidates.filter { it.is80211mcResponder() }
+                    val oneSidedCandidates = candidates.filterNot { it.is80211mcResponder() }
+                    if (twoSidedCandidates.isNotEmpty()) builder.addAccessPoints(twoSidedCandidates)
+                    if (oneSidedCandidates.isNotEmpty()) builder.addNon80211mcCapableAccessPoints(oneSidedCandidates)
+                }
+                else -> {
+                    @Suppress("DEPRECATION")
+                    builder.addAccessPoints(candidates)
+                }
             }
             builder.build()
         } catch (_: RuntimeException) {
@@ -205,7 +214,7 @@ internal object WifiRttPositioning {
             max(latUncertainty * 111_320.0, lonUncertainty * 111_320.0 * cos(Math.toRadians(lat)).coerceAtLeast(0.01))
         } else 25.0
         val measuredStdDev = rangeStdDevMeters.takeIf { it > 0.0 } ?: 3.0
-        val effectiveRangeStdDev = if (oneSided) max(measuredStdDev, 20.0) else measuredStdDev
+        val effectiveRangeStdDev = if (oneSided) max(measuredStdDev, 250.0) else measuredStdDev
         return WifiRttAnchor(bssid, lat, lon, distanceMeters, effectiveRangeStdDev, coordinateUncertainty, oneSided)
     }
 }
@@ -267,6 +276,7 @@ internal object WifiRttPositionEstimator {
         if (!latitude.isFinite() || !longitude.isFinite() || latitude !in -90.0..90.0) return null
         return RadioEstimate(
             latitude, longitude, accuracy, nowMillis, "wifi-rtt-lci",
+            fallbackUsed = usable.all { it.oneSided },
             matchedCount = usable.size,
             matchedRadioTypes = setOf("wifi"),
             matchedRadioIdentifiers = usable.mapTo(linkedSetOf()) { "wifi|" + it.bssid.lowercase(Locale.ROOT) },

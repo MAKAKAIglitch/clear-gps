@@ -436,7 +436,8 @@ class RadioGeolocationRepository(private val context: Context) {
                 add(RadioPositionFusion.SourceEstimate("local", it, trustWeight = 1.0))
             }
             snapshot.wifiRttEstimate?.let { rttEstimate ->
-                add(RadioPositionFusion.SourceEstimate("wifi-rtt-lci", rttEstimate, trustWeight = 0.9))
+                val trustWeight = if (rttEstimate.accuracyMeters >= 250.0) 0.4 else 0.85
+                add(RadioPositionFusion.SourceEstimate("wifi-rtt-lci", rttEstimate, trustWeight = trustWeight))
             }
             selectedCellCatalogueEstimate?.let { (source, cellEstimate) ->
                 add(
@@ -579,6 +580,7 @@ class RadioGeolocationRepository(private val context: Context) {
                         "beacondb" -> "BeaconDB (кэш)"
                         "opencellid" -> "OpenCellID (кэш вышек)"
                         "cell-sites-local" -> "локальная база вышек"
+                        "wifi-rtt-lci" -> "Wi-Fi RTT (координаты точек доступа)"
                         else -> source
                     }
                 }
