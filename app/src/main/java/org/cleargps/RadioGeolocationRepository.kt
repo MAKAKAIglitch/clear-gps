@@ -536,26 +536,42 @@ class RadioGeolocationRepository(private val context: Context) {
         val referenceForRecord = safeReference?.takeUnless {
             spoofZoneService.assess(it.latitude, it.longitude, it.accuracyMeters).blocksRadioData
         }
-        // Train only against fresh, non-mock Android location fixes. Manual anchors, cached
-        // provider results, stale radio evidence and low-quality GNSS are not ground truth.
-        if (radioDataAllowed && referenceForRecord != null &&
-            RadioAccuracyCalibration.isTrustedReference(referenceForRecord)
+        // In radio-only mode safeReference is intentionally absent. Reuse the trust engine's
+        // recent physical GNSS fix solely as calibration truth; never promote it to a radio fix.
+        val calibrationReferenceCandidate = safeReference?.takeIf {
+            RadioAccuracyCalibration.isTrustedReference(it)
+        } ?: trustedPhysicalFix?.let {
+            RadioReference(
+                latitude = it.latitude,
+                longitude = it.longitude,
+                accuracyMeters = it.accuracyMeters,
+                source = "android-location",
+                measurementElapsedRealtimeNanos = it.elapsedRealtimeNanos
+            )
+        }
+        val calibrationReference = calibrationReferenceCandidate?.takeUnless {
+            spoofZoneService.assess(it.latitude, it.longitude, it.accuracyMeters).blocksRadioData
+        }
+        // Manual anchors, cached provider results, stale radio evidence and low-quality GNSS
+        // are never used as calibration truth.
+        if (radioDataAllowed && calibrationReference != null &&
+            RadioAccuracyCalibration.isTrustedReference(calibrationReference)
         ) {
             val candidates = sourceEstimates.map { it.source to it.estimate } +
                 listOfNotNull(rawCombinedEstimate?.let { RadioAccuracyCalibration.FUSION_PROVIDER to it })
             val accepted = candidates.filter { (_, candidate) ->
-                RadioAccuracyCalibration.isTimeAligned(referenceForRecord, candidate)
+                RadioAccuracyCalibration.isTimeAligned(calibrationReference, candidate)
             }
             if (accepted.isNotEmpty()) withContext(Dispatchers.IO) {
                 accepted.forEach { (provider, candidate) ->
                     val errorBound = RadioAccuracyCalibration.conservativeErrorBoundMeters(
-                        candidate, referenceForRecord
+                        candidate, calibrationReference
                     ) ?: return@forEach
                     database.recordAccuracyCalibrationSample(
                         provider = provider, predictedAccuracyMeters = candidate.accuracyMeters,
                         errorBoundMeters = errorBound,
-                        referenceLatitude = referenceForRecord.latitude,
-                        referenceLongitude = referenceForRecord.longitude
+                        referenceLatitude = calibrationReference.latitude,
+                        referenceLongitude = calibrationReference.longitude
                     )
                 }
             }
