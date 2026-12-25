@@ -193,7 +193,9 @@ class ClearGpsMapController {
                         cellPointsSource to CELL_CLUSTERS_LAYER,
                         blePointsSource to BLE_CLUSTERS_LAYER,
                         openCellIdSource to OPENCELLID_CLUSTERS_LAYER,
-                        cellSitesSource to CELL_SITE_CLUSTERS_LAYER
+                        cellSitesSource to CELL_SITE_CLUSTERS_LAYER,
+                        observationPointsSource to OBSERVATION_CLUSTERS_LAYER,
+                        openStreetMapStructuresSource to OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER
                     )
                     var nearestClusterSource: GeoJsonSource? = null
                     var nearestClusterFeature: Feature? = null
@@ -1047,7 +1049,13 @@ class ClearGpsMapController {
         zoneLabelsSource = GeoJsonSource(ZONE_LABELS_SOURCE, emptyCollection())
         selectedPointCenterSource = GeoJsonSource(SELECTED_POINT_CENTER_SOURCE, emptyCollection())
         selectedPointAccuracySource = GeoJsonSource(SELECTED_POINT_ACCURACY_SOURCE, emptyCollection())
-        observationPointsSource = GeoJsonSource(OBSERVATION_POINTS_SOURCE, emptyCollection())
+        val auxiliaryPointSourceOptions = GeoJsonOptions()
+            .withCluster(true)
+            .withClusterMaxZoom(14)
+            .withClusterRadius(48)
+        observationPointsSource = GeoJsonSource(
+            OBSERVATION_POINTS_SOURCE, emptyCollection(), auxiliaryPointSourceOptions
+        )
         selectedObservationSource = GeoJsonSource(SELECTED_OBSERVATION_SOURCE, emptyCollection())
         val pointSourceOptions = GeoJsonOptions()
             .withCluster(true)
@@ -1061,7 +1069,9 @@ class ClearGpsMapController {
         cellSitesSource = GeoJsonSource(CELL_SITES_SOURCE, emptyCollection(), pointSourceOptions)
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
         cellSiteSectorsSource = GeoJsonSource(CELL_SITE_SECTORS_SOURCE, emptyCollection())
-        openStreetMapStructuresSource = GeoJsonSource(OPENSTREETMAP_STRUCTURES_SOURCE, emptyCollection())
+        openStreetMapStructuresSource = GeoJsonSource(
+            OPENSTREETMAP_STRUCTURES_SOURCE, emptyCollection(), auxiliaryPointSourceOptions
+        )
         listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
             polygonSource, lineSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
@@ -1094,7 +1104,17 @@ class ClearGpsMapController {
         style.addLayer(CircleLayer(OBSERVATION_POINTS_LAYER, OBSERVATION_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(5.5f), PropertyFactory.circleColor("#0D9488"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f)
-        ))
+        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        style.addLayer(CircleLayer(OBSERVATION_CLUSTERS_LAYER, OBSERVATION_POINTS_SOURCE).withProperties(
+            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#0D9488"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleOpacity(0.98f)
+        ).withFilter(Expression.has("point_count")))
+        style.addLayer(SymbolLayer(OBSERVATION_CLUSTER_COUNT_LAYER, OBSERVATION_POINTS_SOURCE).withProperties(
+            PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
+            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.textIgnorePlacement(true)
+        ).withFilter(Expression.has("point_count")))
         style.addLayer(CircleLayer(SELECTED_OBSERVATION_LAYER, SELECTED_OBSERVATION_SOURCE).withProperties(
             PropertyFactory.circleRadius(9f), PropertyFactory.circleColor("#F59E0B"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)
@@ -1163,7 +1183,17 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(5.5f), PropertyFactory.circleColor("#F97316"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleOpacity(0.82f)
-        ))
+        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        style.addLayer(CircleLayer(OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER, OPENSTREETMAP_STRUCTURES_SOURCE).withProperties(
+            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#F97316"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleOpacity(0.98f)
+        ).withFilter(Expression.has("point_count")))
+        style.addLayer(SymbolLayer(OPENSTREETMAP_STRUCTURES_CLUSTER_COUNT_LAYER, OPENSTREETMAP_STRUCTURES_SOURCE).withProperties(
+            PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
+            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.textIgnorePlacement(true)
+        ).withFilter(Expression.has("point_count")))
         style.addLayer(FillLayer(CELL_SITE_UNCERTAINTY_LAYER, CELL_SITE_UNCERTAINTY_SOURCE).withProperties(
             PropertyFactory.fillColor("#2563EB"), PropertyFactory.fillOpacity(0.08f)
         ))
@@ -1547,6 +1577,10 @@ class ClearGpsMapController {
         private const val WIFI_CLUSTER_COUNT_LAYER = "cleargps-wifi-cluster-count-layer"
         private const val CELL_CLUSTER_COUNT_LAYER = "cleargps-cell-cluster-count-layer"
         private const val BLE_CLUSTER_COUNT_LAYER = "cleargps-ble-cluster-count-layer"
+        private const val OBSERVATION_CLUSTERS_LAYER = "cleargps-observation-clusters-layer"
+        private const val OBSERVATION_CLUSTER_COUNT_LAYER = "cleargps-observation-cluster-count-layer"
+        private const val OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER = "cleargps-osm-cell-structures-clusters-layer"
+        private const val OPENSTREETMAP_STRUCTURES_CLUSTER_COUNT_LAYER = "cleargps-osm-cell-structures-cluster-count-layer"
         private const val EARTH_RADIUS_METERS = 6_371_000.0
         private const val MAX_ACCURACY_RADIUS_METERS = 100_000.0
         private const val ACCURACY_RING_SEGMENTS = 64
