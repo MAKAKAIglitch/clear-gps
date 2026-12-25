@@ -225,7 +225,9 @@ data class RadioEstimate(
     /** True when providers disagreed beyond their declared uncertainty. */
     val sourceConflictDetected: Boolean = false,
     /** Similar historical radio fingerprints also exist at distant coordinates. */
-    val ambiguousFingerprint: Boolean = false
+    val ambiguousFingerprint: Boolean = false,
+    /** Reported transmitter coverage radius, when the provider exposes one. */
+    val coverageRadiusMeters: Double? = null
 )
 
 data class RadioPointObservation(
