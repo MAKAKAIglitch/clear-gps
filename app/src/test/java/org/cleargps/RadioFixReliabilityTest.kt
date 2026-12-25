@@ -163,6 +163,47 @@ class RadioFixReliabilityTest {
         assertEquals(0.0, RadioFixReliability.wifiAgePenaltyMeters(null, 4, 4), 0.0)
     }
 
+    @Test fun unrelatedStaleRadioTypesDoNotInflateAnEstimate() {
+        val wifiOnlyPenalty = RadioFixReliability.contributingAgePenaltyMeters(
+            matchedRadioTypes = setOf("wifi"),
+            matchedRadioIdentifiers = setOf("wifi|ap-a", "wifi|ap-b"),
+            matchedCount = 2,
+            wifiAgeMillis = 25_000L,
+            cellAgeMillis = 600_000L,
+            bleAgeMillis = 15_000L
+        )
+        assertEquals(
+            RadioFixReliability.wifiAgePenaltyMeters(25_000L, 2, 2),
+            wifiOnlyPenalty,
+            0.0
+        )
+        assertEquals(
+            25_000L,
+            RadioFixReliability.oldestContributingAgeMillis(
+                setOf("wifi"), 25_000L, 600_000L, 15_000L
+            )
+        )
+    }
+
+    @Test fun mixedRadioAgePenaltyIsWeightedByMatchedEvidence() {
+        val penalty = RadioFixReliability.contributingAgePenaltyMeters(
+            matchedRadioTypes = setOf("wifi", "ble"),
+            matchedRadioIdentifiers = setOf("wifi|ap-a", "ble|beacon-a"),
+            matchedCount = 2,
+            wifiAgeMillis = 25_000L,
+            cellAgeMillis = 600_000L,
+            bleAgeMillis = 10_000L
+        )
+        val expected = (
+            RadioFixReliability.wifiAgePenaltyMeters(25_000L, 1, 2) +
+                RadioFixReliability.bleAgePenaltyMeters(10_000L, 1, 2)
+            )
+        assertEquals(expected, penalty, 0.0)
+        assertTrue(penalty < RadioFixReliability.wifiAgePenaltyMeters(25_000L, 2, 2) +
+            RadioFixReliability.cellAgePenaltyMeters(600_000L, 1, 2) +
+            RadioFixReliability.bleAgePenaltyMeters(10_000L, 1, 2))
+    }
+
     @Test fun bleScanCooldownAppliesEvenWhenNoRecentCacheExists() {
         assertTrue(RadioFixReliability.shouldRequestBleScan(10_000L, 0L))
         assertFalse(RadioFixReliability.shouldRequestBleScan(14_000L, 10_000L))
