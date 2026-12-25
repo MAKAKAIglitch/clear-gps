@@ -188,6 +188,9 @@ internal object OpenCellIdLookupPolicy {
      */
     fun coordinateUncertaintyMeters(record: OpenCellIdCellRecord, nowMillis: Long): Double? {
         val base = baseCoordinateUncertaintyMeters(record, nowMillis) ?: return null
-        return max(base, reportedRangeMeters(record) * 1.25).coerceAtMost(100_000.0)
+        val ageMillis = nowMillis - record.checkedAtMillis
+        val agePenalty = ageMillis / 86_400_000.0 * 50.0
+        return (max(MIN_CELL_COORDINATE_UNCERTAINTY_METERS, reportedRangeMeters(record) * 1.25) +
+            agePenalty).coerceAtMost(100_000.0)
     }
 }
