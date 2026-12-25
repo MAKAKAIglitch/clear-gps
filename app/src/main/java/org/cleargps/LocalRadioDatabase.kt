@@ -1184,13 +1184,23 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         """.trimIndent())
     }
 
-    fun saveTransmitterGroundTruth(pointId: Long, latitude: Double, longitude: Double): TransmitterGroundTruth? {
+    fun saveTransmitterGroundTruth(
+        pointId: Long,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double = 25.0
+    ): TransmitterGroundTruth? {
         if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
-            !longitude.isFinite() || longitude !in -180.0..180.0) return null
+            !longitude.isFinite() || longitude !in -180.0..180.0 ||
+            !accuracyMeters.isFinite() || accuracyMeters !in 1.0..100_000.0) return null
         val db = writableDatabase
         val point = findPoint(pointId) ?: return null
-        if (point.type !in setOf("wifi", "cell")) return null
+        if (point.type !in setOf("wifi", "cell", "ble")) return null
         val now = System.currentTimeMillis()
+        db.execSQL(
+            "UPDATE radio_points SET latitude = ?, longitude = ?, accuracy = ?, position_source = 'manual-edit' WHERE id = ?",
+            arrayOf(latitude, longitude, accuracyMeters, pointId)
+        )
         val values = ContentValues().apply {
             put("point_id", pointId)
             put("latitude", latitude)
@@ -1199,6 +1209,68 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
         if (db.insertWithOnConflict("transmitter_ground_truth", null, values, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
         return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now)
+    }
+
+    /** Creates a local radio record when needed and pins its manually surveyed reference point. */
+    fun saveManualRadioGroundTruth(
+        signal: RadioSignal,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Double
+    ): TransmitterGroundTruth? {
+        if (signal.type !in setOf("wifi", "cell", "ble") || signal.identifier.isBlank() ||
+            !latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0 ||
+            !accuracyMeters.isFinite() || accuracyMeters !in 1.0..100_000.0 ||
+            signal.rssi !in -127..0) return null
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val canonical = canonicalIdentifier(signal.identifier)
+            var point = findPoint(db, signal.type, canonical)
+            val now = System.currentTimeMillis()
+            if (point == null) {
+                val label = signal.ssid.ifBlank { canonical }
+                val values = ContentValues().apply {
+                    put("radio_type", signal.type)
+                    put("identifier", canonical)
+                    put("label", label)
+                    put("ssid", signal.ssid)
+                    put("notes", "")
+                    put("latitude", latitude)
+                    put("longitude", longitude)
+                    put("accuracy", accuracyMeters)
+                    put("last_rssi", signal.rssi)
+                    put("peak_rssi", signal.rssi)
+                    put("frequency", signal.frequency.coerceAtLeast(0))
+                    put("first_seen", now)
+                    put("last_seen", now)
+                    put("sightings", 1)
+                    put("position_source", "manual-edit")
+                    put("position_observed_at", now)
+                }
+                val insertedId = db.insertWithOnConflict("radio_points", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+                if (insertedId < 0L) return null
+                point = findPoint(db, signal.type, canonical) ?: return null
+            } else {
+                db.execSQL(
+                    "UPDATE radio_points SET latitude = ?, longitude = ?, accuracy = ?, position_source = 'manual-edit', last_seen = MAX(last_seen, ?) WHERE id = ?",
+                    arrayOf(latitude, longitude, accuracyMeters, now, point.id)
+                )
+                point = findPoint(db, signal.type, canonical) ?: return null
+            }
+            val truth = ContentValues().apply {
+                put("point_id", point.id)
+                put("latitude", latitude)
+                put("longitude", longitude)
+                put("created_at", now)
+            }
+            if (db.insertWithOnConflict("transmitter_ground_truth", null, truth, SQLiteDatabase.CONFLICT_REPLACE) < 0L) return null
+            db.setTransactionSuccessful()
+            return TransmitterGroundTruth(point.id, point.type, point.identifier, point.ssid.ifBlank { point.label }, latitude, longitude, now)
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun getTransmitterGroundTruth(pointId: Long): TransmitterGroundTruth? =
@@ -4332,6 +4404,9 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     fun findPoint(id: Long): RadioPointRecord? = readableDatabase.rawQuery(
         "SELECT * FROM radio_points WHERE id = ?", arrayOf(id.toString())
     ).use { if (it.moveToFirst()) it.toRadioPoint() else null }
+
+    fun findPoint(type: String, identifier: String): RadioPointRecord? =
+        findPoint(readableDatabase, type, identifier)
 
     internal fun findWifiPointByIdentifier(identifier: String): RadioPointRecord? =
         readableDatabase.rawQuery(

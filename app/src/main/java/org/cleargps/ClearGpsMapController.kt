@@ -562,6 +562,13 @@ class ClearGpsMapController {
 
     fun setTapMode(mode: MapTapMode) { tapMode = mode }
 
+    /** Current geographic target under the fixed centre reticle. */
+    fun cameraTargetCoordinate(): MapCoordinate? {
+        val target = map?.cameraPosition?.target ?: return null
+        val coordinate = MapCoordinate(target.latitude, target.longitude)
+        return coordinate.takeIf(::isValidCoordinate)
+    }
+
     fun updatePrimary(location: Location?) {
         val coordinate = location?.let { MapCoordinate(it.latitude, it.longitude) }
         val accuracy = location?.takeIf {

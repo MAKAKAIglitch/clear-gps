@@ -562,6 +562,8 @@ fun ClearGpsApp(
     var bleCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_BLE_COUNT, 0)) }
     var observedRadioSignals by remember { mutableStateOf(emptyList<RadioSignal>()) }
     var selectedRadioCategory by remember { mutableStateOf<String?>(null) }
+    var pendingManualRadioSignal by remember { mutableStateOf<RadioSignal?>(null) }
+    var manualRadioAccuracyText by remember { mutableStateOf("25") }
     var lastScanAt by remember { mutableStateOf(prefs.getLong(ClearGpsPreferences.KEY_LAST_SCAN_AT, 0L)) }
     var recordedCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_RECORDED_COUNT, 0)) }
     var beaconDbEnabled by remember {
@@ -917,6 +919,36 @@ fun ClearGpsApp(
         selectedObservationId = null
         detailsSheetTopInWindowPx = 0
         mapController.setViewportPadding(0, 0)
+    }
+
+    fun beginManualRadioPlacement(signal: RadioSignal) {
+        selectedRadioCategory = null
+        closeRadioPointDetails()
+        pendingManualRadioSignal = signal
+        manualRadioAccuracyText = "25"
+        navigateToTab(AppTab.MAP)
+        val initial = displayCoordinate
+            ?: liveLocation?.let { MapCoordinate(it.latitude, it.longitude) }
+            ?: manualAnchor?.let { MapCoordinate(it.latitude, it.longitude) }
+        if (initial != null) scope.launch {
+            delay(300)
+            mapController.focus(initial, 17.0)
+        }
+    }
+
+    fun handleRadioSignalSelected(signal: RadioSignal) {
+        scope.launch {
+            val existing = withContext(Dispatchers.IO) {
+                database.findPoint(signal.type, signal.identifier)
+            }
+            if (existing != null) {
+                selectedRadioCategory = null
+                navigateToTab(AppTab.MAP)
+                openRadioPointDetails(existing.id)
+            } else {
+                beginManualRadioPlacement(signal)
+            }
+        }
     }
 
     fun openRadioPointsAtMap(pointIds: List<Long>) {
@@ -4399,6 +4431,75 @@ fun ClearGpsApp(
                             88.dp
                     )
             )
+            if (selectedTab == AppTab.MAP && pendingManualRadioSignal != null) {
+                val pendingSignal = pendingManualRadioSignal!!
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Outlined.GpsFixed,
+                        contentDescription = "Прицел эталонной точки",
+                        tint = colors.primary,
+                        modifier = Modifier.size(42.dp)
+                    )
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp)
+                        .fillMaxWidth(0.94f),
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surfaceContainerHigh,
+                    shadowElevation = 8.dp
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Эталонное место устройства", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (pendingSignal.type == "wifi" && pendingSignal.ssid.isNotBlank()) pendingSignal.ssid else pendingSignal.identifier,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("Перемести карту так, чтобы прицел указывал на физическое место устройства.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = manualRadioAccuracyText,
+                            onValueChange = { manualRadioAccuracyText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Погрешность, метры") }
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { pendingManualRadioSignal = null }, modifier = Modifier.weight(1f)) {
+                                Text("Отмена")
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    val accuracy = manualRadioAccuracyText.replace(',', '.').toDoubleOrNull()
+                                    val coordinate = mapController.cameraTargetCoordinate()
+                                    if (accuracy == null || !accuracy.isFinite() || accuracy !in 1.0..100_000.0) {
+                                        Toast.makeText(context, "Укажи погрешность от 1 до 100000 метров.", Toast.LENGTH_LONG).show()
+                                    } else if (coordinate == null) {
+                                        Toast.makeText(context, "Карта ещё не готова. Подожди загрузки и попробуй снова.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        scope.launch {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                database.saveManualRadioGroundTruth(pendingSignal, coordinate.latitude, coordinate.longitude, accuracy)
+                                            }
+                                            if (saved != null) {
+                                                pendingManualRadioSignal = null
+                                                refreshLocalUi()
+                                                openRadioPointDetails(saved.pointId)
+                                                Toast.makeText(context, "Эталонная точка сохранена в локальной базе.", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "Не удалось сохранить устройство в локальную базу.", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Сохранить") }
+                        }
+                    }
+                }
+            }
             if (selectedTab == AppTab.MAP && selectedMapPoint != null) {
                 RadioPointDetailsSheet(
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -4413,11 +4514,15 @@ fun ClearGpsApp(
                     onDismiss = { closeRadioPointDetails() },
                     onSetTransmitterLocation = {
                         selectedMapPoint?.let { point ->
-                            if (point.type == "wifi" || point.type == "cell") {
-                                pendingTransmitterPointId = point.id
-                                mapTapMode = MapTapMode.PLACE_TRANSMITTER
-                                Toast.makeText(context, "Коснись карты в физическом месте этого передатчика.", Toast.LENGTH_LONG).show()
-                            }
+                            beginManualRadioPlacement(
+                                RadioSignal(
+                                    type = point.type,
+                                    identifier = point.identifier,
+                                    rssi = point.rssi,
+                                    frequency = point.frequency,
+                                    ssid = point.ssid
+                                )
+                            )
                         }
                     },
                     onConfirmWifiCandidate = { candidateId ->
@@ -5098,7 +5203,8 @@ fun ClearGpsApp(
             RadioDetectionsBottomSheet(
                 category = selectedRadioCategory!!,
                 signals = observedRadioSignals.filter { it.type == selectedRadioCategory },
-                onDismiss = { selectedRadioCategory = null }
+                onDismiss = { selectedRadioCategory = null },
+                onSignalSelected = { signal -> handleRadioSignalSelected(signal) }
             )
         }
         if (showMapLegend && selectedTab == AppTab.MAP) {
@@ -7790,7 +7896,7 @@ private fun RadioPointDetailsSheet(
                         onClick = onSetTransmitterLocation,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        enabled = point.type == "wifi" || point.type == "cell"
+                        enabled = point.type in setOf("wifi", "cell", "ble")
                     ) {
                         Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -9857,7 +9963,8 @@ private const val RECORD_INTERVAL_MS = 15_000L
 private fun RadioDetectionsBottomSheet(
     category: String,
     signals: List<RadioSignal>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSignalSelected: (RadioSignal) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val title = when (category) {
@@ -9887,7 +9994,7 @@ private fun RadioDetectionsBottomSheet(
             } else {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(signals, key = { it.type + "|" + it.identifier }) { signal ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Column(Modifier.fillMaxWidth().clickable { onSignalSelected(signal) }.padding(vertical = 7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     if (signal.type == "wifi" && signal.ssid.isNotBlank()) signal.ssid else signal.identifier,
@@ -9913,7 +10020,7 @@ private fun RadioDetectionsBottomSheet(
                 }
             }
             Text(
-                "Показаны сигналы из уже выполненного снимка. Повторный поиск по базе при открытии окна не запускается.",
+                "Выбери устройство: сохранённое откроется в карточке, новое — на карте для привязки эталонного места.",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
