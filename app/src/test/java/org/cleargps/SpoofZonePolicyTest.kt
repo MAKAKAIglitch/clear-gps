@@ -106,6 +106,41 @@ class SpoofZonePolicyTest {
         assertFalse(assessment.nearAirport)
     }
 
+    @Test
+    fun latitudePrefilterUsesBinarySearchAndKeepsOnlyNearbyLatitudeRows() {
+        val airports = listOf(
+            airport.copy(ident = "SOUTH", latitude = 45.0),
+            airport.copy(ident = "NEAR-SOUTH", latitude = 46.20),
+            airport.copy(ident = "NEAR-NORTH", latitude = 46.27),
+            airport.copy(ident = "NORTH", latitude = 47.0)
+        ).sortedBy { it.latitude }
+
+        val candidates = airportCandidatesByLatitude(
+            airportsSortedByLatitude = airports,
+            latitude = 46.2381,
+            longitude = 6.1089,
+            searchRadiusMeters = 2_000.0
+        )
+
+        assertEquals(listOf("NEAR-SOUTH", "NEAR-NORTH"), candidates.map { it.ident })
+    }
+
+    @Test
+    fun emptyLatitudePrefilterDoesNotLookLikeMissingAirportCatalogue() {
+        val assessment = SpoofZonePolicy.assess(
+            point = ZonePoint(46.2381, 6.1089),
+            accuracyMeters = 10.0,
+            enabledZones = emptyList(),
+            airports = emptyList(),
+            airportAvoidanceEnabled = true,
+            airportCatalogAvailable = true
+        )
+
+        assertTrue(assessment.airportCheckAvailable)
+        assertFalse(assessment.nearAirport)
+        assertFalse(assessment.blocksRadioData)
+    }
+
     private fun zone() = SavedRiskZone(
         name = "Test spoofing zone",
         points = listOf(

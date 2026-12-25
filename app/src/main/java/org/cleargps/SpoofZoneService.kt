@@ -10,6 +10,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -32,6 +33,46 @@ data class SpoofZoneAssessment(
  * Shared manual-zone and airport proximity policy for both radio write and read paths.
  * The airport check is deliberately separate from the hard manual spoof-zone state.
  */
+/**
+ * Uses a latitude-sorted airport snapshot to narrow a radius query before exact
+ * longitude/distance checks. Invalid query coordinates retain the full list so
+ * SpoofZonePolicy can preserve its fail-closed behaviour.
+ */
+internal fun airportCandidatesByLatitude(
+    airportsSortedByLatitude: List<AirportRecord>,
+    latitude: Double,
+    longitude: Double,
+    searchRadiusMeters: Double
+): List<AirportRecord> {
+    if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+        !longitude.isFinite() || longitude !in -180.0..180.0 ||
+        !searchRadiusMeters.isFinite() || searchRadiusMeters < 0.0
+    ) return airportsSortedByLatitude
+    if (airportsSortedByLatitude.isEmpty()) return emptyList()
+
+    val marginDegrees = searchRadiusMeters / 110_574.0
+    val minimumLatitude = (latitude - marginDegrees).coerceAtLeast(-90.0)
+    val maximumLatitude = (latitude + marginDegrees).coerceAtMost(90.0)
+
+    var low = 0
+    var high = airportsSortedByLatitude.size
+    while (low < high) {
+        val middle = (low + high) ushr 1
+        if (airportsSortedByLatitude[middle].latitude < minimumLatitude) low = middle + 1
+        else high = middle
+    }
+    val first = low
+
+    low = first
+    high = airportsSortedByLatitude.size
+    while (low < high) {
+        val middle = (low + high) ushr 1
+        if (airportsSortedByLatitude[middle].latitude <= maximumLatitude) low = middle + 1
+        else high = middle
+    }
+    return airportsSortedByLatitude.subList(first, low)
+}
+
 internal class SpoofZoneService(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
@@ -39,6 +80,7 @@ internal class SpoofZoneService(context: Context) {
     private data class CachedPolicy(
         val zones: List<SavedRiskZone>,
         val airports: List<AirportRecord>,
+        val airportsByLatitude: List<AirportRecord>,
         val airportAvoidanceEnabled: Boolean,
         val airportRadiusMeters: Int,
         val airportExclusions: Set<String>
@@ -54,9 +96,11 @@ internal class SpoofZoneService(context: Context) {
             .map { it.trim().uppercase(Locale.ROOT) }
             .filter { it.isNotBlank() }
             .toSet()
+        val airportSnapshot = AirportCatalogStore.load(appContext)
         cachedPolicy = CachedPolicy(
             zones = ZoneStore.loadAll(appContext).filter { it.enabled },
-            airports = AirportCatalogStore.load(appContext).airports,
+            airports = airportSnapshot.airports,
+            airportsByLatitude = airportSnapshot.airports.sortedBy { it.latitude },
             airportAvoidanceEnabled = prefs.getBoolean(
                 ClearGpsPreferences.KEY_AIRPORT_AVOIDANCE_ENABLED, true
             ),
@@ -74,14 +118,24 @@ internal class SpoofZoneService(context: Context) {
 
     fun assess(latitude: Double, longitude: Double, accuracyMeters: Double? = null): SpoofZoneAssessment {
         val current = policy()
+        val accuracyExpansion = accuracyMeters
+            ?.takeIf { it.isFinite() && it in 0.0..500.0 }
+            ?: 0.0
+        val searchRadiusMeters = current.airportRadiusMeters + accuracyExpansion
+        val airportCandidates = if (current.airportAvoidanceEnabled) {
+            airportCandidatesByLatitude(
+                current.airportsByLatitude, latitude, longitude, searchRadiusMeters
+            )
+        } else emptyList()
         return SpoofZonePolicy.assess(
             point = ZonePoint(latitude, longitude),
             accuracyMeters = accuracyMeters,
             enabledZones = current.zones,
-            airports = current.airports,
+            airports = airportCandidates,
             airportAvoidanceEnabled = current.airportAvoidanceEnabled,
             airportRadiusMeters = current.airportRadiusMeters,
-            airportExclusions = current.airportExclusions
+            airportExclusions = current.airportExclusions,
+            airportCatalogAvailable = current.airports.isNotEmpty()
         )
     }
 
@@ -148,16 +202,17 @@ internal object SpoofZonePolicy {
         airports: List<AirportRecord>,
         airportAvoidanceEnabled: Boolean = true,
         airportRadiusMeters: Int = SpoofZoneService.DEFAULT_AIRPORT_RADIUS_METERS,
-        airportExclusions: Set<String> = emptySet()
+        airportExclusions: Set<String> = emptySet(),
+        airportCatalogAvailable: Boolean = airports.isNotEmpty()
     ): SpoofZoneAssessment {
-        val airportCheckAvailable = !airportAvoidanceEnabled || airports.isNotEmpty()
+        val airportCheckAvailable = !airportAvoidanceEnabled || airportCatalogAvailable
         if (!point.latitude.isFinite() || point.latitude !in -90.0..90.0 ||
             !point.longitude.isFinite() || point.longitude !in -180.0..180.0
         ) {
             // Invalid coordinates fail closed if a spoof zone or airport buffer is configured.
             return SpoofZoneAssessment(
                 insideManualZone = enabledZones.isNotEmpty(),
-                nearAirport = airportAvoidanceEnabled && airports.isNotEmpty(),
+                nearAirport = airportAvoidanceEnabled && airportCatalogAvailable,
                 airportCheckAvailable = airportCheckAvailable
             )
         }
@@ -189,9 +244,9 @@ internal object SpoofZonePolicy {
                 .filter { airport ->
                     airport.latitude.isFinite() && airport.latitude in -90.0..90.0 &&
                         airport.longitude.isFinite() && airport.longitude in -180.0..180.0 &&
-                        airport.allCodes().none { it in airportExclusions } &&
                         abs(airport.latitude - point.latitude) <= latitudeMarginDegrees &&
-                        abs(shortestLongitudeDeltaDegrees(airport.longitude - point.longitude)) <= longitudeMarginDegrees
+                        abs(shortestLongitudeDeltaDegrees(airport.longitude - point.longitude)) <= longitudeMarginDegrees &&
+                        airport.allCodes().none { it in airportExclusions }
                 }
                 .map { airport -> airport to distanceMeters(point, ZonePoint(airport.latitude, airport.longitude)) }
                 .filter { it.second <= searchRadiusMeters }
