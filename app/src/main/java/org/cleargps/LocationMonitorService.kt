@@ -896,6 +896,8 @@ class LocationMonitorService : Service(), LocationListener {
                     autoGpsFixEverReceived = false
                     lastGpsProbeLocation = null
                     autoRadioMotionAnchor = null
+                    lastRadioMockFix = null
+                    lastRadioMockFixAtElapsedMs = 0L
                     autoRadioPositionFusionEngine.reset()
                 }
                 prefs.edit().putBoolean(KEY_AUTO_RADIO_FALLBACK_ACTIVE, false).apply()
@@ -932,12 +934,12 @@ class LocationMonitorService : Service(), LocationListener {
                 .putBoolean(KEY_AUTO_RADIO_FALLBACK_ACTIVE, isAutoRadioFallbackActive())
                 .apply()
             startAutoRadioDatabaseRefreshLoop()
-            startVehicleLocationPublisher(nextPositionMode)
             // IMU may adjust a short prediction, but never creates a position anchor or trust signal.
             barometerReader?.start()
             imuMotionReader?.start()
             configureReplayRadioCapture(nextPositionMode)
             lastTrustedGpsFixForObd2 = null
+            startVehicleLocationPublisher(nextPositionMode)
             if (mockFreshnessJob?.isActive != true) startMockFreshnessWatchdog()
             DiagnosticLogStore.log(
                 this, "SERVICE",
