@@ -35,6 +35,7 @@ class OpenCellIdPositionEstimatorTest {
         assertNotNull(estimate)
         assertEquals(51.5, estimate!!.latitude, 0.000001)
         assertTrue(estimate.accuracyMeters >= 5_000.0)
+        assertEquals(800.0, estimate.coverageRadiusMeters!!, 0.0)
         assertEquals(now, estimate.updatedAt)
         assertEquals(setOf("opencellid"), estimate.contributingSources)
         assertTrue(estimate.fallbackUsed)
