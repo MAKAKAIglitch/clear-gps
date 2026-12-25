@@ -20,7 +20,7 @@ class ForegroundRadioPositionSearchPolicyTest {
     }
 
     @Test
-    fun foregroundAutoSearchRunsOnlyWhenAndroidLocationIsUnavailable() {
+    fun foregroundAutoDiscoveryRunsEvenWhenAndroidLocationIsAvailable() {
         assertTrue(
             ForegroundRadioPositionSearchPolicy.shouldSearch(
                 appVisible = true,
@@ -30,13 +30,33 @@ class ForegroundRadioPositionSearchPolicyTest {
                 hasLocationPermission = true
             )
         )
-        assertFalse(
+        assertTrue(
             ForegroundRadioPositionSearchPolicy.shouldSearch(
                 appVisible = true,
                 monitoring = false,
                 positionModeKey = "auto",
                 hasActiveAndroidLocation = true,
                 hasLocationPermission = true
+            )
+        )
+        assertTrue(
+            ForegroundRadioPositionSearchPolicy.shouldSearch(
+                appVisible = true,
+                monitoring = true,
+                positionModeKey = "auto",
+                hasActiveAndroidLocation = true,
+                hasLocationPermission = true,
+                autoRadioFallbackActive = false
+            )
+        )
+        assertFalse(
+            ForegroundRadioPositionSearchPolicy.shouldSearch(
+                appVisible = true,
+                monitoring = true,
+                positionModeKey = "auto",
+                hasActiveAndroidLocation = false,
+                hasLocationPermission = true,
+                autoRadioFallbackActive = true
             )
         )
     }

@@ -1,8 +1,8 @@
 package org.cleargps
 
 /**
- * Controls the foreground-only position refresh introduced by roadmap items P2.2 and P2.7.
- * Scheduled foreground-service scans keep ownership whenever monitoring is enabled.
+ * Controls foreground radio discovery and position refresh.
+ * Radio-only positioning and active Auto fallback remain owned by the foreground service.
  */
 internal object ForegroundRadioPositionSearchPolicy {
     fun intervalMillis(
@@ -35,11 +35,14 @@ internal object ForegroundRadioPositionSearchPolicy {
         hasActiveAndroidLocation: Boolean,
         hasLocationPermission: Boolean,
         autoRadioFallbackActive: Boolean = false
-    ): Boolean =
-        appVisible &&
-            !monitoring &&
-            hasLocationPermission &&
-            shouldRefreshMapCenter(positionModeKey, hasActiveAndroidLocation, autoRadioFallbackActive)
+    ): Boolean {
+        if (!appVisible || !hasLocationPermission) return false
+        return when (positionModeKey) {
+            RADIO_MODE, LEGACY_RADIO_MODE -> !monitoring
+            AUTO_MODE -> !(monitoring && autoRadioFallbackActive)
+            else -> false
+        }
+    }
 
     fun shouldUseOpenCellIdFallback(
         hasCurrentEstimate: Boolean,

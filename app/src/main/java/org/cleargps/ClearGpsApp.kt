@@ -2889,13 +2889,13 @@ fun ClearGpsApp(
     ) {
         if (!shouldRunForegroundRadioSearch) return@LaunchedEffect
 
-        // The service owns scheduled scans while monitoring is on. This foreground loop is
-        // only for an open app with monitoring off and a selected radio position source.
-        while (shouldRunForegroundRadioSearch && appVisible && !monitorEnabled &&
+        // Keep radio discovery active in Auto mode even while GNSS is healthy.
+        // The service owns scans only for radio-only positioning or an active Auto radio fallback.
+        while (shouldRunForegroundRadioSearch && appVisible &&
             hasAnyLocationPermission(context)
         ) {
-            while (scanBusy && appVisible && !monitorEnabled) delay(100L)
-            if (!appVisible || monitorEnabled || !hasAnyLocationPermission(context)) break
+            while (scanBusy && appVisible) delay(100L)
+            if (!appVisible || !hasAnyLocationPermission(context)) break
 
             val cycleStartedAtElapsedMillis = SystemClock.elapsedRealtime()
             val speedKmh = Obd2SharedState.freshSpeedKmh(prefs)?.toFloat()
@@ -2921,20 +2921,20 @@ fun ClearGpsApp(
                 // 15-minute cooldown and 100-attempt UTC-day budget.
                 startOpenCellIdLookup()
                 while ((openCellIdLoading || openCellIdLookupJob?.isActive == true) &&
-                    appVisible && !monitorEnabled
+                    appVisible
                 ) {
                     delay(100L)
                 }
-                if (appVisible && !monitorEnabled && hasAnyLocationPermission(context)) {
-                    while (scanBusy && appVisible && !monitorEnabled) delay(100L)
-                    if (appVisible && !monitorEnabled) {
+                if (appVisible && hasAnyLocationPermission(context)) {
+                    while (scanBusy && appVisible) delay(100L)
+                    if (appVisible) {
                         // Re-run the read-only position estimate against the newly cached cells.
                         performScan(false, awaitFreshWifiScan = false)
                     }
                 }
             }
 
-            if (!appVisible || monitorEnabled) break
+            if (!appVisible) break
             val remainingDelayMillis = BatteryProfilePolicy.remainingDelayMillis(
                 updateIntervalMillis,
                 cycleStartedAtElapsedMillis,
