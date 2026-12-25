@@ -54,6 +54,21 @@ class OpenCellIdPositionEstimatorTest {
         assertEquals(2, estimate.matchedCount)
     }
 
+
+    @Test fun widerReportedCellCoverageProducesWiderPositionUncertainty() {
+        val smallCoverage = OpenCellIdPositionEstimator.estimate(
+            listOf(evidence("LTE", 123L, 51.5, -0.1, range = 800)), now
+        )
+        val wideCoverage = OpenCellIdPositionEstimator.estimate(
+            listOf(evidence("LTE", 123L, 51.5, -0.1, range = 20_000)), now
+        )
+
+        assertNotNull(smallCoverage)
+        assertNotNull(wideCoverage)
+        assertTrue(wideCoverage!!.accuracyMeters > smallCoverage!!.accuracyMeters)
+        assertEquals(20_000.0, wideCoverage.coverageRadiusMeters!!, 0.0)
+    }
+
     @Test fun deprecatedChangeableFlagDoesNotChangeCellConfidence() {
         val fixed = OpenCellIdPositionEstimator.estimate(
             listOf(evidence("LTE", 123L, 51.5, -0.1, changeable = false)), now
