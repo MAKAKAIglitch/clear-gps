@@ -2809,12 +2809,12 @@ fun ClearGpsApp(
     val estimatedRadioCoordinate = currentRadioEstimate?.let { MapCoordinate(it.latitude, it.longitude) }
     // Prefer the service's exact published fix when available; otherwise show the latest
     // local estimate (including its bounded stale fallback) on the map.
-    val radioCoordinate = if (positionMode.includesRadio && mockOutputActive) {
+    val radioCoordinate = if (positionMode == PositionMode.RADIO_ONLY && mockOutputActive) {
         publishedMockCoordinate ?: estimatedRadioCoordinate
     } else {
         estimatedRadioCoordinate
     }
-    val radioAccuracy = if (positionMode.includesRadio && mockOutputActive && publishedMockCoordinate != null) {
+    val radioAccuracy = if (positionMode == PositionMode.RADIO_ONLY && mockOutputActive && publishedMockCoordinate != null) {
         publishedMockAccuracy ?: currentRadioEstimate?.accuracyMeters
     } else {
         currentRadioEstimate?.accuracyMeters
@@ -2871,7 +2871,7 @@ fun ClearGpsApp(
         mockOutputActive && publishedMockCoordinate != null && !mockCoordinateHeld &&
             serviceStatus.contains("BeaconDB", ignoreCase = true) ->
             "BeaconDB · временная публикация mock GPS"
-        positionMode.usesRadio && publishedMockCoordinate != null && !mockCoordinateHeld &&
+        positionMode == PositionMode.RADIO_ONLY && publishedMockCoordinate != null && !mockCoordinateHeld &&
             "Mock GPS · опубликованная радиопозиция"
         gpsCoordinateHeld && activeLocation == null && positionMode.usesGps && !positionMode.usesRadio ->
             "GNSS-координата удерживается фильтром доверия"
