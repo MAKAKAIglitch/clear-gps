@@ -77,6 +77,23 @@ class RadioSourcePositionFusionTest {
         assertEquals(setOf("local"), combined!!.contributingSources)
     }
 
+
+    @Test
+    fun fusedEstimatePreservesCoverageRadiusFromContributingProvider() {
+        val cell = estimate(51.5, -0.1, 5_500.0, "cell").copy(coverageRadiusMeters = 4_000.0)
+        val local = estimate(51.50001, -0.10001, 100.0, "local")
+
+        val combined = RadioPositionFusion.combine(
+            listOf(
+                RadioPositionFusion.SourceEstimate("local", local, 1.0),
+                RadioPositionFusion.SourceEstimate("opencellid", cell, 0.3)
+            )
+        )
+
+        assertNotNull(combined)
+        assertEquals(4_000.0, combined!!.coverageRadiusMeters!!, 0.0)
+    }
+
     @Test
     fun invalidCoordinatesAndWeightsAreIgnored() {
         val combined = RadioPositionFusion.combine(
