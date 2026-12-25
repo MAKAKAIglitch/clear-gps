@@ -2182,15 +2182,18 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                     val signal = eligible.firstOrNull {
                         canonicalIdentifier(it.identifier) == identifier
                     } ?: continue
+                    val referenceRssi = signal.bleReferenceRssiAtOneMeterDbm ?: continue
+                    val mad = signal.bleRssiMadDb ?: continue
+                    val sampleCount = signal.bleRssiSampleCount ?: continue
                     add(
                         BleBeaconCentroidProfile.Anchor(
                             identifier = identifier,
                             latitude = cursor.getDouble(1),
                             longitude = cursor.getDouble(2),
                             rssiDbm = signal.rssi,
-                            referenceRssiAtOneMeterDbm = signal.bleReferenceRssiAtOneMeterDbm ?: continue,
-                            rssiMadDb = signal.bleRssiMadDb ?: continue,
-                            sampleCount = signal.bleRssiSampleCount ?: continue,
+                            referenceRssiAtOneMeterDbm = referenceRssi,
+                            rssiMadDb = mad,
+                            sampleCount = sampleCount,
                             coordinateAccuracyMeters = cursor.getDouble(3)
                         )
                     )
