@@ -567,6 +567,7 @@ fun ClearGpsApp(
     var observedRadioSignals by remember { mutableStateOf(emptyList<RadioSignal>()) }
     var selectedRadioCategory by remember { mutableStateOf<String?>(null) }
     var pendingManualRadioSignal by remember { mutableStateOf<RadioSignal?>(null) }
+    var manualRadioPlacementIsGroundTruth by remember { mutableStateOf(false) }
     var manualRadioAccuracyText by remember { mutableStateOf("25") }
     var lastScanAt by remember { mutableStateOf(prefs.getLong(ClearGpsPreferences.KEY_LAST_SCAN_AT, 0L)) }
     var recordedCount by remember { mutableStateOf(prefs.getInt(ClearGpsPreferences.KEY_LAST_RECORDED_COUNT, 0)) }
@@ -928,10 +929,11 @@ fun ClearGpsApp(
         mapController.setViewportPadding(0, 0)
     }
 
-    fun beginManualRadioPlacement(signal: RadioSignal) {
+    fun beginManualRadioPlacement(signal: RadioSignal, groundTruth: Boolean = false) {
         selectedRadioCategory = null
         closeRadioPointDetails()
         pendingManualRadioSignal = signal
+        manualRadioPlacementIsGroundTruth = groundTruth
         manualRadioAccuracyText = "25"
         navigateToTab(AppTab.MAP)
         val initial = liveLocation?.let { MapCoordinate(it.latitude, it.longitude) }
@@ -4442,7 +4444,7 @@ fun ClearGpsApp(
                 Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Outlined.GpsFixed,
-                        contentDescription = "Прицел эталонной точки",
+                        contentDescription = if (manualRadioPlacementIsGroundTruth) "Прицел места передатчика" else "Прицел места наблюдения",
                         tint = colors.primary,
                         modifier = Modifier.size(42.dp).zIndex(10f)
                     )
@@ -4456,7 +4458,7 @@ fun ClearGpsApp(
                     shadowElevation = 8.dp
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Эталонное место устройства", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(if (manualRadioPlacementIsGroundTruth) "Физическое место передатчика" else "Место наблюдения сигнала", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (pendingSignal.type == "wifi" && pendingSignal.ssid.isNotBlank()) pendingSignal.ssid else pendingSignal.identifier,
                             style = MaterialTheme.typography.bodySmall,
@@ -4464,7 +4466,7 @@ fun ClearGpsApp(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text("Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети.", style = MaterialTheme.typography.bodySmall)
+                        Text(if (manualRadioPlacementIsGroundTruth) "Перемести карту так, чтобы прицел указывал на физическое место передатчика." else "Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = manualRadioAccuracyText,
                             onValueChange = { manualRadioAccuracyText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
@@ -4486,16 +4488,34 @@ fun ClearGpsApp(
                                         Toast.makeText(context, "Карта ещё не готова. Подожди загрузки и попробуй снова.", Toast.LENGTH_LONG).show()
                                     } else {
                                         scope.launch {
-                                            val saved = withContext(Dispatchers.IO) {
-                                                database.saveManualRadioObservation(pendingSignal, coordinate.latitude, coordinate.longitude, accuracy)
+                                            val savedPointId = withContext(Dispatchers.IO) {
+                                                if (manualRadioPlacementIsGroundTruth) {
+                                                    database.saveManualRadioGroundTruth(
+                                                        pendingSignal, coordinate.latitude, coordinate.longitude, accuracy
+                                                    )?.pointId
+                                                } else {
+                                                    database.saveManualRadioObservation(
+                                                        pendingSignal, coordinate.latitude, coordinate.longitude, accuracy
+                                                    )
+                                                }
                                             }
-                                            if (saved != null) {
+                                            if (savedPointId != null) {
                                                 pendingManualRadioSignal = null
                                                 refreshLocalUi()
-                                                openRadioPointDetails(saved)
-                                                Toast.makeText(context, "Наблюдение сохранено в локальной базе.", Toast.LENGTH_SHORT).show()
+                                                openRadioPointDetails(savedPointId)
+                                                val message = if (manualRadioPlacementIsGroundTruth) {
+                                                    "Физическое место передатчика сохранено."
+                                                } else {
+                                                    "Наблюдение сохранено в локальной базе."
+                                                }
+                                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                             } else {
-                                                Toast.makeText(context, "Не удалось сохранить наблюдение в локальную базу.", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(
+                                                    context,
+                                                    if (manualRadioPlacementIsGroundTruth) "Не удалось сохранить место передатчика."
+                                                    else "Не удалось сохранить наблюдение в локальную базу.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
                                             }
                                         }
                                     }
@@ -4528,7 +4548,8 @@ fun ClearGpsApp(
                                     rssi = point.rssi,
                                     frequency = point.frequency,
                                     ssid = point.ssid
-                                )
+                                ),
+                                groundTruth = true
                             )
                         }
                     },
