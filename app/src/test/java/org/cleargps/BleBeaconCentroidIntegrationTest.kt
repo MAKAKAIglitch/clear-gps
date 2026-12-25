@@ -20,6 +20,8 @@ class BleBeaconCentroidIntegrationTest {
     private lateinit var context: Context
     private lateinit var database: LocalRadioDatabase
 
+    private val testDatabaseName = "ble_centroid_integration_test.sqlite"
+
     private val originLatitude = 52.0
     private val originLongitude = 13.0
     private val referenceRssi = -59
@@ -28,14 +30,14 @@ class BleBeaconCentroidIntegrationTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        context.deleteDatabase(DB_NAME)
-        database = LocalRadioDatabase(context)
+        context.deleteDatabase(testDatabaseName)
+        database = LocalRadioDatabase(context, databaseName = testDatabaseName)
     }
 
     @After
     fun tearDown() {
         if (::database.isInitialized) database.close()
-        if (::context.isInitialized) context.deleteDatabase(DB_NAME)
+        if (::context.isInitialized) context.deleteDatabase(testDatabaseName)
     }
 
     @Test
