@@ -2336,10 +2336,10 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         excludeCoordinate: ((Double, Double, Double?) -> Boolean)?,
         preloadedPointMatches: Map<String, CurrentPointMatch>?
     ): PositionEstimateCalculation {
-        if (current.size < 2) {
+        if (current.isEmpty()) {
             DiagnosticLogStore.log(
                 appContext, "RADIO_DB",
-                "Расчёт пропущен: обнаружено только ${current.size} разных активных сигналов; требуется минимум 2"
+                "Расчёт пропущен: нет активных радиосигналов"
             )
             return PositionEstimateCalculation(null, 0L, 0L, 0L, 0)
         }
