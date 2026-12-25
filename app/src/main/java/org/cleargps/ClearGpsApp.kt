@@ -4437,7 +4437,7 @@ fun ClearGpsApp(
             )
             if (selectedTab == AppTab.MAP && pendingManualRadioSignal != null) {
                 val pendingSignal = pendingManualRadioSignal!!
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Outlined.GpsFixed,
                         contentDescription = "Прицел эталонной точки",
