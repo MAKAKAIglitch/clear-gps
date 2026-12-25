@@ -565,7 +565,7 @@ fun ClearGpsApp(
         )
     }
     var recording by remember {
-        mutableStateOf(!positionMode.gpsOnly && prefs.getBoolean(ClearGpsPreferences.KEY_RECORDING, false))
+        mutableStateOf(positionMode.includesRadio && prefs.getBoolean(ClearGpsPreferences.KEY_RECORDING, false))
     }
     var scanBusy by remember { mutableStateOf(false) }
     var explicitRadioScanJob by remember { mutableStateOf<Job?>(null) }
@@ -1035,8 +1035,8 @@ fun ClearGpsApp(
     }
 
     fun applyPositionMode(mode: PositionMode) {
-        if (mode.gpsOnly) {
-            // Switching to GPS-only must stop any in-flight UI radio scan and turn off
+        if (!mode.includesRadio) {
+            // Switching to a source selection without radio must stop in-flight radio scans and turn off
             // persistent radio recording so it cannot silently resume later.
             explicitRadioScanJob?.cancel()
             explicitRadioScanJob = null
@@ -1067,8 +1067,8 @@ fun ClearGpsApp(
     }
 
     suspend fun performScan(recordNow: Boolean, awaitFreshWifiScan: Boolean = true) {
-        if (positionMode.gpsOnly) {
-            // Hard guard: no route to RadioGeolocationRepository from GPS-only mode,
+        if (!positionMode.includesRadio) {
+            // Hard guard: no route to RadioGeolocationRepository when radio is not selected,
             // including stale callbacks that fire after the user changes mode.
             lastRadioScanHadFreshEstimate = false
             scanMessage = "Радиосканирование отключено в режиме GPS."
@@ -1193,9 +1193,9 @@ fun ClearGpsApp(
     }
 
     fun launchRadioScan(recordNow: Boolean, afterScan: (() -> Unit)? = null) {
-        if (positionMode.gpsOnly) {
+        if (!positionMode.includesRadio) {
             pendingRadioMapCenterAfterScan = false
-            scanMessage = "Радиосканирование отключено в режиме GPS."
+            scanMessage = "Радиоисточник не выбран."
             lookupPhase = LookupPhase.IDLE
             return
         }
@@ -1330,9 +1330,9 @@ fun ClearGpsApp(
                 serviceStatus = message
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
-        } else if (positionMode.gpsOnly) {
+        } else if (!positionMode.includesRadio) {
             pendingRadioMapCenterAfterScan = false
-            scanMessage = "Радиосканирование отключено в режиме GPS."
+            scanMessage = "Радиоисточник не выбран."
             lookupPhase = LookupPhase.IDLE
         } else if (result.values.any { it }) {
             if (useBle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -1363,8 +1363,8 @@ fun ClearGpsApp(
     }
 
     val startScan: (Boolean) -> Unit = { recordNow ->
-        if (positionMode.gpsOnly) {
-            scanMessage = "Радиосканирование отключено в режиме GPS."
+        if (!positionMode.includesRadio) {
+            scanMessage = "Радиоисточник не выбран."
             lookupPhase = LookupPhase.IDLE
         } else {
             pendingRecordScan = recordNow
@@ -2567,13 +2567,12 @@ fun ClearGpsApp(
     }
 
     LaunchedEffect(positionMode, hasAnyLocationPermission(context)) {
-        if (positionMode.usesRadio || positionMode.gpsOnly) {
+        if (!positionMode.usesGps) {
             liveLocation = null
             liveGnssLocation = null
         }
-        if (positionMode.gpsOnly) {
-            // Migrate older persisted settings: GPS-only mode must not keep a hidden
-            // radio-recording switch armed for when the user later changes modes.
+        if (!positionMode.includesRadio) {
+            // A mode without radio must not keep a hidden radio-recording switch armed.
             prefs.edit().putBoolean(ClearGpsPreferences.KEY_RECORDING, false).apply()
             if (recording) recording = false
         }
@@ -2609,8 +2608,11 @@ fun ClearGpsApp(
                 }
             }
             try {
-                val providers = if (positionMode.gpsOnly) listOf(LocationManager.GPS_PROVIDER)
-                    else listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                val providers = when {
+                    positionMode.gpsOnly -> listOf(LocationManager.GPS_PROVIDER)
+                    positionMode.usesGps -> listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                    else -> emptyList()
+                }
                 providers.forEach { provider ->
                     try {
                         val cached = manager.getLastKnownLocation(provider)
@@ -2638,9 +2640,9 @@ fun ClearGpsApp(
     LaunchedEffect(recording, appVisible, hasAnyLocationPermission(context), positionMode, scanIntervalSeconds, adaptiveScan, batteryProfile, monitorEnabled) {
         // GPS-only mode never runs the radio collection loop. In radio mode the service
         // performs the scan and honours the recording preference when monitoring is active.
-        if (recording && !positionMode.gpsOnly && appVisible && hasAnyLocationPermission(context) &&
+        if (recording && positionMode.includesRadio && appVisible && hasAnyLocationPermission(context) &&
             !(positionMode.usesRadio && monitorEnabled)) {
-            while (recording && appVisible && !positionMode.gpsOnly) {
+            while (recording && appVisible && positionMode.includesRadio) {
                 performScan(true, awaitFreshWifiScan = false)
                 val obdSpeedKmh = Obd2SharedState.freshSpeedKmh(prefs)?.toFloat()
                 val locationSpeedKmh = if (positionMode.usesRadio) null else liveLocation?.takeIf {
@@ -2720,9 +2722,8 @@ fun ClearGpsApp(
 
             // The foreground service owns radio scans while monitoring is active. Mirror its
             // latest persisted counters/message so the screen cannot stay stuck on an older scan.
-            val storedScanAt = if (positionMode.gpsOnly) 0L
-                else prefs.getLong(ClearGpsPreferences.KEY_LAST_SCAN_AT, 0L)
-            if (!positionMode.gpsOnly && !scanBusy && storedScanAt > 0L && storedScanAt > lastScanAt) {
+            val storedScanAt = if (positionMode.includesRadio) prefs.getLong(ClearGpsPreferences.KEY_LAST_SCAN_AT, 0L) else 0L
+            if (positionMode.includesRadio && !scanBusy && storedScanAt > 0L && storedScanAt > lastScanAt) {
                 wifiCount = prefs.getInt(ClearGpsPreferences.KEY_LAST_WIFI_COUNT, 0)
                 cellCount = prefs.getInt(ClearGpsPreferences.KEY_LAST_CELL_COUNT, 0)
                 bleCount = prefs.getInt(ClearGpsPreferences.KEY_LAST_BLE_COUNT, 0)
@@ -2920,7 +2921,7 @@ fun ClearGpsApp(
     }
 
     val shouldRunForegroundRadioSearch = ForegroundRadioPositionSearchPolicy.shouldSearch(
-        appVisible = appVisible,
+        appVisible = appVisible && positionMode.includesRadio,
         monitoring = monitorEnabled,
         positionModeKey = positionMode.key,
         hasActiveAndroidLocation = activeLocation != null,
@@ -2962,10 +2963,10 @@ fun ClearGpsApp(
             )
 
             // Periodic position searches never save a new radio observation/fingerprint (R5).
-            performScan(false, awaitFreshWifiScan = false)
+            if (positionMode.includesRadio) performScan(false, awaitFreshWifiScan = false)
 
-            val radioPositioningNeeded =
-                positionMode.usesRadio || autoRadioFallbackActive || activeLocation == null
+            val radioPositioningNeeded = positionMode.includesRadio &&
+                (positionMode.usesRadio || autoRadioFallbackActive || activeLocation == null)
             val shouldFallbackToOpenCellId = radioPositioningNeeded &&
                 ForegroundRadioPositionSearchPolicy.shouldUseOpenCellIdFallback(
                     hasCurrentEstimate = lastRadioScanHadFreshEstimate,
@@ -3019,10 +3020,10 @@ fun ClearGpsApp(
             hybrid = mapSourceMode == MapSourceMode.HYBRID
         )
     }
-    LaunchedEffect(showRadioPointsOnMap, positionMode.gpsOnly) {
+    LaunchedEffect(showRadioPointsOnMap, positionMode.includesRadio) {
         // Keep the user's layer visibility unchanged when a details sheet is opened;
         // forcing every radio marker visible during selection can rebuild thousands of features.
-        mapController.setShowRadioPoints(!positionMode.gpsOnly && showRadioPointsOnMap)
+        mapController.setShowRadioPoints(positionMode.includesRadio && showRadioPointsOnMap)
     }
     LaunchedEffect(mapPrimaryCoordinate, mapPrimaryAccuracy) {
         mapController.updatePrimary(mapPrimaryCoordinate, mapPrimaryAccuracy)
@@ -6197,7 +6198,7 @@ private fun MapHomeScreen(
                 color = colors.onSurfaceVariant
             )
         }
-        if (!mode.gpsOnly) {
+        if (mode.includesRadio) {
             if (scanBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -6335,7 +6336,7 @@ private fun MapHomeScreen(
 
         if (showDetails) {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (!mode.gpsOnly) {
+                if (mode.includesRadio) {
                     FilledTonalButton(
                         onClick = onScan,
                         enabled = !scanBusy,
