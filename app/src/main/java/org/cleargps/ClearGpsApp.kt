@@ -6992,7 +6992,7 @@ private fun DatabaseScreen(
                         onDeleteSourceSegment(segmentPendingDeletion)
                     }) { Text(stringResource(R.string.database_delete_record)) }
                 },
-                dismissButton = { TextButton(onClick = { pendingDeleteSourceSegment = null }) { Text("Отмена") } }
+                dismissButton = { TextButton(onClick = { pendingDeleteSourceSegment = null }) { Text(stringResource(R.string.common_cancel)) } }
             )
         }
         val dayPendingDeletion = pendingDeleteSourceDay
@@ -7690,7 +7690,7 @@ private fun BeaconDbDatabaseContent(
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(beacon.macAddress, fontWeight = FontWeight.SemiBold)
-                                            Text(beacon.ageMillis?.let { "возраст ${it / 1_000} с" } ?: stringResource(R.string.beacondb_signal_age_unknown),
+                                            Text(beacon.ageMillis?.let { stringResource(R.string.beacondb_signal_age, it / 1_000) } ?: stringResource(R.string.beacondb_signal_age_unknown),
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                         }
                                         Text(stringResource(R.string.beacondb_signal_strength, beacon.signalStrength),
@@ -7872,7 +7872,7 @@ private fun RadioPointPlaceSheet(
                 items(points, key = { it.id }) { point ->
                     val kind = when (point.type) {
                         "wifi" -> "Wi‑Fi"
-                        "cell" -> "Сотовая вышка"
+                        "cell" -> stringResource(R.string.radio_point_cell_tower)
                         else -> "Bluetooth LE"
                     }
                     Surface(
@@ -7923,6 +7923,7 @@ private fun RadioPointPlaceSheet(
     }
 }
 
+@Composable
 private fun wifiFrequencyBandLabel(frequencyMHz: Int): String? = when (frequencyMHz) {
     in 2_400..2_500 -> stringResource(R.string.wifi_band_2_4)
     in 4_900..5_900 -> stringResource(R.string.wifi_band_5)
@@ -8086,7 +8087,7 @@ private fun RadioPointDetailsSheet(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    stringResource(R.string.radio_details_bands, frequencies.mapNotNull(::wifiFrequencyBandLabel).distinct().joinToString(", ")),
+                                    stringResource(R.string.radio_details_bands, frequencies.mapNotNull { wifiFrequencyBandLabel(it) }.distinct().joinToString(", ")),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
