@@ -18,6 +18,8 @@ internal object RadioSourcePriorityPolicy {
             !primaryEstimateAlreadyUsesCells
 
     fun shouldIncludeCellOnlyBeaconDb(
-        preferredNonCellEstimateAvailable: Boolean
-    ): Boolean = !preferredNonCellEstimateAvailable
+        preferredNonCellEstimateAvailable: Boolean,
+        anotherCellEstimateAvailable: Boolean
+    ): Boolean =
+        !preferredNonCellEstimateAvailable && !anotherCellEstimateAvailable
 }
