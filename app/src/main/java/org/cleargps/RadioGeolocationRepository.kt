@@ -214,7 +214,6 @@ class RadioGeolocationRepository(private val context: Context) {
         }
         val localSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_LOCAL_ENABLED, true)
         val beaconSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true)
-        val openCellIdSourceEnabled = prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true)
         val safeMode = CrashLoopGuard.isSafeModeActive(context)
         spoofZoneService.refreshPolicy()
         val safeReference = if (mode == "radio" || mode == "radio_obd2") null else reference
@@ -268,26 +267,6 @@ class RadioGeolocationRepository(private val context: Context) {
                 ?: preferredEvaluation
             Triple(preferredEvaluation, cellFallbackEvaluation, selectedEvaluation) to
                 ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
-        }
-        val openCellIdTask = async(Dispatchers.IO) {
-            val startedAtNanos = System.nanoTime()
-            var matchedRows = 0
-            val estimate = if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) {
-                val evidence = snapshot.signals.asSequence()
-                    .filter { it.type == "cell" }
-                    .mapNotNull { signal ->
-                        val key = OpenCellIdCellKey.fromRadioSignal(signal) ?: return@mapNotNull null
-                        val record = database.getOpenCellIdCell(key) ?: return@mapNotNull null
-                        signal to record
-                    }.toList()
-                matchedRows = evidence.size
-                OpenCellIdPositionEstimator.estimate(evidence)
-            } else null
-            Triple(
-                estimate,
-                matchedRows,
-                ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
-            )
         }
         val (localEvaluations, localDbStageDurationMillis) = localEvaluationTask.await()
         val (preferredLocalEvaluation, cellFallbackEvaluation, localEvaluation) = localEvaluations
@@ -363,11 +342,6 @@ class RadioGeolocationRepository(private val context: Context) {
             BeaconDbClient.lookupCached(beaconRequest, beaconUnsupportedCellCount)
         } else null
 
-        // OpenCellID's independent lookup has been running alongside the primary SQLite
-        // fingerprint query since the snapshot became available.
-        val (openCellIdEstimate, openCellIdMatchedRows, openCellIdDurationMillis) = openCellIdTask.await()
-        DiagnosticLogStore.log(context, "RADIO_DB", "Локальный каталог OpenCellID: совпавших записей=" + openCellIdMatchedRows + ", оценка=" + (openCellIdEstimate != null) + ", время=" + openCellIdDurationMillis + " мс" + if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) "" else "; поиск пропущен по условиям")
-
         // Avoid counting the same live cell identifiers through multiple catalogues.
         val beaconCachedHasPreferredRadioData =
             beaconCachedResult?.wifiAccessPoints?.isNotEmpty() == true ||
@@ -421,16 +395,10 @@ class RadioGeolocationRepository(private val context: Context) {
                 primaryEstimateAlreadyUsesCells
             )) "" else "; поиск пропущен: приоритетная Wi-Fi/BLE-оценка уже доступна, сотовый источник учтён или условия не выполнены")
 
-        // OpenCellID and the local site catalogue may describe the same physical towers.
-        // Select one catalogue estimate instead of double-counting correlated cell evidence.
-        val selectedCellCatalogueEstimate = when {
-            primaryEstimateAlreadyUsesCells -> null
-            localCellSiteEstimate != null &&
-                (openCellIdEstimate == null ||
-                    localCellSiteEstimate.accuracyMeters <= openCellIdEstimate.accuracyMeters) ->
-                "cell-sites-local" to localCellSiteEstimate
-            openCellIdEstimate != null -> "opencellid" to openCellIdEstimate
-            else -> null
+        // Only the app's local cell-site catalogue is used here. Historic OpenCellID
+        // catalogue rows are deliberately left in SQLite but are no longer read.
+        val selectedCellCatalogueEstimate = localCellSiteEstimate?.let {
+            "cell-sites-local" to it
         }
 
         // If local SQLite/fingerprint and local cell catalogues cannot produce a fix,
@@ -912,10 +880,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val beaconEnabled =
             prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true) &&
                 prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_LOOKUP_ENABLED, false)
-        val openCellIdEnabled =
-            prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true) &&
-                OpenCellIdKeyStore.isEnabled(context) &&
-                OpenCellIdKeyStore.hasKey(context)
+        val openCellIdEnabled = false // OpenCellID integration retired; legacy data remains untouched.
         if (!beaconEnabled && !openCellIdEnabled) return null
 
         val fineLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
