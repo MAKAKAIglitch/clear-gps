@@ -5467,8 +5467,8 @@ private fun MapScreenPanel(
     ).count { it }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Text("Карта и объекты", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
@@ -5860,8 +5860,8 @@ private fun MapHomeScreen(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         FilledTonalButton(
             onClick = onOpenMap,
@@ -6613,8 +6613,8 @@ private fun DatabaseScreen(
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(databaseScrollState)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -8529,7 +8529,7 @@ private fun ZonesScreen(
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
         Text("Зоны спуфинга", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("Отмечай участки, где телефон показывает ложное или скачкообразное местоположение. Каждая зона хранится локально и может отдельно включаться в фильтре.",
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -8809,8 +8809,8 @@ private fun SettingsScreen(
         Modifier.fillMaxSize()
             .onGloballyPositioned { settingsRootY = it.positionInRoot().y }
             .verticalScroll(settingsScrollState)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Normal)
         Row(
