@@ -18,7 +18,7 @@ internal data class InertialNavigationTrailPoint(
  */
 internal object InertialNavigationTrailStore {
     private const val MAX_POINTS = 80
-    private const val RETENTION_NANOS = 60_000_000_000L
+    private const val RETENTION_NANOS = 30_000_000_000L
     private const val MIN_SAMPLE_INTERVAL_NANOS = 750_000_000L
     private const val MIN_SAMPLE_DISTANCE_METERS = 1.5
     private const val MAX_CONTINUOUS_STEP_METERS = 100.0
@@ -54,7 +54,16 @@ internal object InertialNavigationTrailStore {
     }
 
     @Synchronized
-    fun snapshot(): List<InertialNavigationTrailPoint> = points.toList()
+    fun snapshot(nowElapsedRealtimeNanos: Long = 0L): List<InertialNavigationTrailPoint> {
+        val newestTimestamp = points.lastOrNull()?.elapsedRealtimeNanos
+        if (nowElapsedRealtimeNanos > 0L && newestTimestamp != null &&
+            nowElapsedRealtimeNanos >= newestTimestamp &&
+            nowElapsedRealtimeNanos - newestTimestamp > RETENTION_NANOS
+        ) {
+            points.clear()
+        }
+        return points.toList()
+    }
 
     @Synchronized
     fun clear() {
