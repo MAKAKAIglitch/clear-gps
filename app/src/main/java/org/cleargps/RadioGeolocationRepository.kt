@@ -372,7 +372,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val beaconCachedHasPreferredRadioData =
             beaconCachedResult?.wifiAccessPoints?.isNotEmpty() == true ||
                 beaconCachedResult?.bluetoothBeacons?.isNotEmpty() == true
-        val preferredDatabaseEstimateInUse =
+        val preferredNonCellEstimateInUse =
             preferredDatabaseEstimateAvailable ||
                 beaconCachedHasPreferredRadioData ||
                 snapshot.wifiRttEstimate != null
@@ -389,7 +389,8 @@ class RadioGeolocationRepository(private val context: Context) {
             localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked &&
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = preferredDatabaseEstimateAvailable,
-                preferredBeaconDbEstimateAvailable = beaconCachedHasPreferredRadioData,
+                preferredBeaconDbEstimateAvailable =
+                    beaconCachedHasPreferredRadioData || snapshot.wifiRttEstimate != null,
                 primaryEstimateAlreadyUsesCells = primaryEstimateAlreadyUsesCells
             )
         ) {
@@ -457,7 +458,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val sourceEstimates = buildList {
             localEstimateWithFreshness
                 ?.takeIf { estimate ->
-                    !preferredDatabaseEstimateInUse ||
+                    !preferredNonCellEstimateInUse ||
                         estimate.matchedRadioTypes.any { it == "wifi" || it == "ble" }
                 }
                 ?.let { estimate ->
@@ -490,7 +491,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     cachedResult.wifiAccessPoints.isNotEmpty() ||
                         cachedResult.bluetoothBeacons.isNotEmpty() ||
                         RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(
-                            preferredDatabaseEstimateInUse
+                            preferredNonCellEstimateInUse
                         )
                 }
                 ?.let { cachedResult ->
