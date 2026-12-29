@@ -154,7 +154,7 @@ internal fun RadioRefinementScreen(
         if (isRunning) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = colors.secondaryContainer
             ) {
                 Row(
@@ -179,7 +179,7 @@ internal fun RadioRefinementScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainerHigh
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
