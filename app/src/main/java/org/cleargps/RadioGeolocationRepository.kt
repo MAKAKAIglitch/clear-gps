@@ -425,8 +425,17 @@ class RadioGeolocationRepository(private val context: Context) {
         }
 
         val sourceEstimates = buildList {
-            localEstimateWithFreshness?.let {
-                add(RadioPositionFusion.SourceEstimate("local", it, trustWeight = 1.0))
+            localEstimateWithFreshness?.let { estimate ->
+                val classification = RadioSourceTrustPolicy.classifyLocalFingerprint(
+                    estimate.matchedRadioTypes
+                )
+                add(
+                    RadioPositionFusion.SourceEstimate(
+                        classification.first,
+                        estimate,
+                        trustWeight = classification.second
+                    )
+                )
             }
             snapshot.wifiRttEstimate?.let { rttEstimate ->
                 val trustWeight = if (rttEstimate.accuracyMeters >= 250.0) 0.4 else 0.85
@@ -463,7 +472,15 @@ class RadioGeolocationRepository(private val context: Context) {
                         },
                         contributingSources = setOf("beacondb")
                     )
-                    add(RadioPositionFusion.SourceEstimate("beacondb", beaconEstimate, trustWeight = 0.85))
+                    add(
+                        RadioPositionFusion.SourceEstimate(
+                            "beacondb",
+                            beaconEstimate,
+                            trustWeight = RadioSourceTrustPolicy.beaconDbTrustWeight(
+                                beaconEstimate.matchedRadioTypes
+                            )
+                        )
+                    )
                 }
             }
         }
@@ -500,7 +517,11 @@ class RadioGeolocationRepository(private val context: Context) {
             context,
             "RADIO_FUSION",
             "Источников оценки=${sourceEstimates.size}, локальная БД вышек: совпадений=${localCellSiteEstimate?.matchedCount ?: 0}, " +
-                "fusion=${fusionDurationMillis} мс, обработка после сбора сводки=${snapshotProcessingAgeMillis} мс"
+                "fusion=${fusionDurationMillis} мс, обработка после сбора сводки=${snapshotProcessingAgeMillis} мс; " +
+                "кандидаты=" + sourceEstimates.joinToString("; ") { source ->
+                    "${source.source}[типы=${source.estimate.matchedRadioTypes.sorted().joinToString("+")}, " +
+                        "погрешность=${source.estimate.accuracyMeters.toInt()}м, доверие=${source.trustWeight}]"
+                }
         )
         val combinedEstimateBlocked = combinedEstimate?.let {
             spoofZoneService.assess(it.latitude, it.longitude, it.accuracyMeters).blocksRadioData
@@ -637,6 +658,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 val sourceTitles = estimate.contributingSources.map { source ->
                     when (source) {
                         "local" -> "локальная БД"
+                        "local-cell-fingerprint" -> "локальный сотовый fingerprint"
                         "beacondb" -> "BeaconDB (кэш)"
                         "opencellid" -> "OpenCellID (кэш вышек)"
                         "cell-sites-local" -> "локальная база вышек"
