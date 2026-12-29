@@ -8565,8 +8565,10 @@ private fun SettingsScreen(
         }
         settingsSearchQuery = ""
     }
-    BackHandler(enabled = selectedSettingsCategory != null) {
+    BackHandler(enabled = selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab) {
         selectedSettingsCategory = null
+        showStatusTab = false
+        showCapabilitiesTab = false
     }
 
     Column(
@@ -8576,57 +8578,42 @@ private fun SettingsScreen(
             .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Normal)
-    AppLanguageSetting()
         Row(
-            modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(18.dp)).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = true; showStatusTab = false; selectedSettingsCategory = null },
-                shape = RoundedCornerShape(14.dp),
-                color = if (showCapabilitiesTab) colors.secondaryContainer else Color.Transparent
-            ) {
-                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.settings_tab_capabilities), style = MaterialTheme.typography.labelLarge,
-                        color = if (showCapabilitiesTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
-                }
-            }
-            Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = true; selectedSettingsCategory = null },
-                shape = RoundedCornerShape(14.dp),
-                color = if (showStatusTab) colors.secondaryContainer else Color.Transparent
-            ) {
-                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.settings_tab_status), style = MaterialTheme.typography.labelLarge,
-                        color = if (showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
-                }
-            }
-            Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = false; selectedSettingsCategory = null },
-                shape = RoundedCornerShape(14.dp),
-                color = if (!showCapabilitiesTab && !showStatusTab) colors.secondaryContainer else Color.Transparent
-            ) {
-                Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.settings_tab_parameters), style = MaterialTheme.typography.labelLarge,
-                        color = if (!showCapabilitiesTab && !showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                if (selectedSettingsCategory == null && !showStatusTab && !showCapabilitiesTab) {
+                    Text(stringResource(R.string.settings_home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
         }
-        if (selectedSettingsCategory != null) {
+        if (selectedSettingsCategory == null && !showStatusTab && !showCapabilitiesTab) {
+            AppLanguageSetting()
+        }
+        if (selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selectedSettingsCategory = null }) {
-                    Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.rotate(90f))
+                IconButton(onClick = {
+                    selectedSettingsCategory = null
+                    showStatusTab = false
+                    showCapabilitiesTab = false
+                }) {
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.common_back), modifier = Modifier.rotate(90f))
                 }
                 Text(
-                    when (selectedSettingsCategory) {
-                        "position" -> stringResource(R.string.settings_search_group_position)
-                        "privacy" -> stringResource(R.string.settings_search_group_privacy)
-                        "map" -> stringResource(R.string.settings_search_group_map)
-                        "radio" -> stringResource(R.string.settings_search_group_radio)
-                        "advanced" -> stringResource(R.string.settings_search_group_advanced)
-                        "vibration" -> stringResource(R.string.settings_search_group_vibration)
-                        else -> stringResource(R.string.settings_search_group_other)
+                    when {
+                        showStatusTab -> stringResource(R.string.settings_tab_status)
+                        showCapabilitiesTab -> stringResource(R.string.settings_tab_capabilities)
+                        else -> when (selectedSettingsCategory) {
+                            "position" -> stringResource(R.string.settings_search_group_position)
+                            "privacy" -> stringResource(R.string.settings_search_group_privacy)
+                            "map" -> stringResource(R.string.settings_search_group_map)
+                            "radio" -> stringResource(R.string.settings_search_group_radio)
+                            "advanced" -> stringResource(R.string.settings_search_group_advanced)
+                            "vibration" -> stringResource(R.string.settings_search_group_vibration)
+                            else -> stringResource(R.string.settings_search_group_other)
+                        }
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
@@ -8666,6 +8653,29 @@ private fun SettingsScreen(
         } else if (showCapabilitiesTab) {
             DeviceCapabilitiesPanel()
         } else {
+
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_tab_status),
+                summary = stringResource(R.string.settings_status_card_summary),
+                icon = Icons.Outlined.Info,
+                expanded = false,
+                onClick = {
+                    showStatusTab = true
+                    showCapabilitiesTab = false
+                }
+            )
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_tab_capabilities),
+                summary = stringResource(R.string.settings_capabilities_card_summary),
+                icon = Icons.Outlined.GpsFixed,
+                expanded = false,
+                onClick = {
+                    showCapabilitiesTab = true
+                    showStatusTab = false
+                }
+            )
+        }
 
         OutlinedTextField(
             value = settingsSearchQuery,
@@ -8761,6 +8771,7 @@ private fun SettingsScreen(
             ) {
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.GpsFixed,
                 title = stringResource(R.string.settings_search_group_position),
                 summary = stringResource(R.string.position_desc_auto),
                 expanded = false,
@@ -8804,6 +8815,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Shield,
                 title = stringResource(R.string.settings_search_group_privacy),
                 summary = stringResource(R.string.settings_network_privacy_summary),
                 expanded = selectedSettingsCategory == "privacy",
@@ -8859,6 +8871,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Map,
                 title = stringResource(R.string.settings_search_group_map),
                 summary = stringResource(R.string.settings_map_summary),
                 expanded = selectedSettingsCategory == "map",
@@ -8917,6 +8930,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Wifi,
                 title = stringResource(R.string.settings_search_group_radio),
                 summary = stringResource(R.string.settings_radio_summary),
                 expanded = selectedSettingsCategory == "radio",
@@ -9090,6 +9104,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Settings,
                 title = stringResource(R.string.settings_search_group_advanced),
                 summary = stringResource(R.string.settings_advanced_summary),
                 expanded = selectedSettingsCategory == "advanced",
@@ -9190,6 +9205,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Vibration,
                 title = stringResource(R.string.settings_search_group_vibration),
                 summary = stringResource(R.string.settings_vibration_summary),
                 expanded = selectedSettingsCategory == "vibration",
@@ -9252,6 +9268,7 @@ private fun SettingsScreen(
 
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
+                icon = Icons.Outlined.Info,
                 title = stringResource(R.string.settings_search_group_other),
                 summary = stringResource(R.string.settings_diagnostics_summary),
                 expanded = selectedSettingsCategory == "diagnostics",
@@ -9354,6 +9371,7 @@ private fun SettingsSectionToggle(
     summary: String,
     expanded: Boolean,
     onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Settings,
     onPositioned: (Int) -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -9375,18 +9393,20 @@ private fun SettingsSectionToggle(
         color = colors.secondaryContainer.copy(alpha = 0.42f)
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Surface(Modifier.size(48.dp), shape = RoundedCornerShape(17.dp), color = colors.secondaryContainer) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = colors.onSecondaryContainer)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Icon(
-                Icons.Outlined.ExpandMore,
-                contentDescription = if (expanded) stringResource(R.string.settings_section_collapse) else stringResource(R.string.settings_section_expand),
-                modifier = Modifier.rotate(chevronRotation)
-            )
+            Icon(Icons.Outlined.ArrowForward, contentDescription = null, tint = colors.onSurfaceVariant)
         }
     }
 }
