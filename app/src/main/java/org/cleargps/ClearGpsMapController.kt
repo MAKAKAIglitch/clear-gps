@@ -62,6 +62,8 @@ class ClearGpsMapController {
     private var observationPointsSource: GeoJsonSource? = null
     private var selectedObservationSource: GeoJsonSource? = null
     private var radioPointsSource: GeoJsonSource? = null
+    /** Avoid rebuilding GeoJSON tiles when a scan republishes unchanged map features. */
+    private var lastRadioFeaturesJson: String? = null
     private var beaconDbSource: GeoJsonSource? = null
     private var openCellIdSource: GeoJsonSource? = null
     private var cellSiteUncertaintySource: GeoJsonSource? = null
@@ -370,6 +372,7 @@ class ClearGpsMapController {
         observationPointsSource = null
         selectedObservationSource = null
         radioPointsSource = null
+        lastRadioFeaturesJson = null
         beaconDbSource = null
         openCellIdSource = null
         cellSiteUncertaintySource = null
@@ -1107,6 +1110,7 @@ class ClearGpsMapController {
             .withMaxZoom(22)
             .withClusterRadius(48)
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
+        lastRadioFeaturesJson = null
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
         openCellIdSource = GeoJsonSource(OPENCELLID_SOURCE, emptyCollection(), pointSourceOptions)
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
@@ -1458,9 +1462,18 @@ class ClearGpsMapController {
             }
         } else emptyList()
         val features = radioFeatures + cellSiteFeatures
-        radioPointsSource?.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        val featureCollection = FeatureCollection.fromFeatures(features.toTypedArray())
+        val featureJson = featureCollection.toJson()
+        radioPointsSource?.let { source ->
+            // Repeated radio scans often carry the same map geometry. Avoid needlessly
+            // rebuilding the GeoJSON tile pyramid, which can expose stale/missing tiles.
+            if (featureJson != lastRadioFeaturesJson) {
+                source.setGeoJson(featureCollection)
+                lastRadioFeaturesJson = featureJson
+                map?.triggerRepaint()
+            }
+        }
         // Wi-Fi, BLE, radio-cell points and cell-site towers now share one clustering index.
-        map?.triggerRepaint()
     }
 
     private fun createCellSiteIcon(): Bitmap {
