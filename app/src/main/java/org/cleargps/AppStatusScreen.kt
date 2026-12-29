@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
@@ -89,144 +90,144 @@ internal fun AppStatusScreen(
     val colors = MaterialTheme.colorScheme
     val lastScanText = if (lastScanAt > 0L) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastScanAt))
-    } else "Ещё не выполнялось"
+    } else stringResource(R.string.status_not_run_yet)
 
     Column(verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { refreshRevision += 1 }) { Text("Обновить статусы" + if (refreshRevision > 0) " · $refreshRevision" else "") }
+            TextButton(onClick = { refreshRevision += 1 }) { Text(stringResource(R.string.status_refresh) + if (refreshRevision > 0) " · $refreshRevision" else "") }
         }
-        StatusGroup(title = "Общая готовность") {
+        StatusGroup(title = stringResource(R.string.status_group_readiness)) {
             StatusLine(
-                "Режим положения", positionModeTitle,
-                "Определяет, откуда приложение получает координаты.",
+                stringResource(R.string.status_position_mode), positionModeTitle,
+                stringResource(R.string.status_position_mode_detail),
                 StatusKind.INFO
             )
             StatusLine(
-                "Точная геолокация Android",
-                if (fineLocationGranted) "Разрешена" else "Нет разрешения",
-                if (fineLocationGranted) "Разрешение доступно для чтения радиоидентификаторов." else
-                    "Без него Android может скрывать Wi-Fi, Bluetooth и сотовые идентификаторы.",
+                stringResource(R.string.status_android_fine_location),
+                if (fineLocationGranted) stringResource(R.string.status_allowed) else stringResource(R.string.status_permission_missing),
+                if (fineLocationGranted) stringResource(R.string.status_radio_permission_detail) else
+                    stringResource(R.string.status_radio_permission_missing_detail),
                 if (fineLocationGranted) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
-                "Системная геолокация",
-                if (systemLocationEnabled) "Включена" else "Выключена",
-                "Это состояние системной службы Android, а не доказательство наличия GPS-фикса.",
+                stringResource(R.string.status_system_location),
+                if (systemLocationEnabled) stringResource(R.string.status_enabled) else stringResource(R.string.status_disabled),
+                stringResource(R.string.status_system_location_detail),
                 if (systemLocationEnabled) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
-                "Интернет",
-                if (internetAvailable) "Доступен" else "Нет проверенного соединения",
-                "Нужен для BeaconDB, OpenCellID, Overpass и онлайн-карт.",
+                stringResource(R.string.status_internet),
+                if (internetAvailable) stringResource(R.string.status_available) else stringResource(R.string.status_no_validated_connection),
+                stringResource(R.string.status_internet_detail),
                 if (internetAvailable) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
-                "Безопасный режим",
-                if (safeMode) "Активен" else "Не активен",
-                if (safeMode) "Сетевые внешние источники и часть фоновых задач заблокированы после повторных сбоев."
-                else "Ограничения безопасного режима не применяются.",
+                stringResource(R.string.status_safe_mode),
+                if (safeMode) stringResource(R.string.status_active) else stringResource(R.string.status_inactive),
+                if (safeMode) stringResource(R.string.status_safe_mode_active_detail)
+                else stringResource(R.string.status_safe_mode_inactive_detail),
                 if (safeMode) StatusKind.ERROR else StatusKind.OK
             )
-            val backgroundText = if (backgroundDecision.allowed) "Разрешены" else {
+            val backgroundText = if (backgroundDecision.allowed) stringResource(R.string.status_background_allowed) else {
                 when (backgroundDecision.blockReason) {
-                    PowerBlockReason.SYSTEM_POWER_SAVE -> "Пауза: системное энергосбережение"
-                    PowerBlockReason.LOW_BATTERY -> "Пауза: низкий заряд"
-                    PowerBlockReason.SCREEN_OFF -> "Пауза: экран выключен"
-                    null -> "Пауза по политике питания"
+                    PowerBlockReason.SYSTEM_POWER_SAVE -> stringResource(R.string.status_pause_power_save)
+                    PowerBlockReason.LOW_BATTERY -> stringResource(R.string.status_pause_low_battery)
+                    PowerBlockReason.SCREEN_OFF -> stringResource(R.string.status_pause_screen_off)
+                    null -> stringResource(R.string.status_pause_power_policy)
                 }
             }
             StatusLine(
-                "Необязательные фоновые задачи", backgroundText,
-                "Ручной запрос и активное позиционирование оцениваются отдельно.",
+                stringResource(R.string.status_optional_background), backgroundText,
+                stringResource(R.string.status_background_detail),
                 if (backgroundDecision.allowed) StatusKind.OK else StatusKind.WARNING
             )
         }
 
-        StatusGroup(title = "Локальная база данных") {
+        StatusGroup(title = stringResource(R.string.status_group_local_db)) {
             StatusLine(
-                "Радиоточки", pointCount.toString(),
-                if (pointCount == 0) "Локальный каталог пуст: при отсутствии локальной оценки приложение может перейти к BeaconDB."
-                else "Сохранённые локальные точки для сопоставления радиосигналов.",
+                stringResource(R.string.status_radio_points), pointCount.toString(),
+                if (pointCount == 0) stringResource(R.string.status_empty_radio_catalog)
+                else stringResource(R.string.status_saved_radio_points),
                 if (pointCount > 0) StatusKind.OK else StatusKind.WARNING
             )
-            StatusLine("Наблюдения", observationCount.toString(), "Исторические записи измерений в SQLite.", StatusKind.INFO)
+            StatusLine(stringResource(R.string.status_observations), observationCount.toString(), stringResource(R.string.status_observations_detail), StatusKind.INFO)
             StatusLine(
-                "Центры сотовых площадок", cellSiteCount.toString(),
-                "Рассчитанные GSM/WCDMA/LTE/NR площадки Cell Intelligence.",
+                stringResource(R.string.status_cell_site_centers), cellSiteCount.toString(),
+                stringResource(R.string.status_cell_site_centers_detail),
                 if (cellSiteCount > 0) StatusKind.OK else StatusKind.WARNING
             )
-            StatusLine("Секторы", cellSectorCount.toString(), "Отдельные оценённые направления секторов.", StatusKind.INFO)
-            StatusLine("Каталог OpenCellID", openCellIdRecordCount.toString(), "Сотовые записи, сохранённые в локальном каталоге.", StatusKind.INFO)
+            StatusLine(stringResource(R.string.status_sectors), cellSectorCount.toString(), stringResource(R.string.status_sectors_detail), StatusKind.INFO)
+            StatusLine(stringResource(R.string.status_opencellid_catalog), openCellIdRecordCount.toString(), stringResource(R.string.status_opencellid_catalog_detail), StatusKind.INFO)
         }
 
-        StatusGroup(title = "Радиосканирование") {
-            StatusLine("Wi-Fi", radioCountLabel(useWifi, wifiEnabled, wifiCount), "Последний скан: точки доступа и уровни сигнала.", radioAvailabilityKind(useWifi, wifiEnabled))
-            StatusLine("Сотовая сеть", radioCountLabel(useCells, true, cellCount), "Последний скан: доступные Android CellInfo; 5G NR пока не поддерживается BeaconDB.", radioAvailabilityKind(useCells, true))
-            StatusLine("Bluetooth LE", radioCountLabel(useBle, bluetoothEnabled, bleCount), "Последний скан: обнаруженные BLE-идентификаторы.", radioAvailabilityKind(useBle, bluetoothEnabled))
-            StatusLine("Последнее сканирование", lastScanText, "Записано строк: $recordedCount.", StatusKind.INFO)
+        StatusGroup(title = stringResource(R.string.status_group_radio_scan)) {
+            StatusLine("Wi-Fi", radioCountLabel(context, useWifi, wifiEnabled, wifiCount), stringResource(R.string.status_wifi_scan_detail), radioAvailabilityKind(useWifi, wifiEnabled))
+            StatusLine("Сотовая сеть", radioCountLabel(context, useCells, true, cellCount), stringResource(R.string.status_cell_scan_detail), radioAvailabilityKind(useCells, true))
+            StatusLine("Bluetooth LE", radioCountLabel(context, useBle, bluetoothEnabled, bleCount), stringResource(R.string.status_ble_scan_detail), radioAvailabilityKind(useBle, bluetoothEnabled))
+            StatusLine(stringResource(R.string.status_last_scan), lastScanText, stringResource(R.string.status_recorded_rows, recordedCount), StatusKind.INFO)
             Text(scanMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
 
-        StatusGroup(title = "Внешние источники") {
+        StatusGroup(title = stringResource(R.string.status_group_external_sources)) {
             val beaconState = when {
-                safeMode -> "Недоступен: безопасный режим"
-                !beaconDbConsentEnabled -> "Недоступен: сетевое разрешение выключено"
-                !beaconDbSourceEnabled -> "Недоступен: источник позиции выключен"
-                !internetAvailable -> "Недоступен: нет интернета"
-                else -> "Готов: резервная оценка при отсутствии локального фикса"
+                safeMode -> stringResource(R.string.status_unavailable_safe_mode)
+                !beaconDbConsentEnabled -> stringResource(R.string.status_unavailable_network_consent)
+                !beaconDbSourceEnabled -> stringResource(R.string.status_unavailable_source_disabled)
+                !internetAvailable -> stringResource(R.string.status_unavailable_no_internet)
+                else -> stringResource(R.string.status_beacondb_ready)
             }
             StatusLine(
                 "BeaconDB", beaconState,
-                "Используется автоматически, когда локальная SQLite и локальные каталоги не дали координаты. Кэш ограничен по времени; cooldown: 2 мин для нового набора, 15 мин после успеха, 5 мин после ошибки.",
+                stringResource(R.string.status_beacondb_detail),
                 if (beaconDbConsentEnabled && beaconDbSourceEnabled && internetAvailable && !safeMode) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
-                "Последний ответ BeaconDB",
+                stringResource(R.string.status_last_beacondb_response),
                 when {
-                    lastBeaconFallbackAt <= 0L -> "Ещё не запрашивался"
-                    lastBeaconFallbackSuccess -> "Успешно"
-                    else -> "Не получена оценка"
+                    lastBeaconFallbackAt <= 0L -> stringResource(R.string.status_not_requested_yet)
+                    lastBeaconFallbackSuccess -> stringResource(R.string.status_success)
+                    else -> stringResource(R.string.status_no_estimate)
                 },
-                if (lastBeaconFallbackAt <= 0L) "Автоматический резервный запрос ещё не выполнялся."
+                if (lastBeaconFallbackAt <= 0L) stringResource(R.string.status_auto_fallback_not_run)
                 else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastBeaconFallbackAt)) +
-                    (lastBeaconFallbackMessage.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                    (lastBeaconFallbackMessage.takeIf { it.isNotBlank() }?.let { context.getString(R.string.status_message_suffix, it) } ?: ""),
                 if (lastBeaconFallbackSuccess) StatusKind.OK else if (lastBeaconFallbackAt > 0L) StatusKind.WARNING else StatusKind.INFO
             )
             val openCellState = when {
-                !openCellIdEnabled -> "Отключён"
-                !openCellIdKeyConfigured -> "Недоступен: не задан API-ключ"
-                !internetAvailable -> "Недоступен: нет интернета"
-                else -> "Разрешён"
+                !openCellIdEnabled -> stringResource(R.string.status_open_cell_disabled)
+                !openCellIdKeyConfigured -> stringResource(R.string.status_api_key_missing)
+                !internetAvailable -> stringResource(R.string.status_unavailable_no_internet)
+                else -> stringResource(R.string.status_permitted)
             }
             StatusLine(
                 "OpenCellID", openCellState,
-                if (openCellIdAutoEnabled) "Автоуточнение локальных сотовых записей включено; действует дневной лимит."
-                else "Автоматическое уточнение локального каталога выключено.",
+                if (openCellIdAutoEnabled) stringResource(R.string.status_opencellid_auto_detail)
+                else stringResource(R.string.status_opencellid_auto_off_detail),
                 if (openCellIdEnabled && openCellIdKeyConfigured && internetAvailable) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
                 "OpenStreetMap / Overpass",
-                if (openStreetMapEnabled && internetAvailable) "Разрешён" else if (openStreetMapEnabled) "Нет интернета" else "Выключен",
-                "Ищет кандидатов телекоммуникационных сооружений рядом с рассчитанными площадками; OSM-объект не считается подтверждённой вышкой.",
+                if (openStreetMapEnabled && internetAvailable) stringResource(R.string.status_permitted) else if (openStreetMapEnabled) stringResource(R.string.status_no_internet) else "Выключен",
+                stringResource(R.string.status_osm_detail),
                 if (openStreetMapEnabled && internetAvailable) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
-                "Пассивная запись радиоданных",
-                if (passiveCaptureEnabled) "Включена" else "Выключена",
-                "Сохраняет разрешённые наблюдения во время активного мониторинга.",
+                stringResource(R.string.status_passive_capture),
+                if (passiveCaptureEnabled) stringResource(R.string.status_enabled) else stringResource(R.string.status_disabled),
+                stringResource(R.string.status_capture_enabled_detail),
                 if (passiveCaptureEnabled) StatusKind.OK else StatusKind.INFO
             )
         }
 
-        StatusGroup(title = "Работа приложения") {
-            StatusLine("Мониторинг", if (monitorEnabled) "Работает" else "Остановлен", "Фоновая служба отслеживания состояния.", if (monitorEnabled) StatusKind.OK else StatusKind.INFO)
-            StatusLine("Mock Location", if (mockOutputActive) "Публикуется" else "Не публикуется", "Передача расчётной позиции Android-приложениям.", if (mockOutputActive) StatusKind.OK else StatusKind.INFO)
-            StatusLine("OBD-II", if (obd2Connected) "Подключён" else "Не подключён", "Скорость автомобиля может помогать адаптировать интервал сканирования.", if (obd2Connected) StatusKind.OK else StatusKind.INFO)
-            StatusLine("Подложка карты", mapSourceTitle, if (mapSourceTitle.contains("Офлайн", true)) "Локальный холст без сетевых тайлов." else if (internetAvailable) "Сетевая подложка доступна при ответе поставщика тайлов." else "Без интернета сетевые тайлы не загрузятся.", if (mapSourceTitle.contains("Офлайн", true) || internetAvailable) StatusKind.OK else StatusKind.WARNING)
-            StatusLine("Память Cell Intelligence", cellMemoryModeTitle, "Ограниченный RAM-кэш; SQLite остаётся основным хранилищем.", StatusKind.INFO)
+        StatusGroup(title = stringResource(R.string.status_group_app_operation)) {
+            StatusLine(stringResource(R.string.status_monitoring), if (monitorEnabled) stringResource(R.string.status_running) else stringResource(R.string.status_stopped), stringResource(R.string.status_monitoring_detail), if (monitorEnabled) StatusKind.OK else StatusKind.INFO)
+            StatusLine("Mock Location", if (mockOutputActive) stringResource(R.string.status_mock_published) else stringResource(R.string.status_mock_not_published), stringResource(R.string.status_mock_detail), if (mockOutputActive) StatusKind.OK else StatusKind.INFO)
+            StatusLine("OBD-II", if (obd2Connected) stringResource(R.string.status_obd_connected) else stringResource(R.string.status_obd_not_connected), stringResource(R.string.status_obd_detail), if (obd2Connected) StatusKind.OK else StatusKind.INFO)
+            StatusLine(stringResource(R.string.status_map_basemap), mapSourceTitle, if (mapSourceTitle.contains(stringResource(R.string.map_source_offline), true)) stringResource(R.string.status_offline_canvas_detail) else if (internetAvailable) stringResource(R.string.status_online_tiles_available) else stringResource(R.string.status_online_tiles_unavailable), if (mapSourceTitle.contains("Офлайн", true) || internetAvailable) StatusKind.OK else StatusKind.WARNING)
+            StatusLine(stringResource(R.string.status_cell_memory), cellMemoryModeTitle, stringResource(R.string.status_cell_memory_detail), StatusKind.INFO)
         }
 
-        StatusGroup(title = "Что делает Clear GPS") {
+        StatusGroup(title = stringResource(R.string.status_group_how_it_works)) {
             Text(
                 "1. Считывает доступные Wi-Fi, сотовые и BLE-идентификаторы с уровнями сигнала.\n" +
                     "2. Сначала ищет совпадения и координаты в локальной SQLite, рассчитывает центры площадок и объединяет независимые оценки.\n" +
@@ -236,7 +237,7 @@ internal fun AppStatusScreen(
                 color = colors.onSurfaceVariant
             )
             Text(
-                "BeaconDB получает Wi-Fi BSSID, стабильные BLE MAC и поддерживаемые GSM/WCDMA/LTE идентификаторы с уровнями сигнала; сервер также видит IP-адрес. SSID, Bluetooth-имена, GPS-координаты и история не отправляются. IP-fallback отключён. Загрузка пользовательских наблюдений не выполняется.",
+                stringResource(R.string.status_beacondb_privacy),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -300,10 +301,10 @@ private fun StatusLine(
     }
 }
 
-private fun radioCountLabel(enabled: Boolean, hardwareEnabled: Boolean, count: Int): String = when {
-    !enabled -> "Выключено в настройках"
-    !hardwareEnabled -> "Выключено системой"
-    else -> "$count найдено"
+private fun radioCountLabel(context: Context, enabled: Boolean, hardwareEnabled: Boolean, count: Int): String = when {
+    !enabled -> context.getString(R.string.status_radio_disabled_settings)
+    !hardwareEnabled -> context.getString(R.string.status_radio_disabled_system)
+    else -> context.getString(R.string.status_radio_found_count, count)
 }
 
 private fun radioAvailabilityKind(enabled: Boolean, hardwareEnabled: Boolean): StatusKind = when {
