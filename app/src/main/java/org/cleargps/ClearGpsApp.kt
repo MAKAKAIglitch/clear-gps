@@ -4314,50 +4314,26 @@ fun ClearGpsApp(
                             }
                         }
 
-                        NavigationBar(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp).clip(RoundedCornerShape(28.dp)),
-                            windowInsets = WindowInsets.navigationBars,
-                            containerColor = colors.surfaceContainerHigh, tonalElevation = 3.dp
-                        ) {
-                            NavigationBarItem(selected = selectedTab == AppTab.HOME, onClick = { navigateToTab(AppTab.HOME) },
-                                icon = { Icon(Icons.Outlined.Home, null) }, label = { Text(stringResource(R.string.nav_home), maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.MAP, onClick = { navigateToTab(AppTab.MAP) },
-                                icon = { Icon(Icons.Outlined.Map, null) }, label = { Text(stringResource(R.string.nav_map), maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.POINTS, onClick = { navigateToTab(AppTab.POINTS) },
-                                icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text(stringResource(R.string.nav_database), maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
-                                icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text(stringResource(R.string.nav_zones), maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
-                                icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text(stringResource(R.string.nav_car), maxLines = 1) })
-                            NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
-                                icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text(stringResource(R.string.nav_settings), maxLines = 1) })
-                        }
+                        ClearGpsExpressiveNavigationBar(
+                            selectedIndex = AppTab.values().indexOf(selectedTab),
+                            onTabSelected = { index ->
+                                AppTab.values().getOrNull(index)?.let { navigateToTab(it) }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
                 }
             }
 
             if (selectedTab == AppTab.MAP) {
-                NavigationBar(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 5.dp).clip(RoundedCornerShape(28.dp)),
-                    windowInsets = WindowInsets.navigationBars,
-                    containerColor = colors.surfaceContainerHigh,
-                    tonalElevation = 3.dp
-                ) {
-                    NavigationBarItem(selected = selectedTab == AppTab.HOME, onClick = { navigateToTab(AppTab.HOME) },
-                        icon = { Icon(Icons.Outlined.Home, null) }, label = { Text(stringResource(R.string.nav_home), maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.MAP, onClick = { navigateToTab(AppTab.MAP) },
-                        icon = { Icon(Icons.Outlined.Map, null) }, label = { Text(stringResource(R.string.nav_map), maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.POINTS, onClick = { navigateToTab(AppTab.POINTS) },
-                        icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text(stringResource(R.string.nav_database), maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
-                        icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text(stringResource(R.string.nav_zones), maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
-                        icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text(stringResource(R.string.nav_car), maxLines = 1) })
-                    NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
-                        icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text(stringResource(R.string.nav_settings), maxLines = 1) })
-                }
+                ClearGpsExpressiveNavigationBar(
+                    selectedIndex = AppTab.values().indexOf(selectedTab),
+                    onTabSelected = { index ->
+                        AppTab.values().getOrNull(index)?.let { navigateToTab(it) }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
             if (selectedTab == AppTab.MAP) {
             Surface(
@@ -5692,7 +5668,7 @@ private fun MapHomeScreen(
         FilledTonalButton(
             onClick = onOpenMap,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(22.dp)
         ) {
             Icon(Icons.Outlined.Map, contentDescription = null)
             Spacer(Modifier.width(7.dp))
@@ -5700,16 +5676,18 @@ private fun MapHomeScreen(
         }
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = colors.surfaceContainerHigh
+            shape = RoundedCornerShape(30.dp),
+            color = colors.primaryContainer,
+            tonalElevation = 2.dp
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.home_current_position),
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onPrimaryContainer
                     )
                     StatusPill(
                         when {
@@ -5727,8 +5705,9 @@ private fun MapHomeScreen(
                 if (coordinate != null) {
                     Text(
                         String.format(Locale.US, "%.5f, %.5f", coordinate.latitude, coordinate.longitude),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onPrimaryContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -9437,21 +9416,6 @@ private fun SettingSwitch(title: String, description: String, checked: Boolean, 
 }
 
 @Composable
-private fun ClearGpsTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (dark) {
-        darkColorScheme(primary = Color(0xFF9BBEFF), secondary = Color(0xFFBFC7DC),
-            tertiary = Color(0xFFE7B9FA), surface = Color(0xFF121722), background = Color(0xFF0E121B))
-    } else {
-        lightColorScheme(primary = Color(0xFF285DB4), secondary = Color(0xFF515F79),
-            tertiary = Color(0xFF725580), surface = Color(0xFFF7F8FC), background = Color(0xFFF1F3F8))
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
-}
-
-@Composable
 private fun HeaderCard(
     tab: AppTab,
     mode: PositionMode,
@@ -9509,8 +9473,8 @@ private fun HeaderCard(
 
     Surface(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(25.dp),
-        color = colors.surface.copy(alpha = 0.96f),
+        shape = RoundedCornerShape(30.dp),
+        color = colors.surfaceContainerLow,
         tonalElevation = 4.dp,
         shadowElevation = 4.dp
     ) {
@@ -9519,7 +9483,7 @@ private fun HeaderCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(16.dp), color = colors.primaryContainer, modifier = Modifier.size(42.dp)) {
+                Surface(shape = RoundedCornerShape(20.dp), color = colors.primaryContainer, modifier = Modifier.size(48.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.GpsFixed, null, tint = colors.onPrimaryContainer, modifier = Modifier.size(24.dp))
                     }
