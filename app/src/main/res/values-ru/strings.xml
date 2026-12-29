@@ -618,4 +618,16 @@
     <string name="notification_passive_title">Clear GPS · пассивная радиобаза</string>
     <string name="notification_passive_body">Ожидание GPS-фиксов от других приложений; Clear GPS не запрашивает GPS</string>
     <string name="notification_external_mock_rejected">Внешняя mock-геопозиция обнаружена; координата отклонена</string>
+    <string name="car_auto_unimplemented">Автомобиль не реализует Car Hardware Location</string>
+    <string name="car_auto_unavailable">Автомобиль временно не передаёт координаты</string>
+    <string name="car_auto_waiting">Ожидание координат автомобиля</string>
+    <string name="car_auto_permission">Нужно разрешение на точную геолокацию</string>
+    <string name="car_auto_connected_waiting">Подключено к Android Auto · ожидание координат</string>
+    <string name="car_auto_sensor_error">Не удалось подключить датчик автомобиля: %1$s</string>
+    <string name="car_auto_session_ended">Сессия Android Auto завершена</string>
+    <string name="car_auto_accuracy"> · ±%1$d м</string>
+    <string name="car_auto_accuracy_missing"> · точность не передана</string>
+    <string name="car_auto_coordinates">Координаты: %1$s%2$s</string>
+    <string name="car_auto_location_title">Передача координат</string>
+    <string name="car_auto_location_detail">Поток передаёт координаты автомобиля на телефон, пока активна сессия Android Auto.</string>
 </resources>

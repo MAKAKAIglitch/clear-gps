@@ -618,4 +618,16 @@
     <string name="notification_passive_title">Clear GPS · passive radio database</string>
     <string name="notification_passive_body">Waiting for GPS fixes from other apps; Clear GPS does not request GPS</string>
     <string name="notification_external_mock_rejected">External mock location detected; coordinate rejected</string>
+    <string name="car_auto_unimplemented">The vehicle does not implement Car Hardware Location</string>
+    <string name="car_auto_unavailable">The vehicle is temporarily not providing coordinates</string>
+    <string name="car_auto_waiting">Waiting for vehicle coordinates</string>
+    <string name="car_auto_permission">Precise location permission is required</string>
+    <string name="car_auto_connected_waiting">Connected to Android Auto · waiting for coordinates</string>
+    <string name="car_auto_sensor_error">Could not connect to vehicle sensor: %1$s</string>
+    <string name="car_auto_session_ended">Android Auto session ended</string>
+    <string name="car_auto_accuracy"> · ±%1$d m</string>
+    <string name="car_auto_accuracy_missing"> · accuracy not provided</string>
+    <string name="car_auto_coordinates">Coordinates: %1$s%2$s</string>
+    <string name="car_auto_location_title">Coordinate transmission</string>
+    <string name="car_auto_location_detail">The stream sends vehicle coordinates to the phone while the Android Auto session is active.</string>
 </resources>

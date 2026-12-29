@@ -56,9 +56,9 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
             )
         } else {
             VehicleLocationRepository.setStatus(when (value.status) {
-                CarValue.STATUS_UNIMPLEMENTED -> "Автомобиль не реализует Car Hardware Location"
-                CarValue.STATUS_UNAVAILABLE -> "Автомобиль временно не передаёт координаты"
-                else -> "Ожидание координат автомобиля"
+                CarValue.STATUS_UNIMPLEMENTED -> carContext.getString(R.string.car_auto_unimplemented)
+                CarValue.STATUS_UNAVAILABLE -> carContext.getString(R.string.car_auto_unavailable)
+                else -> carContext.getString(R.string.car_auto_waiting)
             })
         }
         invalidate()
@@ -77,7 +77,7 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
     private fun startLocationStream() {
         if (listening) return
         if (ContextCompat.checkSelfPermission(carContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            VehicleLocationRepository.setStatus("Нужно разрешение на точную геолокацию")
+            VehicleLocationRepository.setStatus(carContext.getString(R.string.car_auto_permission))
             invalidate()
             return
         }
@@ -85,9 +85,9 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
             sensors = carContext.getCarService(CarHardwareManager::class.java).carSensors
             sensors?.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_NORMAL, ContextCompat.getMainExecutor(carContext), locationListener)
             listening = true
-            VehicleLocationRepository.setStatus("Подключено к Android Auto · ожидание координат")
+            VehicleLocationRepository.setStatus(carContext.getString(R.string.car_auto_connected_waiting))
         } catch (error: Exception) {
-            VehicleLocationRepository.setStatus("Не удалось подключить датчик автомобиля: ${error.javaClass.simpleName}")
+            VehicleLocationRepository.setStatus(carContext.getString(R.string.car_auto_sensor_error, error.javaClass.simpleName))
         }
         invalidate()
     }
@@ -98,19 +98,19 @@ private class AndroidAutoLocationScreen(carContext: androidx.car.app.CarContext)
         }
         listening = false
         sensors = null
-        VehicleLocationRepository.setStatus("Сессия Android Auto завершена")
+        VehicleLocationRepository.setStatus(carContext.getString(R.string.car_auto_session_ended))
     }
 
     override fun onGetTemplate(): Template {
         val state = VehicleLocationRepository.state.value
         val fix = state.fix
         val details = if (fix != null) {
-            val accuracy = fix.accuracyMeters?.let { " · ±${it.toInt()} м" } ?: " · точность не передана"
-            "Координаты: %.6f, %.6f%s".format(java.util.Locale.US, fix.latitude, fix.longitude, accuracy)
+            val accuracy = fix.accuracyMeters?.let { carContext.getString(R.string.car_auto_accuracy, it.toInt()) } ?: carContext.getString(R.string.car_auto_accuracy_missing)
+            carContext.getString(R.string.car_auto_coordinates, String.format(java.util.Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude), accuracy)
         } else state.status
         val pane = Pane.Builder()
-            .addRow(Row.Builder().setTitle("Передача координат").addText(details).build())
-            .addRow(Row.Builder().setTitle("Clear GPS").addText("Поток передаёт координаты автомобиля на телефон, пока активна сессия Android Auto.").build())
+            .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_auto_location_title)).addText(details).build())
+            .addRow(Row.Builder().setTitle("Clear GPS").addText(carContext.getString(R.string.car_auto_location_detail)).build())
             .build()
         return PaneTemplate.Builder(pane).setHeader(
             Header.Builder().setTitle("Clear GPS").setStartHeaderAction(Action.APP_ICON).build()
