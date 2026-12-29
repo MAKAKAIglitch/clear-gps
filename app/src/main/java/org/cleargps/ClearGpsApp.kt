@@ -230,6 +230,16 @@ private enum class PositionMode(
     AUTO_ALL("auto_all", "Авто · все источники", includesRadio = true, usesGps = true, usesAndroidAuto = true)
 }
 
+private fun positionModeTitleRes(mode: PositionMode): Int = when (mode) {
+    PositionMode.AUTO -> R.string.position_mode_auto
+    PositionMode.GPS_ONLY -> R.string.position_mode_gps
+    PositionMode.RADIO_ONLY -> R.string.position_mode_radio
+    PositionMode.ANDROID_AUTO_ONLY -> R.string.position_mode_auto_android
+    PositionMode.ANDROID_AUTO_RADIO -> R.string.position_mode_android_radio
+    PositionMode.ANDROID_AUTO_GPS -> R.string.position_mode_android_gps
+    PositionMode.AUTO_ALL -> R.string.position_mode_all
+}
+
 private fun loadPositionMode(prefs: android.content.SharedPreferences): PositionMode {
     val storedKey = prefs.getString(ClearGpsPreferences.KEY_POSITION_MODE, "auto") ?: "auto"
     val normalizedKey = when (storedKey) {
@@ -5493,7 +5503,7 @@ private fun MapStyleBottomSheet(
                     Text(stringResource(R.string.map_style_subtitle), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть выбор подложки")
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.settings_basemap_close))
                 }
             }
 
@@ -5525,7 +5535,7 @@ private fun MapStyleBottomSheet(
                         )
                         if (selected) Icon(
                             Icons.Outlined.CheckCircle,
-                            contentDescription = "Выбрано",
+                            contentDescription = stringResource(R.string.settings_map_selected),
                             tint = colors.onSecondaryContainer
                         )
                     }
@@ -5550,7 +5560,7 @@ private fun MapStyleBottomSheet(
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Outlined.LightMode,
-                                        contentDescription = "Светлая подложка",
+                                        contentDescription = stringResource(R.string.settings_map_light),
                                         modifier = Modifier.size(21.dp),
                                         tint = if (!mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
                                     )
@@ -5565,7 +5575,7 @@ private fun MapStyleBottomSheet(
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Outlined.DarkMode,
-                                        contentDescription = "Тёмная подложка",
+                                        contentDescription = stringResource(R.string.settings_map_dark),
                                         modifier = Modifier.size(21.dp),
                                         tint = if (mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
                                     )
@@ -5579,13 +5589,13 @@ private fun MapStyleBottomSheet(
             if ((mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) && !esriApiKeyConfigured) {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.tertiaryContainer) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Для Esri нужен API-ключ", style = MaterialTheme.typography.titleSmall,
+                        Text(stringResource(R.string.settings_esri_missing_title), style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold, color = colors.onTertiaryContainer)
                         Text(
-                            "Выбранная подложка включена, но тайлы Esri загрузятся после настройки ключа в настройках приложения.",
+                            stringResource(R.string.settings_esri_missing_detail),
                             style = MaterialTheme.typography.bodySmall, color = colors.onTertiaryContainer
                         )
-                        TextButton(onClick = onOpenEsriSettings) { Text("Настроить Esri") }
+                        TextButton(onClick = onOpenEsriSettings) { Text(stringResource(R.string.settings_esri_configure)) }
                     }
                 }
             }
@@ -5634,7 +5644,7 @@ private fun MapLayersBottomSheet(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть слои")
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.settings_layers_close))
                 }
             }
             Text(stringResource(R.string.map_point_limit_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -8695,46 +8705,44 @@ private fun SettingsScreen(
     var settingsRootY by remember { mutableStateOf(0f) }
     var sectionOffsets by remember { mutableStateOf(emptyMap<String, Int>()) }
     val settingsScrollState = rememberScrollState()
-    val searchEntries = remember {
-        listOf(
-            Triple("Статус приложения", "состояние доступность диагностика система источники база", "status"),
-            Triple("Вибрация", "тактильная отдача haptics вибромотор интенсивность", "vibration"),
-            Triple("Разрешение BeaconDB", "сеть интернет приватность отправка радиоданных согласие", "privacy"),
-            Triple("Автоуточнение Wi-Fi через BeaconDB", "wifi вайфай точки сети автоматическое обновление", "privacy"),
-            Triple("OpenCellID", "сотовые вышки мобильная сеть ключ api", "privacy"),
-            Triple("OpenStreetMap и Overpass", "osm вышки карты координаты запросы", "privacy"),
-            Triple("Пассивный сбор базы", "фоновая запись наблюдения база данных", "privacy"),
-            Triple("Режим положения", "авто gps радио геолокация источник координат", "position"),
-            Triple("GPS only", "спутники gnss точность", "position"),
-            Triple("Радио only", "соты wifi bluetooth без gps", "position"),
-            Triple("Источник карты", "онлайн офлайн тайлы openfreemap спутник esri api ключ", "map"),
-            Triple("API-ключ Esri", "спутниковые снимки гибрид карта токен", "map"),
-            Triple("Тема карты", "светлая темная системная оформление", "map"),
-            Triple("Wi-Fi сканирование", "вайфай bssid rssi беспроводная сеть", "radio"),
-            Triple("Мобильные соты", "gsm wcdma lte nr 4g 5g сотовая связь", "radio"),
-            Triple("Bluetooth LE", "ble bluetooth low energy маяки", "radio"),
-            Triple("Фильтр SSID", "имена wifi blacklist исключения шаблоны", "radio"),
-            Triple("Интервал обновления", "частота фикса секунд сканирование период", "radio"),
-            Triple("Ускорение в движении", "адаптивное сканирование скорость автомобиль", "radio"),
-            Triple("Профиль энергопотребления", "eco normal max батарея расход", "radio"),
-            Triple("Фоновое энергосбережение", "аккумулятор заряд выключенный экран", "radio"),
-            Triple("Порог низкого заряда", "проценты батареи аккумулятор", "radio"),
-            Triple("Публикация низкой точности", "погрешность координаты фикса", "radio"),
-            Triple("Радиоточки на карте", "показывать точки слой карта", "radio"),
-            Triple("Возможности GNSS и датчиков", "спутники agc диапазоны барометр wifi rtt imu сенсоры", "device"),
-            Triple("Ручной ориентир", "резервная точка координаты карта", "advanced"),
-            Triple("Системная геолокация", "разрешения местоположение android gps", "advanced"),
-            Triple("Работа в фоне и батарея", "оптимизация исключение фон службы", "advanced"),
-            Triple("Приватность и сетевые источники", "beacondb opencellid osm данные", "advanced"),
-            Triple("Экспорт настроек", "резервная копия backup файл", "advanced"),
-            Triple("Импорт настроек", "восстановление backup файл", "advanced"),
-            Triple("Удалить локальную базу", "очистка данные база хранения", "advanced"),
-            Triple("Подробное логирование", "диагностика журнал ошибки", "diagnostics"),
-            Triple("Размер журнала", "логи лимит килобайты хранение", "diagnostics"),
-            Triple("Просмотр логов", "журнал диагностика посмотреть", "diagnostics"),
-            Triple("Очистить логи", "удалить журнал диагностика", "diagnostics")
-        )
-    }
+    val searchEntries = listOf(
+            Triple(stringResource(R.string.settings_search_status), "состояние доступность диагностика система источники база", "status"),
+            Triple(stringResource(R.string.settings_search_group_vibration), "тактильная отдача haptics вибромотор интенсивность", "vibration"),
+            Triple(stringResource(R.string.settings_search_beacon_consent), "сеть интернет приватность отправка радиоданных согласие", "privacy"),
+            Triple(stringResource(R.string.settings_search_beacon_wifi), "wifi вайфай точки сети автоматическое обновление", "privacy"),
+            Triple(stringResource(R.string.settings_search_opencellid), "сотовые вышки мобильная сеть ключ api", "privacy"),
+            Triple(stringResource(R.string.settings_search_overpass), "osm вышки карты координаты запросы", "privacy"),
+            Triple(stringResource(R.string.settings_search_passive), "фоновая запись наблюдения база данных", "privacy"),
+            Triple(stringResource(R.string.settings_search_group_position), "авто gps радио геолокация источник координат", "position"),
+            Triple(stringResource(R.string.settings_search_gps_only), "спутники gnss точность", "position"),
+            Triple(stringResource(R.string.settings_search_radio_only), "соты wifi bluetooth без gps", "position"),
+            Triple(stringResource(R.string.settings_search_map_source), "онлайн офлайн тайлы openfreemap спутник esri api ключ", "map"),
+            Triple(stringResource(R.string.settings_search_esri_key), "спутниковые снимки гибрид карта токен", "map"),
+            Triple(stringResource(R.string.settings_search_map_theme), "светлая темная системная оформление", "map"),
+            Triple(stringResource(R.string.settings_search_wifi), "вайфай bssid rssi беспроводная сеть", "radio"),
+            Triple(stringResource(R.string.settings_search_cells), "gsm wcdma lte nr 4g 5g сотовая связь", "radio"),
+            Triple(stringResource(R.string.settings_search_ble), "ble bluetooth low energy маяки", "radio"),
+            Triple(stringResource(R.string.settings_search_ssid), "имена wifi blacklist исключения шаблоны", "radio"),
+            Triple(stringResource(R.string.settings_search_interval), "частота фикса секунд сканирование период", "radio"),
+            Triple(stringResource(R.string.settings_search_adaptive), "адаптивное сканирование скорость автомобиль", "radio"),
+            Triple(stringResource(R.string.settings_search_battery_profile), "eco normal max батарея расход", "radio"),
+            Triple(stringResource(R.string.settings_search_background), "аккумулятор заряд выключенный экран", "radio"),
+            Triple(stringResource(R.string.settings_search_low_battery), "проценты батареи аккумулятор", "radio"),
+            Triple(stringResource(R.string.settings_search_low_accuracy), "погрешность координаты фикса", "radio"),
+            Triple(stringResource(R.string.settings_search_radio_points), "показывать точки слой карта", "radio"),
+            Triple(stringResource(R.string.settings_search_gnss), "спутники agc диапазоны барометр wifi rtt imu сенсоры", "device"),
+            Triple(stringResource(R.string.settings_search_anchor), "резервная точка координаты карта", "advanced"),
+            Triple(stringResource(R.string.settings_search_location), "разрешения местоположение android gps", "advanced"),
+            Triple(stringResource(R.string.settings_search_background_battery), "оптимизация исключение фон службы", "advanced"),
+            Triple(stringResource(R.string.settings_search_privacy), "beacondb opencellid osm данные", "advanced"),
+            Triple(stringResource(R.string.settings_search_export), "резервная копия backup файл", "advanced"),
+            Triple(stringResource(R.string.settings_search_import), "восстановление backup файл", "advanced"),
+            Triple(stringResource(R.string.settings_search_delete_db), "очистка данные база хранения", "advanced"),
+            Triple(stringResource(R.string.settings_search_logging), "диагностика журнал ошибки", "diagnostics"),
+            Triple(stringResource(R.string.settings_search_log_size), "логи лимит килобайты хранение", "diagnostics"),
+            Triple(stringResource(R.string.settings_search_view_logs), "журнал диагностика посмотреть", "diagnostics"),
+            Triple(stringResource(R.string.settings_search_clear_logs), "удалить журнал диагностика", "diagnostics")
+    )
     val normalizedSearch = settingsSearchQuery.trim()
     val filteredSearchEntries = remember(normalizedSearch) {
         val tokens = normalizedSearch.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -8790,7 +8798,7 @@ private fun SettingsScreen(
                 color = if (showCapabilitiesTab) colors.secondaryContainer else Color.Transparent
             ) {
                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text("Возможности", style = MaterialTheme.typography.labelLarge,
+                    Text(stringResource(R.string.settings_tab_capabilities), style = MaterialTheme.typography.labelLarge,
                         color = if (showCapabilitiesTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
             }
@@ -8800,7 +8808,7 @@ private fun SettingsScreen(
                 color = if (showStatusTab) colors.secondaryContainer else Color.Transparent
             ) {
                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text("Статус", style = MaterialTheme.typography.labelLarge,
+                    Text(stringResource(R.string.settings_tab_status), style = MaterialTheme.typography.labelLarge,
                         color = if (showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
             }
@@ -8810,7 +8818,7 @@ private fun SettingsScreen(
                 color = if (!showCapabilitiesTab && !showStatusTab) colors.secondaryContainer else Color.Transparent
             ) {
                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                    Text("Параметры", style = MaterialTheme.typography.labelLarge,
+                    Text(stringResource(R.string.settings_tab_parameters), style = MaterialTheme.typography.labelLarge,
                         color = if (!showCapabilitiesTab && !showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
             }
@@ -8828,7 +8836,7 @@ private fun SettingsScreen(
                 bleCount = statusBleCount,
                 recordedCount = statusRecordedCount,
                 scanMessage = statusScanMessage,
-                positionModeTitle = mode.title,
+                positionModeTitle = stringResource(positionModeTitleRes(mode)),
                 monitorEnabled = statusMonitorEnabled,
                 mockOutputActive = statusMockOutputActive,
                 obd2Connected = statusObd2Connected,
@@ -8863,11 +8871,11 @@ private fun SettingsScreen(
                     exit = fadeOut(tween(90)) + androidx.compose.animation.scaleOut(targetScale = 0.75f, animationSpec = tween(120))
                 ) {
                     IconButton(onClick = { settingsSearchQuery = "" }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Очистить поиск")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.settings_search_clear))
                     }
                 }
             },
-            placeholder = { Text("Поиск настроек") },
+            placeholder = { Text(stringResource(R.string.settings_search_placeholder)) },
         )
         AnimatedVisibility(
             visible = settingsSearchQuery.isNotBlank(),
@@ -8881,7 +8889,7 @@ private fun SettingsScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (filteredSearchEntries.isEmpty()) "Ничего не найдено" else "Найдено: ${filteredSearchEntries.size}",
+                            if (filteredSearchEntries.isEmpty()) stringResource(R.string.settings_search_no_results) else "Найдено: ${filteredSearchEntries.size}",
                             style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { settingsSearchQuery = "" }) { Text("Отмена") }
@@ -8889,7 +8897,7 @@ private fun SettingsScreen(
                     Crossfade(targetState = filteredSearchEntries, animationSpec = tween(160), label = "settings-search-results") { results ->
                         if (results.isEmpty()) {
                             Text(
-                                "Попробуй другое название: например, «Bluetooth», «батарея» или «карта».",
+                                stringResource(R.string.settings_search_hint),
                                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
                             )
@@ -8906,19 +8914,19 @@ private fun SettingsScreen(
                                             Text(result.first, style = MaterialTheme.typography.bodyLarge)
                                             Text(
                                                 when (result.third) {
-                                                    "privacy" -> "Сеть и приватность"
-                                                    "position" -> "Режим положения"
-                                                    "map" -> "Карта и оформление"
-                                                    "radio" -> "Радиопоиск и частота фикса"
-                                                    "device" -> "Возможности"
-                                                    "vibration" -> "Вибрация"
-                                                    "advanced" -> "Дополнительно и данные"
-                                                    else -> "Прочее и диагностика"
+                                                    "privacy" -> stringResource(R.string.settings_search_group_privacy)
+                                                    "position" -> stringResource(R.string.settings_search_group_position)
+                                                    "map" -> stringResource(R.string.settings_search_group_map)
+                                                    "radio" -> stringResource(R.string.settings_search_group_radio)
+                                                    "device" -> stringResource(R.string.settings_tab_capabilities)
+                                                    "vibration" -> stringResource(R.string.settings_search_group_vibration)
+                                                    "advanced" -> stringResource(R.string.settings_search_group_advanced)
+                                                    else -> stringResource(R.string.settings_search_group_other)
                                                 },
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                                             )
                                         }
-                                        Icon(Icons.Outlined.ArrowForward, contentDescription = "Открыть раздел", tint = colors.onSurfaceVariant)
+                                        Icon(Icons.Outlined.ArrowForward, contentDescription = stringResource(R.string.settings_search_open_section), tint = colors.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -8940,23 +8948,23 @@ private fun SettingsScreen(
             shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Режим положения", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.settings_search_group_position), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 PositionMode.values().forEach { item ->
                     Row(
                         Modifier.fillMaxWidth().clickable { if (mode != item) onMode(item) }.padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(item.title, fontWeight = FontWeight.Medium)
+                            Text(stringResource(positionModeTitleRes(item)), fontWeight = FontWeight.Medium)
                             Text(
                                 when (item) {
-                                    PositionMode.AUTO -> "Android location с резервом локальной радиобазы; свежая скорость OBD-II учитывается автоматически, когда доступна."
-                                    PositionMode.GPS_ONLY -> "GPS — основной источник; при подключённом OBD-II свежая скорость помогает краткому прогнозу по достоверному GPS-курсу."
-                                    PositionMode.RADIO_ONLY -> "Локальная радиобаза; OBD-II может адаптировать частоту сканирования, но без курса не определяет координаты. GPS не запрашивается."
-                                    PositionMode.ANDROID_AUTO_ONLY -> "Только координаты автомобиля из Android Auto."
-                                    PositionMode.ANDROID_AUTO_RADIO -> "Android Auto и локальная радиобаза; выбирается источник с лучшей оценкой качества."
-                                    PositionMode.ANDROID_AUTO_GPS -> "GPS и координаты автомобиля; выбирается более точный свежий источник."
-                                    PositionMode.AUTO_ALL -> "GPS, Android Auto и радио; выбирается наиболее надёжная свежая оценка."
+                                    PositionMode.AUTO -> stringResource(R.string.position_desc_auto)
+                                    PositionMode.GPS_ONLY -> stringResource(R.string.position_desc_gps)
+                                    PositionMode.RADIO_ONLY -> stringResource(R.string.position_desc_radio)
+                                    PositionMode.ANDROID_AUTO_ONLY -> stringResource(R.string.position_desc_android_auto)
+                                    PositionMode.ANDROID_AUTO_RADIO -> stringResource(R.string.position_desc_android_radio)
+                                    PositionMode.ANDROID_AUTO_GPS -> stringResource(R.string.position_desc_android_gps)
+                                    PositionMode.AUTO_ALL -> stringResource(R.string.position_desc_all)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
@@ -8971,8 +8979,8 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Сеть и приватность",
-            summary = "BeaconDB, OpenCellID, Overpass и пассивный сбор",
+            title = stringResource(R.string.settings_search_group_privacy),
+            summary = stringResource(R.string.settings_network_privacy_summary),
             expanded = showPrivacyOptions,
             onClick = { showPrivacyOptions = !showPrivacyOptions },
             onPositioned = { recordSectionPosition("privacy", it.toFloat()) }
@@ -8988,47 +8996,47 @@ private fun SettingsScreen(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 SettingSwitch(
-                    "Разрешить запросы к BeaconDB",
-                    "По умолчанию выключено. После отдельного согласия BeaconDB автоматически вызывается как резерв, если радиосканирование не получило координаты из локальной SQLite и локальных каталогов; ручной запрос тоже доступен. Передаются доступные Wi-Fi BSSID/RSSI, стабильные BLE MAC/RSSI и поддерживаемые GSM/WCDMA/LTE ID/RSSI. IP-адрес виден серверу. SSID, имена Bluetooth, payload, GPS-координаты и история не отправляются; скрытые сети и SSID с _nomap, а также private/random BLE MAC исключаются. IP-fallback отключён, загрузка вкладов/наблюдений не используется.",
+                    stringResource(R.string.settings_beacon_consent_title),
+                    stringResource(R.string.settings_beacon_consent_detail),
                     beaconDbEnabled,
                     onBeaconDbEnabled
                 )
                 Text(
-                    "Резервная оценка во время радиосканирования работает только после отдельного согласия, при включённом источнике BeaconDB и доступном интернете; она запускается лишь когда локальные источники не дали координат. Повторные запросы ограничены cooldown. Дополнительное автоуточнение Wi-Fi берёт одну недавнюю радиовыборку из локальной базы и сохраняет результат отдельной удаляемой партией; SSID и GPS-координаты не отправляются.",
+                    stringResource(R.string.settings_beacon_fallback_detail),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
                 )
                 SettingSwitch(
-                    "Автоматически уточнять локальные Wi‑Fi-точки через BeaconDB",
-                    "Включено по умолчанию, но не выполняет запросы, пока выше не дано отдельное согласие на BeaconDB. После согласия — не чаще одного запроса за 5 минут, только по подтверждённой Wi‑Fi-сети, при заряде не ниже 60% и температуре аккумулятора не выше 37 °C. Результат имеет низкий вес доверия и хранится отдельной удаляемой партией.",
+                    stringResource(R.string.settings_beacon_wifi_title),
+                    stringResource(R.string.settings_beacon_wifi_detail),
                     beaconDbAutoRefinementEnabled,
                     onBeaconDbAutoRefinementEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
-                Text("OpenCellID",
+                Text(stringResource(R.string.settings_search_opencellid),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Личный API-ключ и разрешение ручных запросов настраиваются во вкладке «База → OpenCellID». Включённый ниже режим отдельно ищет уже сохранённые сотовые точки: не более 10 запросов за UTC-день, с паузой минимум 2 ч 30 мин. Автоматические координаты хранятся в отдельной удаляемой партии.",
+                    stringResource(R.string.settings_opencellid_local_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 SettingSwitch(
-                    "Автоматически уточнять локальные сотовые точки через OpenCellID",
-                    "По умолчанию выключено. Требуются сохранённый личный API-ключ, включённый OpenCellID и разрешение сетевых запросов. Запрашиваются только сотовые идентификаторы, уже находящиеся в локальной базе; дневной лимит — 10 попыток.",
+                    stringResource(R.string.settings_opencellid_auto_title),
+                    stringResource(R.string.settings_opencellid_auto_detail),
                     openCellIdLocalDbAutoLookupEnabled,
                     onOpenCellIdLocalDbAutoLookupEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 SettingSwitch(
-                    "Разрешить запросы OpenStreetMap / Overpass для вышек",
-                    "По умолчанию выключено. При включении Clear GPS сможет отправлять в overpass-api.de только приблизительный центр уже рассчитанной площадки и радиус поиска (100–5000 м). Идентификаторы сот, MCC/MNC, MAC-адреса, SSID, GPS-трек и история наблюдений не передаются. Используются только HTTPS GET read-only запросы; максимум 2 попытки в сутки на устройстве, одна активная задача, кэш 30 дней и отрицательный кэш 7 дней. IP-адрес устройства виден Overpass. Результаты OSM считаются вспомогательными, не подтверждают мобильную вышку сами по себе.",
+                    stringResource(R.string.settings_overpass_title),
+                    stringResource(R.string.settings_overpass_detail),
                     openStreetMapCellSiteLookupEnabled,
                     onOpenStreetMapCellSiteLookupEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 SettingSwitch(
-                    "Пассивно собирать Clear GPS DB",
-                    "По умолчанию выключено. Сервис слушает только PASSIVE_PROVIDER и получает GPS-фиксы, уже запрошенные другими приложениями; Clear GPS не включает и не запрашивает GPS. Принимаются свежие немоковые фиксы с точностью до 10 м вне аэропортов и зон спуфинга. Wi‑Fi и iBeacon/Eddystone UID записываются после перемещения от 30 м, соты — от 200 м. Каждые сутки создаётся отдельная удаляемая партия.",
+                    stringResource(R.string.settings_passive_capture_title),
+                    stringResource(R.string.settings_passive_capture_detail),
                     passiveRadioCaptureEnabled,
                     onPassiveRadioCaptureEnabled
                 )
@@ -9038,8 +9046,8 @@ private fun SettingsScreen(
 
 
         SettingsSectionToggle(
-            title = "Карта и оформление",
-            summary = "API-ключ Esri и приватность тайлов",
+            title = stringResource(R.string.settings_search_group_map),
+            summary = stringResource(R.string.settings_map_summary),
             expanded = showMapOptions,
             onClick = { showMapOptions = !showMapOptions },
             onPositioned = { recordSectionPosition("map", it.toFloat()) }
@@ -9059,10 +9067,10 @@ private fun SettingsScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) {
                         HorizontalDivider(color = colors.outlineVariant)
-                        Text("API-ключ Esri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.settings_search_esri_key), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (esriApiKeyConfigured) "Ключ сохранён локально в зашифрованном виде. Повторный ввод не нужен."
-                            else "Введи API-ключ Esri Developer, чтобы загрузить спутниковые тайлы.",
+                            if (esriApiKeyConfigured) stringResource(R.string.settings_esri_key_saved)
+                            else stringResource(R.string.settings_esri_key_missing),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -9072,7 +9080,7 @@ private fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Esri API key") },
-                            placeholder = { Text("Вставь API-ключ") },
+                            placeholder = { Text(stringResource(R.string.settings_esri_key_placeholder)) },
                             visualTransformation = PasswordVisualTransformation(),
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -9082,9 +9090,9 @@ private fun SettingsScreen(
                                 onClick = onSaveEsriApiKey,
                                 enabled = esriApiKeyInput.isNotBlank(),
                                 modifier = Modifier.weight(1f)
-                            ) { Text(if (esriApiKeyConfigured) "Заменить ключ" else "Сохранить ключ") }
+                            ) { Text(if (esriApiKeyConfigured) stringResource(R.string.settings_esri_replace_key) else stringResource(R.string.settings_save_key)) }
                             if (esriApiKeyConfigured) {
-                                OutlinedButton(onClick = onForgetEsriApiKey) { Text("Удалить") }
+                                OutlinedButton(onClick = onForgetEsriApiKey) { Text(stringResource(R.string.common_delete)) }
                             }
                         }
                     }
@@ -9094,8 +9102,8 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Радиопоиск и частота фикса",
-            summary = "Источники радиоданных и интервал 1–30 секунд",
+            title = stringResource(R.string.settings_search_group_radio),
+            summary = stringResource(R.string.settings_radio_summary),
             expanded = showRadioOptions,
             onClick = { showRadioOptions = !showRadioOptions },
             onPositioned = { recordSectionPosition("radio", it.toFloat()) }
@@ -9114,14 +9122,14 @@ private fun SettingsScreen(
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(
-                        "Переключатели влияют на локальный поиск. Сохранение наблюдений работает только при включённой записи.",
+                        stringResource(R.string.settings_radio_local_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Память Cell Intelligence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_cell_memory_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "SQLite остаётся постоянным хранилищем. В RAM загружается только ограниченный набор сотовых площадок, секторов и OSM-свидетельств; кэш пересобирается из базы и не меняет Wi‑Fi/BLE.",
+                        stringResource(R.string.settings_cell_memory_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -9134,7 +9142,7 @@ private fun SettingsScreen(
                                 Text(item.title, fontWeight = FontWeight.Medium)
                                 Text(item.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 Text(
-                                    "Целевой лимит: ${item.targetBudgetBytes / (1024L * 1024L)} МБ · фактический предел зависит от класса памяти устройства",
+                                    stringResource(R.string.settings_memory_budget, item.targetBudgetBytes / (1024L * 1024L)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -9142,29 +9150,29 @@ private fun SettingsScreen(
                             RadioButton(selected = cellMemoryMode == item, onClick = { onCellMemoryMode(item) })
                         }
                     }
-                    SettingSwitch("Wi‑Fi", "BSSID и уровень сигнала.", useWifi, onWifi)
+                    SettingSwitch(stringResource(R.string.settings_wifi_title), stringResource(R.string.settings_wifi_detail), useWifi, onWifi)
                     HorizontalDivider(color = colors.outlineVariant)
-                    SettingSwitch("Мобильные соты", "GSM / WCDMA / LTE / NR, если доступны.", useCells, onCells)
+                    SettingSwitch(stringResource(R.string.settings_search_cells), stringResource(R.string.settings_cells_detail), useCells, onCells)
                     HorizontalDivider(color = colors.outlineVariant)
-                    SettingSwitch("Bluetooth LE", "Адрес и уровень сигнала; имена устройств не читаются.", useBle, onBle)
+                    SettingSwitch(stringResource(R.string.settings_search_ble), stringResource(R.string.settings_ble_detail), useBle, onBle)
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Фильтр SSID Wi‑Fi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_ssid_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = wifiSsidBlacklist,
                         onValueChange = onWifiSsidBlacklist,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Шаблоны через запятую или с новой строки") },
+                        label = { Text(stringResource(R.string.settings_ssid_placeholder)) },
                         placeholder = { Text("70mai*, guest-*") },
                         minLines = 2,
                         maxLines = 3
                     )
                     Text(
-                        "По умолчанию исключаются SSID 70mai*. Поддерживаются * и ? без учёта регистра. Фильтр применяется при сохранении и позиционировании; пустое поле отключает фильтр. Уже сохранённые записи не удаляются.",
+                        stringResource(R.string.settings_ssid_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Интервал обновления положения: " + pendingScanInterval.roundToInt() + " с", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.settings_scan_interval, pendingScanInterval.roundToInt()), style = MaterialTheme.typography.titleSmall)
                     Slider(
                         value = pendingScanInterval,
                         onValueChange = { pendingScanInterval = it },
@@ -9180,18 +9188,18 @@ private fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Интервал управляет повторной оценкой положения на карте и в фоновой службе. Для периодических проходов не ожидается завершение Wi‑Fi-скана; используются только системные результаты с проверкой времени. Android отдельно ограничивает частоту новых Wi‑Fi/сотовых/BLE-измерений.",
+                        stringResource(R.string.settings_scan_interval_detail),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
                     SettingSwitch(
-                        "Ускорять в движении",
-                        "При скорости выше 25 км/ч сначала уменьшается заданный интервал. Затем применяется выбранный профиль.",
+                        stringResource(R.string.settings_adaptive_title),
+                        stringResource(R.string.settings_adaptive_detail),
                         adaptiveScan,
                         onAdaptiveScan
                     )
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Профиль энергопотребления", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_search_battery_profile), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     BatteryProfile.values().forEach { item ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onBatteryProfile(item) }.padding(vertical = 3.dp),
@@ -9205,20 +9213,20 @@ private fun SettingsScreen(
                         }
                     }
                     Text(
-                        "Профиль меняет интервал повторной оценки: Eco ×2, Normal — заданный интервал, Max примерно ÷2. Сырые GNSS callback-и не прореживаются. Частота новых радиоизмерений остаётся под контролем Android.",
+                        stringResource(R.string.settings_battery_profile_detail),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
                     HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
-                        "Энергосбережение необязательных фоновых задач",
-                        "Включено по умолчанию. На батарее при выключенном экране или заряде на уровне порога и ниже ставит на паузу обновление внешних радиокаталогов, дополнительные радиоснимки реплея и DEM-диагностику. Активный GPS/радиофикс не отключается. Системный режим энергосбережения Android также учитывается.",
+                        stringResource(R.string.settings_background_power_title),
+                        stringResource(R.string.settings_background_power_detail),
                         powerSavingEnabled,
                         onPowerSavingEnabled
                     )
                     if (powerSavingEnabled) {
                         Text(
-                            "Порог низкого заряда: ${pendingLowBatteryThreshold.roundToInt()}%",
+                            stringResource(R.string.settings_low_battery_threshold, pendingLowBatteryThreshold.roundToInt()),
                             style = MaterialTheme.typography.titleSmall
                         )
                         Slider(
@@ -9240,22 +9248,22 @@ private fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            "По умолчанию 20%. При подключённом питании необязательные задачи возобновляются. Порог ограничен диапазоном 5–50%.",
+                            stringResource(R.string.settings_low_battery_detail),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
-                        "Публиковать позицию даже при очень плохой точности",
-                        "Разрешает передавать свежую радиооценку с погрешностью больше 50 км. Координаты не улучшаются искусственно: приложение-получатель получает исходную большую погрешность. Устаревшие измерения и оценки менее чем по двум совпадениям по-прежнему не публикуются.",
+                        stringResource(R.string.settings_publish_low_accuracy_title),
+                        stringResource(R.string.settings_publish_low_accuracy_detail),
                         publishLowAccuracy,
                         onPublishLowAccuracy
                     )
                     HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
-                        "Радиоточки на карте",
-                        "Показывать сохранённые точки поверх карты.",
+                        stringResource(R.string.settings_search_radio_points),
+                        stringResource(R.string.settings_show_radio_points_detail),
                         showRadioPoints,
                         onShowPoints
                     )
@@ -9265,8 +9273,8 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Дополнительно и данные",
-            summary = "Резервный ориентир, разрешения и локальная база",
+            title = stringResource(R.string.settings_search_group_advanced),
+            summary = stringResource(R.string.settings_advanced_summary),
             expanded = showAdvancedOptions,
             onClick = { showAdvancedOptions = !showAdvancedOptions },
             onPositioned = { recordSectionPosition("advanced", it.toFloat()) }
@@ -9285,25 +9293,25 @@ private fun SettingsScreen(
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     SettingSwitch(
-                        "Ручной ориентир как резерв",
-                        "Используется только как грубый запасной вариант; оценка может ошибаться на километры.",
+                        stringResource(R.string.settings_manual_anchor_title),
+                        stringResource(R.string.settings_manual_anchor_detail),
                         manualFallbackEnabled,
                         onManualFallback
                     )
                     OutlinedButton(onClick = onManualAnchor, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.LocationOn, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Поставить ориентир на карте")
+                        Text(stringResource(R.string.settings_place_anchor))
                     }
                     OutlinedButton(onClick = onOpenLocationSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.GpsFixed, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Системные настройки геолокации")
+                        Text(stringResource(R.string.settings_location_settings))
                     }
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Работа в фоне и батарея", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_search_background_battery), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "При длительном мониторинге с выключенным экраном Android или прошивка могут ограничивать работу службы. Кнопка открывает системный запрос на исключение Clear GPS из оптимизации батареи; это необязательно и может увеличить расход. Запрос появляется только после нажатия, а если прямое окно недоступно — открываются общие системные настройки батареи.",
+                        stringResource(R.string.settings_background_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -9314,25 +9322,25 @@ private fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.Settings, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Настройки фоновой работы и батареи")
+                        Text(stringResource(R.string.settings_background_button))
                     }
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Приватность", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_privacy_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         (if (beaconDbEnabled) {
-                            "BeaconDB разрешён для автоматического резервного позиционирования при отсутствии локальной оценки, для автообновления при активном мониторинге и для ручного поиска. Передаются текущие Wi-Fi BSSID/RSSI, стабильные BLE-адреса/RSSI и поддерживаемые GSM/WCDMA/LTE ID/RSSI. Cooldown резервного поиска: 2 минуты для изменившегося набора, 15 минут после успеха и 5 минут после ошибки. Сервер также видит IP-адрес. SSID, Bluetooth-имена/payload, GPS-координаты и история не отправляются. Скрытые и _nomap Wi-Fi, а также private/random BLE MAC исключаются; IP-fallback и API загрузки вкладов не используются."
+                            stringResource(R.string.settings_beacon_active_detail)
                         } else {
-                            "Сетевые запросы BeaconDB выключены. Радиоидентификаторы остаются на устройстве; автоматическое и ручное обращение к сервису не выполняется."
+                            stringResource(R.string.settings_beacon_inactive_detail)
                         }) + "\n\n" +
-                        "OpenCellID автоматически проверяет новые/просроченные ячейки, когда одновременно включены его источник, сетевое разрешение, ключ и фикс. Запрашиваются только MCC/MNC/LAC или TAC/full Cell ID и личный API-ключ по HTTPS; Wi-Fi, BLE, RSSI, GPS-координаты и история не передаются. До 3 ячеек за пакет, не чаще раза в 15 минут и не более 100 попыток за UTC-день. Координаты OpenCellID — расчётное положение записи ячейки по наблюдениям сообщества, а не положение телефона или гарантированное место антенны.",
+                        stringResource(R.string.settings_opencellid_active_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     Text(databaseFacts, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text("Резервная копия настроек и зон", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_backup_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Файл включает режим положения, тему и источник карты, интервал, выбранные радио-источники и зоны риска с координатами. Не включает радиобазу, ручной ориентир, лимит истории, разрешение BeaconDB, активность мониторинга или mock.",
+                        stringResource(R.string.settings_backup_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -9341,20 +9349,20 @@ private fun SettingsScreen(
                             onClick = onExportSettingsZoneBackup,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp)
-                        ) { Text("Экспорт") }
+                        ) { Text(stringResource(R.string.common_export)) }
                         OutlinedButton(
                             onClick = { showSettingsZoneBackupImportConfirm = true },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp)
-                        ) { Text("Импорт") }
+                        ) { Text(stringResource(R.string.common_import)) }
                     }
                     OutlinedButton(onClick = onClearData, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.DeleteOutline, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Удалить локальную базу")
+                        Text(stringResource(R.string.settings_search_delete_db))
                     }
                     Text(
-                        "Онлайн-карта OpenFreeMap получает обычные запросы тайлов и может видеть IP-адрес и просматриваемую область. Радиоидентификаторы к запросам не добавляются.",
+                        stringResource(R.string.settings_map_privacy_detail),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
@@ -9364,8 +9372,8 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Вибрация",
-            summary = "Тактильный отклик интерфейса и проверка вибромотора",
+            title = stringResource(R.string.settings_search_group_vibration),
+            summary = stringResource(R.string.settings_vibration_summary),
             expanded = showVibrationOptions,
             onClick = { showVibrationOptions = !showVibrationOptions },
             onPositioned = { recordSectionPosition("vibration", it.toFloat()) }
@@ -9384,17 +9392,17 @@ private fun SettingsScreen(
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Короткие тактильные сигналы для нажатий, переключений и получения фикса.",
+                        stringResource(R.string.settings_vibration_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     SettingSwitch(
-                        "Вибрация интерфейса",
-                        "Включить тактильный отклик приложения.",
+                        stringResource(R.string.settings_vibration_enabled),
+                        stringResource(R.string.settings_vibration_enabled_detail),
                         hapticsEnabled,
                         onHapticsEnabled
                     )
-                    Text("Интенсивность · ${(pendingHapticsIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.settings_vibration_intensity, (pendingHapticsIntensity * 100).roundToInt()), style = MaterialTheme.typography.labelLarge)
                     Slider(
                         value = pendingHapticsIntensity,
                         onValueChange = { pendingHapticsIntensity = it },
@@ -9412,10 +9420,10 @@ private fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.Vibration, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Проверить вибрацию")
+                        Text(stringResource(R.string.settings_vibration_test))
                     }
                     Text(
-                        "Используется системный вибромотор. Настройка вибрации приложения независима от системного звука.",
+                        stringResource(R.string.settings_vibration_motor_detail),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
@@ -9424,8 +9432,8 @@ private fun SettingsScreen(
         }
 
         SettingsSectionToggle(
-            title = "Прочее и диагностика",
-            summary = "Подробные логи, просмотр и копирование для поиска ошибок",
+            title = stringResource(R.string.settings_search_group_other),
+            summary = stringResource(R.string.settings_diagnostics_summary),
             expanded = showDiagnosticOptions,
             onClick = { showDiagnosticOptions = !showDiagnosticOptions },
             onPositioned = { recordSectionPosition("diagnostics", it.toFloat()) }
@@ -9444,17 +9452,17 @@ private fun SettingsScreen(
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     SettingSwitch(
-                        "Подробное логирование",
-                        "Записывает результаты радио-сканов, причины отказа фикса, ошибки mock GPS и состояние службы.",
+                        stringResource(R.string.settings_search_logging),
+                        stringResource(R.string.settings_logging_detail),
                         detailedLogging,
                         onDetailedLogging
                     )
                     Text(
-                        "Журнал хранится только на устройстве. В него не записываются точные координаты, MAC/BSSID и имена устройств. Логи приложения не включают системный Android logcat.",
+                        stringResource(R.string.settings_logs_privacy),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
-                    Text("Максимальный размер: $diagnosticLogMaxKb КБ", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.settings_log_max_size, diagnosticLogMaxKb), style = MaterialTheme.typography.titleSmall)
                     Slider(
                         value = pendingDiagnosticLogMaxKb,
                         onValueChange = { pendingDiagnosticLogMaxKb = it },
@@ -9478,7 +9486,7 @@ private fun SettingsScreen(
                         ) {
                             Icon(Icons.Outlined.History, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Смотреть логи")
+                            Text(stringResource(R.string.settings_view_logs))
                         }
                         OutlinedButton(
                             onClick = onClearDiagnosticLogs,
@@ -9487,7 +9495,7 @@ private fun SettingsScreen(
                         ) {
                             Icon(Icons.Outlined.DeleteOutline, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Очистить")
+                            Text(stringResource(R.string.common_clear))
                         }
                     }
                 }
@@ -9501,19 +9509,17 @@ private fun SettingsScreen(
 }
     if (showSettingsZoneBackupImportConfirm) AlertDialog(
         onDismissRequest = { showSettingsZoneBackupImportConfirm = false },
-        title = { Text("Импорт настроек и зон?") },
+        title = { Text(stringResource(R.string.settings_import_title)) },
         text = {
             Text(
-                "Импорт заменит настройки режима/карты/частоты/радиоисточников и список зон риска. " +
-                    "Координаты зон попадут в выбранный локальный файл. Радиобаза, ручной ориентир, разрешение BeaconDB, " +
-                    "состояние мониторинга и mock не импортируются. Останови запись GNSS replay перед импортом."
+                stringResource(R.string.settings_import_body)
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 showSettingsZoneBackupImportConfirm = false
                 onImportSettingsZoneBackup()
-            }) { Text("Выбрать файл") }
+            }) { Text(stringResource(R.string.settings_choose_file)) }
         },
         dismissButton = {
             TextButton(onClick = { showSettingsZoneBackupImportConfirm = false }) { Text("Отмена") }
