@@ -196,4 +196,5 @@
     <string name="status_radio_disabled_system">Выключено системой</string>
     <string name="status_radio_found_count">%1$d найдено</string>
     <string name="status_message_suffix"> · %1$s</string>
+    <string name="map_source_offline">Офлайн</string>
 </resources>

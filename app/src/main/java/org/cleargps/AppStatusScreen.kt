@@ -207,7 +207,7 @@ internal fun AppStatusScreen(
             )
             StatusLine(
                 "OpenStreetMap / Overpass",
-                if (openStreetMapEnabled && internetAvailable) stringResource(R.string.status_permitted) else if (openStreetMapEnabled) stringResource(R.string.status_no_internet) else "Выключен",
+                if (openStreetMapEnabled && internetAvailable) stringResource(R.string.status_permitted) else if (openStreetMapEnabled) stringResource(R.string.status_no_internet) else stringResource(R.string.status_disabled),
                 stringResource(R.string.status_osm_detail),
                 if (openStreetMapEnabled && internetAvailable) StatusKind.OK else StatusKind.WARNING
             )
@@ -223,16 +223,13 @@ internal fun AppStatusScreen(
             StatusLine(stringResource(R.string.status_monitoring), if (monitorEnabled) stringResource(R.string.status_running) else stringResource(R.string.status_stopped), stringResource(R.string.status_monitoring_detail), if (monitorEnabled) StatusKind.OK else StatusKind.INFO)
             StatusLine("Mock Location", if (mockOutputActive) stringResource(R.string.status_mock_published) else stringResource(R.string.status_mock_not_published), stringResource(R.string.status_mock_detail), if (mockOutputActive) StatusKind.OK else StatusKind.INFO)
             StatusLine("OBD-II", if (obd2Connected) stringResource(R.string.status_obd_connected) else stringResource(R.string.status_obd_not_connected), stringResource(R.string.status_obd_detail), if (obd2Connected) StatusKind.OK else StatusKind.INFO)
-            StatusLine(stringResource(R.string.status_map_basemap), mapSourceTitle, if (mapSourceTitle.contains(stringResource(R.string.map_source_offline), true)) stringResource(R.string.status_offline_canvas_detail) else if (internetAvailable) stringResource(R.string.status_online_tiles_available) else stringResource(R.string.status_online_tiles_unavailable), if (mapSourceTitle.contains("Офлайн", true) || internetAvailable) StatusKind.OK else StatusKind.WARNING)
+            StatusLine(stringResource(R.string.status_map_basemap), mapSourceTitle, if (mapSourceTitle.contains(stringResource(R.string.map_source_offline), true)) stringResource(R.string.status_offline_canvas_detail) else if (internetAvailable) stringResource(R.string.status_online_tiles_available) else stringResource(R.string.status_online_tiles_unavailable), if (mapSourceTitle.contains(stringResource(R.string.map_source_offline), true) || internetAvailable) StatusKind.OK else StatusKind.WARNING)
             StatusLine(stringResource(R.string.status_cell_memory), cellMemoryModeTitle, stringResource(R.string.status_cell_memory_detail), StatusKind.INFO)
         }
 
         StatusGroup(title = stringResource(R.string.status_group_how_it_works)) {
             Text(
-                "1. Считывает доступные Wi-Fi, сотовые и BLE-идентификаторы с уровнями сигнала.\n" +
-                    "2. Сначала ищет совпадения и координаты в локальной SQLite, рассчитывает центры площадок и объединяет независимые оценки.\n" +
-                    "3. Если локальные источники не смогли построить позицию, а BeaconDB разрешён, отправляет допустимые радиоидентификаторы в BeaconDB и использует полученную оценку как резервную.\n" +
-                    "4. Результат проходит проверку качества и ограничений зон, после чего может использоваться для радио-позиционирования и, если включено, публикации Mock Location.",
+                stringResource(R.string.status_how_it_works_steps),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
