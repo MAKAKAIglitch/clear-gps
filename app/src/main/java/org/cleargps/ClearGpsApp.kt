@@ -5872,13 +5872,6 @@ private fun MapHomeScreen(
             Spacer(Modifier.width(7.dp))
             Text("Открыть карту")
         }
-        SettingSwitch(
-            title = "Инерциальная навигация",
-            description = "Продолжать движение между принятыми GPS/радиофиксами по датчикам телефона. Погрешность растёт; прогноз ограничен 30 секундами.",
-            checked = inertialNavigationEnabled,
-            onChecked = onInertialNavigationEnabled
-        )
-
         Surface(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -6172,6 +6165,12 @@ private fun MapHomeScreen(
                             }
                         }
                     }
+                    SettingSwitch(
+                        title = "Инерциальная навигация",
+                        description = "Продолжать движение между принятыми GPS/радиофиксами по датчикам телефона. Погрешность растёт; прогноз ограничен 30 секундами.",
+                        checked = inertialNavigationEnabled,
+                        onChecked = onInertialNavigationEnabled
+                    )
                     Spacer(Modifier.height(14.dp))
                 }
             }
