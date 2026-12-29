@@ -5,19 +5,19 @@ package org.cleargps
  * advertisements or access points visible to the phone.
  */
 internal object RadioSourcePriorityPolicy {
-    fun shouldUseCellFallback(preferredWifiBleEstimateAvailable: Boolean): Boolean =
-        !preferredWifiBleEstimateAvailable
+    fun shouldUseCellFallback(preferredNonCellEstimateAvailable: Boolean): Boolean =
+        !preferredNonCellEstimateAvailable
 
     fun shouldUseCellSiteCatalogue(
-        preferredWifiBleEstimateAvailable: Boolean,
-        preferredBeaconDbEstimateAvailable: Boolean,
+        preferredNonCellEstimateAvailable: Boolean,
+        preferredExternalEstimateAvailable: Boolean,
         primaryEstimateAlreadyUsesCells: Boolean
     ): Boolean =
-        !preferredWifiBleEstimateAvailable &&
-            !preferredBeaconDbEstimateAvailable &&
+        !preferredNonCellEstimateAvailable &&
+            !preferredExternalEstimateAvailable &&
             !primaryEstimateAlreadyUsesCells
 
     fun shouldIncludeCellOnlyBeaconDb(
-        preferredWifiBleEstimateAvailable: Boolean
-    ): Boolean = !preferredWifiBleEstimateAvailable
+        preferredNonCellEstimateAvailable: Boolean
+    ): Boolean = !preferredNonCellEstimateAvailable
 }
