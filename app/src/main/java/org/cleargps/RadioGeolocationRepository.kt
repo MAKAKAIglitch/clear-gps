@@ -389,7 +389,7 @@ class RadioGeolocationRepository(private val context: Context) {
             localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked &&
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = preferredDatabaseEstimateAvailable,
-                preferredBeaconDbEstimateAvailable =
+                preferredExternalEstimateAvailable =
                     beaconCachedHasPreferredRadioData || snapshot.wifiRttEstimate != null,
                 primaryEstimateAlreadyUsesCells = primaryEstimateAlreadyUsesCells
             )
