@@ -20,7 +20,7 @@ class RadioSourcePriorityPolicyTest {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = true,
-                preferredBeaconDbEstimateAvailable = false,
+                preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = false
             )
         )
@@ -31,7 +31,7 @@ class RadioSourcePriorityPolicyTest {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = false,
-                preferredBeaconDbEstimateAvailable = true,
+                preferredExternalEstimateAvailable = true,
                 primaryEstimateAlreadyUsesCells = false
             )
         )
@@ -42,7 +42,7 @@ class RadioSourcePriorityPolicyTest {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = false,
-                preferredBeaconDbEstimateAvailable = false,
+                preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = true
             )
         )
@@ -53,7 +53,7 @@ class RadioSourcePriorityPolicyTest {
         assertTrue(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
                 preferredWifiBleEstimateAvailable = false,
-                preferredBeaconDbEstimateAvailable = false,
+                preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = false
             )
         )
