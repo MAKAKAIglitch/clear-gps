@@ -42,8 +42,8 @@ internal fun CarScreen(
 internal fun AndroidAutoPhonePanel() {
     val state by VehicleLocationRepository.state.collectAsState()
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = colors.surfaceContainerHigh) {
+    Column(Modifier.fillMaxWidth().padding(ClearGpsUiTokens.CardPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
+        Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(ClearGpsUiTokens.CardCornerRadius), color = colors.surfaceContainerHigh) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Источник координат автомобиля", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(state.status, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
