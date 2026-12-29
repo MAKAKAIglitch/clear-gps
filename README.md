@@ -2,6 +2,12 @@
 
 **Clear GPS — Android-приложение для определения местоположения без GPS по радиосигналам и для повышения устойчивости позиционирования при нестабильном GPS.**
 
+[![GitHub stars](https://img.shields.io/github/stars/MAKAKAIglitch/clear-gps?style=for-the-badge&logo=github)](https://github.com/MAKAKAIglitch/clear-gps/stargazers)
+[![GitHub downloads](https://img.shields.io/github/downloads/MAKAKAIglitch/clear-gps/total?style=for-the-badge&logo=github)](https://github.com/MAKAKAIglitch/clear-gps/releases)
+[![Build and tests](https://img.shields.io/github/actions/workflow/status/MAKAKAIglitch/clear-gps/android.yml?branch=dev&label=Build%20%26%20tests&style=for-the-badge&logo=githubactions)](https://github.com/MAKAKAIglitch/clear-gps/actions/workflows/android.yml?query=branch%3Adev)
+
+<sub>Downloads counts assets attached to GitHub Releases; GitHub Actions artifacts are not included.</sub>
+
 Приложение использует данные Wi-Fi, сотовых сетей и Bluetooth LE. Когда GPS доступен, Clear GPS анализирует GNSS и может использовать радиопозицию как резервный источник.
 
 ## Что умеет
