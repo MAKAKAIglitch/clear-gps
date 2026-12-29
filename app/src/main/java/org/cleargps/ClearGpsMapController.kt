@@ -62,8 +62,22 @@ class ClearGpsMapController {
     private var observationPointsSource: GeoJsonSource? = null
     private var selectedObservationSource: GeoJsonSource? = null
     private var radioPointsSource: GeoJsonSource? = null
-    /** Avoid rebuilding GeoJSON tiles when a scan republishes unchanged map features. */
-    private var lastRadioFeaturesJson: String? = null
+    /** Cached map-only marker data; excludes scan fields that do not affect map geometry. */
+    private var radioMapMarkers: List<WifiMapMarker> = emptyList()
+    private data class CellSiteMapFeatureKey(
+        val id: Long,
+        val latitude: Double,
+        val longitude: Double,
+        val memberCount: Int,
+        val confidenceScore: Double,
+        val lockedByUser: Boolean
+    )
+    private var cellSiteMapFeatureKeys: List<CellSiteMapFeatureKey> = emptyList()
+    private var cachedRadioMapFeatures: List<Feature> = emptyList()
+    private var cachedCellSiteMapFeatures: List<Feature> = emptyList()
+    private var radioFeaturesDirty = true
+    private var cellSiteFeaturesDirty = true
+    private var radioSourceNeedsUpdate = true
     private var beaconDbSource: GeoJsonSource? = null
     private var openCellIdSource: GeoJsonSource? = null
     private var cellSiteUncertaintySource: GeoJsonSource? = null
@@ -372,7 +386,7 @@ class ClearGpsMapController {
         observationPointsSource = null
         selectedObservationSource = null
         radioPointsSource = null
-        lastRadioFeaturesJson = null
+        radioSourceNeedsUpdate = true
         beaconDbSource = null
         openCellIdSource = null
         cellSiteUncertaintySource = null
@@ -389,12 +403,21 @@ class ClearGpsMapController {
     fun setShowRadioPoints(show: Boolean) {
         if (showRadioPoints == show) return
         showRadioPoints = show
+        radioFeaturesDirty = true
+        radioSourceNeedsUpdate = true
         renderRadioPoints()
     }
 
     fun setLayerVisibility(value: MapLayerVisibility) {
         if (layerVisibility == value) return
+        val previousVisibility = layerVisibility
         layerVisibility = value
+        if (previousVisibility.showWifiPoints != value.showWifiPoints ||
+            previousVisibility.showCellPoints != value.showCellPoints ||
+            previousVisibility.showBlePoints != value.showBlePoints
+        ) radioFeaturesDirty = true
+        if (previousVisibility.showCellSites != value.showCellSites) cellSiteFeaturesDirty = true
+        if (radioFeaturesDirty || cellSiteFeaturesDirty) radioSourceNeedsUpdate = true
         renderPrimaryLayers()
         renderCalculatedLocation()
         renderAnchor()
@@ -426,6 +449,21 @@ class ClearGpsMapController {
             }
             .take(MAX_CELL_SITES_ON_MAP)
             .toList()
+        val nextFeatureKeys = cellSites.map { site ->
+            CellSiteMapFeatureKey(
+                id = site.id,
+                latitude = site.latitude,
+                longitude = site.longitude,
+                memberCount = site.members.size,
+                confidenceScore = site.confidenceScore,
+                lockedByUser = site.lockedByUser
+            )
+        }
+        if (nextFeatureKeys != cellSiteMapFeatureKeys) {
+            cellSiteMapFeatureKeys = nextFeatureKeys
+            cellSiteFeaturesDirty = true
+            radioSourceNeedsUpdate = true
+        }
         renderRadioPoints()
         if (!cameraInitialized && mapReady) {
             cellSites.firstOrNull()?.let { site ->
@@ -932,6 +970,14 @@ class ClearGpsMapController {
                 it.latitude!!.isFinite() && it.longitude!!.isFinite() &&
                 it.latitude!! in -90.0..90.0 && it.longitude!! in -180.0..180.0
         }.take(maxRadioPoints).toList()
+        // Marker equality covers only fields that affect the rendered geometry and properties.
+        // RSSI/history-only updates therefore avoid rebuilding MapLibre Feature objects.
+        val nextMarkers = WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
+        if (nextMarkers != radioMapMarkers) {
+            radioMapMarkers = nextMarkers
+            radioFeaturesDirty = true
+            radioSourceNeedsUpdate = true
+        }
         if (!cameraInitialized && mapReady) {
             val first = radioPoints.firstOrNull { !it.type.equals("cell", ignoreCase = true) }
             if (first != null) {
@@ -1111,7 +1157,7 @@ class ClearGpsMapController {
             .withMaxZoom(22)
             .withClusterRadius(48)
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
-        lastRadioFeaturesJson = null
+        radioSourceNeedsUpdate = true
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
         openCellIdSource = GeoJsonSource(OPENCELLID_SOURCE, emptyCollection(), pointSourceOptions)
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
@@ -1438,43 +1484,47 @@ class ClearGpsMapController {
 
     private fun renderRadioPoints() {
         if (!mapReady) return
-        val radioFeatures = if (showRadioPoints) {
-            WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
-                .asSequence()
-                .filter { MapLayerVisibilityPolicy.isRadioTypeVisible(it.type, layerVisibility) }
-                .map { marker ->
-                    Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
-                        addStringProperty("type", marker.type)
-                        addStringProperty("pointId", marker.pointIds.first().toString())
-                        addStringProperty("pointIds", marker.pointIds.joinToString(","))
+        if (!radioSourceNeedsUpdate) return
+
+        if (radioFeaturesDirty) {
+            cachedRadioMapFeatures = if (showRadioPoints) {
+                radioMapMarkers.asSequence()
+                    .filter { MapLayerVisibilityPolicy.isRadioTypeVisible(it.type, layerVisibility) }
+                    .map { marker ->
+                        Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
+                            addStringProperty("type", marker.type)
+                            addStringProperty("pointId", marker.pointIds.first().toString())
+                            addStringProperty("pointIds", marker.pointIds.joinToString(","))
+                        }
                     }
-                }
-                .toList()
-        } else emptyList()
-        // Cell-site towers must join the same clustered source as Wi-Fi and BLE.
-        // Keeping them in a separate source split dense mixed-technology areas.
-        val cellSiteFeatures = if (layerVisibility.showCellSites) cellSites.map { site ->
-            Feature.fromGeometry(Point.fromLngLat(site.longitude, site.latitude)).apply {
-                addStringProperty("type", "cell_site")
-                addStringProperty("siteId", site.id.toString())
-                addStringProperty("memberCount", site.members.size.toString())
-                addStringProperty("confidence", site.confidenceScore.toString())
-                addStringProperty("locked", site.lockedByUser.toString())
-            }
-        } else emptyList()
-        val features = radioFeatures + cellSiteFeatures
-        val featureCollection = FeatureCollection.fromFeatures(features.toTypedArray())
-        val featureJson = featureCollection.toJson()
-        radioPointsSource?.let { source ->
-            // Repeated radio scans often carry the same map geometry. Avoid needlessly
-            // rebuilding the GeoJSON tile pyramid, which can expose stale/missing tiles.
-            if (featureJson != lastRadioFeaturesJson) {
-                source.setGeoJson(featureCollection)
-                lastRadioFeaturesJson = featureJson
-                map?.triggerRepaint()
-            }
+                    .toList()
+            } else emptyList()
+            radioFeaturesDirty = false
         }
-        // Wi-Fi, BLE, radio-cell points and cell-site towers now share one clustering index.
+
+        if (cellSiteFeaturesDirty) {
+            // Cell-site towers share the clustered source with Wi-Fi and BLE.
+            cachedCellSiteMapFeatures = if (layerVisibility.showCellSites) cellSites.map { site ->
+                Feature.fromGeometry(Point.fromLngLat(site.longitude, site.latitude)).apply {
+                    addStringProperty("type", "cell_site")
+                    addStringProperty("siteId", site.id.toString())
+                    addStringProperty("memberCount", site.members.size.toString())
+                    addStringProperty("confidence", site.confidenceScore.toString())
+                    addStringProperty("locked", site.lockedByUser.toString())
+                }
+            } else emptyList()
+            cellSiteFeaturesDirty = false
+        }
+
+        val source = radioPointsSource ?: return
+        val features = ArrayList<Feature>(cachedRadioMapFeatures.size + cachedCellSiteMapFeatures.size)
+        features.addAll(cachedRadioMapFeatures)
+        features.addAll(cachedCellSiteMapFeatures)
+        source.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        radioSourceNeedsUpdate = false
+        map?.triggerRepaint()
+        // Wi-Fi, BLE, radio-cell points and cell-site towers share one clustering index.
+        // No full GeoJSON string is created just to compare the previous render.
     }
 
     private fun createCellSiteIcon(): Bitmap {
