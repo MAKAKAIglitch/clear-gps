@@ -880,8 +880,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val beaconEnabled =
             prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true) &&
                 prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_LOOKUP_ENABLED, false)
-        val openCellIdEnabled = false // OpenCellID integration retired; legacy data remains untouched.
-        if (!beaconEnabled && !openCellIdEnabled) return null
+        if (!beaconEnabled) return null
 
         val fineLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
@@ -900,8 +899,7 @@ class RadioGeolocationRepository(private val context: Context) {
         }
         if (!shouldCapture) return null
 
-        val useCells = prefs.getBoolean(ClearGpsPreferences.KEY_USE_CELLS, true) &&
-            (beaconEnabled || openCellIdEnabled)
+        val useCells = prefs.getBoolean(ClearGpsPreferences.KEY_USE_CELLS, true)
         val useWifi = beaconEnabled && prefs.getBoolean(ClearGpsPreferences.KEY_USE_WIFI, true)
         val useBle = beaconEnabled && prefs.getBoolean(ClearGpsPreferences.KEY_USE_BLE, true)
         if (!useCells && !useWifi && !useBle) return null
@@ -968,93 +966,8 @@ class RadioGeolocationRepository(private val context: Context) {
             }
         }
 
-        var openCellIdStatus = ""
-        if (openCellIdEnabled &&
-            prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false) &&
-            prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true) &&
-            OpenCellIdKeyStore.isEnabled(context) &&
-            PowerPolicy.canRunOptionalBackground(context)
-        ) {
-            val apiKey = OpenCellIdKeyStore.read(context)
-            if (!apiKey.isNullOrBlank()) {
-                val candidates = snapshot.signals.asSequence()
-                    .filter { it.type == "cell" }
-                    .mapNotNull { signal -> OpenCellIdCellKey.fromRadioSignal(signal)?.let { it to signal.rssi } }
-                    .groupBy { it.first }
-                    .values.mapNotNull { it.maxByOrNull { candidate -> candidate.second } }
-                    .sortedByDescending { it.second }
-                    .take(16)
-
-                val staleCells = ArrayList<OpenCellIdCellKey>()
-                for ((cell, _) in candidates) {
-                    val cached = withContext(Dispatchers.IO) { database.getOpenCellIdCell(cell) }
-                    if (OpenCellIdLookupPolicy.shouldLookup(cached, System.currentTimeMillis())) {
-                        staleCells.add(cell)
-                    }
-                }
-
-                if (staleCells.isNotEmpty() &&
-                    prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false) &&
-                    prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true) &&
-                    OpenCellIdKeyStore.isEnabled(context) &&
-                    PowerPolicy.canRunOptionalBackground(context)
-                ) {
-                    when (OpenCellIdUsageBudget.tryStartBatch(context)) {
-                        OpenCellIdBudgetBlock.NONE -> {
-                            val batch = staleCells.take(OpenCellIdLookupPolicy.MAX_LOOKUPS_PER_ACTION)
-                            var queried = 0
-                            var saved = 0
-                            var siteEvidenceSaved = 0
-                            var stoppedMessage = ""
-                            for (cell in batch) {
-                                if (!prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false) ||
-                                    !prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true) ||
-                                    !OpenCellIdKeyStore.isEnabled(context) ||
-                                    !PowerPolicy.canRunOptionalBackground(context)
-                                ) break
-                                if (!OpenCellIdUsageBudget.reserveRequest(context)) {
-                                    stoppedMessage = "local daily quota reached"
-                                    break
-                                }
-                                queried++
-                                val response = OpenCellIdClient.lookup(context, apiKey, cell)
-                                if (response.status == OpenCellIdLookupStatus.RATE_LIMITED) {
-                                    OpenCellIdUsageBudget.markServerLimitReached(context)
-                                    stoppedMessage = "OpenCellID server quota reached"
-                                    break
-                                }
-                                val record = response.record
-                                if (record != null) {
-                                    withContext(Dispatchers.IO) { database.saveOpenCellIdCell(record) }
-                                    saved++
-                                    if (record.status == "found" && record.latitude != null && record.longitude != null) {
-                                        siteEvidenceSaved++
-                                    }
-                                } else {
-                                    stoppedMessage = response.message
-                                    break
-                                }
-                                if (queried < batch.size) delay(150L)
-                            }
-                            if (queried > 0) {
-                                openCellIdStatus = "OpenCellID checked ${queried} new cells; ${saved} records saved" +
-                                    if (stoppedMessage.isBlank()) "" else " (${stoppedMessage})"
-                            }
-                            if (siteEvidenceSaved > 0) CellSiteRecalculationScheduler.enqueue(context)
-                        }
-                        OpenCellIdBudgetBlock.DAILY_BUDGET ->
-                            openCellIdStatus = "OpenCellID daily app budget reached"
-                        OpenCellIdBudgetBlock.SERVER_LIMIT ->
-                            openCellIdStatus = "OpenCellID server quota is blocked"
-                        OpenCellIdBudgetBlock.COOLDOWN ->
-                            openCellIdStatus = "OpenCellID batch cooldown active"
-                    }
-                }
-            }
-        }
-
-        val storedStatus = refreshStoredRadioDatabasesAutomatically(beaconEnabled, openCellIdEnabled)
-        return listOf(beaconStatus, openCellIdStatus, storedStatus)
+        val storedStatus = refreshStoredRadioDatabasesAutomatically(beaconEnabled)
+        return listOf(beaconStatus, storedStatus)
             .filterNotNull()
             .filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }
@@ -1062,8 +975,7 @@ class RadioGeolocationRepository(private val context: Context) {
     }
 
     private suspend fun refreshStoredRadioDatabasesAutomatically(
-        beaconEnabled: Boolean,
-        openCellIdEnabled: Boolean
+        beaconEnabled: Boolean
     ): String? {
         if (!prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false) ||
             CrashLoopGuard.isSafeModeActive(context) ||
@@ -1176,121 +1088,7 @@ class RadioGeolocationRepository(private val context: Context) {
             }
         }
 
-        var cellStatus = ""
-        val cellAuto = prefs.getBoolean(ClearGpsPreferences.KEY_OPENCELLID_LOCAL_DB_AUTO_LOOKUP_ENABLED, false)
-        if (openCellIdEnabled && cellAuto &&
-            OpenCellIdKeyStore.hasKey(context) && OpenCellIdKeyStore.isEnabled(context) &&
-            prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true) &&
-            !CrashLoopGuard.isSafeModeActive(context) && PowerPolicy.canRunOptionalBackground(context)
-        ) {
-            val rows = withContext(Dispatchers.IO) { database.listOpenCellIdRefinementCandidates(100) }
-            val apiKey = OpenCellIdKeyStore.read(context)
-            if (!apiKey.isNullOrBlank() && rows.isNotEmpty()) {
-                val now = System.currentTimeMillis()
-                var pending: Triple<RadioPointRecord, OpenCellIdCellKey, String>? = null
-                for (point in rows) {
-                    val cell = OpenCellIdCellKey.fromRadioSignal(
-                        RadioSignal("cell", point.identifier, point.rssi)
-                    ) ?: continue
-                    val fingerprint = cell.radio + ":" + cell.mcc + ":" + cell.mnc + ":" + cell.area + ":" + cell.cellId
-                    val attempt = withContext(Dispatchers.IO) {
-                        database.getAutoRefinementAttempt("opencellid", fingerprint)
-                    }
-                    if (attempt != null && now < attempt.nextAllowedAtMillis) continue
-                    val cached = withContext(Dispatchers.IO) { database.getOpenCellIdCell(cell) }
-                    if (!OpenCellIdLookupPolicy.shouldLookup(cached, now)) continue
-                    pending = Triple(point, cell, fingerprint)
-                    break
-                }
-                if (pending != null &&
-                    prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false) &&
-                    prefs.getBoolean(ClearGpsPreferences.KEY_OPENCELLID_LOCAL_DB_AUTO_LOOKUP_ENABLED, false) &&
-                    OpenCellIdKeyStore.isEnabled(context) && OpenCellIdKeyStore.hasKey(context) &&
-                    !CrashLoopGuard.isSafeModeActive(context) &&
-                    PowerPolicy.canRunOptionalBackground(context) &&
-                    NetworkAccessPolicy.hasValidatedInternet(context)
-                ) {
-                    when (OpenCellIdUsageBudget.tryStartBatch(context)) {
-                        OpenCellIdBudgetBlock.NONE -> {
-                            if (OpenCellIdLocalDbAutoLookupBudget.tryReserve(context, now) &&
-                                OpenCellIdUsageBudget.reserveRequest(context, now)
-                            ) {
-                                val (point, cell, fingerprint) = pending
-                                val response = OpenCellIdClient.lookup(context, apiKey, cell)
-                                if (response.status == OpenCellIdLookupStatus.RATE_LIMITED) {
-                                    OpenCellIdUsageBudget.markServerLimitReached(context)
-                                }
-                                val resultRecord = response.record
-                                val outcome = when (response.status) {
-                                    OpenCellIdLookupStatus.FOUND -> {
-                                        val lat = resultRecord?.latitude
-                                        val lon = resultRecord?.longitude
-                                        if (lat != null && lon != null) {
-                                            spoofZoneService.refreshPolicy()
-                                            val accuracy = (resultRecord.rangeMeters ?: 5_000)
-                                                .toDouble().coerceIn(1.0, 100_000.0)
-                                            if (!spoofZoneService.assess(lat, lon, accuracy).blocksRadioData) {
-                                                val count = withContext(Dispatchers.IO) {
-                                                    database.saveAutoRefinementBatch(
-                                                        provider = "opencellid",
-                                                        sourceName = "OpenCellID · автоуточнение · " + now,
-                                                        fingerprint = "opencellid-auto-refined-v1:" + fingerprint + ":" + now,
-                                                        trustWeight = 0.35,
-                                                        records = listOf(RadioAutoRefinementRecord(
-                                                            provider = "opencellid", radioType = "cell",
-                                                            identifier = point.identifier,
-                                                            latitude = lat, longitude = lon,
-                                                            accuracyMeters = accuracy,
-                                                            observedAtMillis = resultRecord.checkedAtMillis
-                                                        ))
-                                                    )
-                                                }
-                                                if (count > 0) "found" else "failure"
-                                            } else "zone_blocked"
-                                        } else "failure"
-                                    }
-                                    OpenCellIdLookupStatus.NOT_FOUND -> "not_found"
-                                    OpenCellIdLookupStatus.RATE_LIMITED -> "rate_limited"
-                                    else -> "failure"
-                                }
-                                val attempts = withContext(Dispatchers.IO) {
-                                    database.getAutoRefinementAttempt("opencellid", fingerprint)?.attempts ?: 0
-                                }
-                                val next = OpenCellIdLocalDbAutoLookupPolicy.nextAllowedAt(now, attempts + 1, outcome)
-                                withContext(Dispatchers.IO) {
-                                    database.recordAutoRefinementAttempt("opencellid", fingerprint, now, next, outcome)
-                                }
-                                cellStatus = when (outcome) {
-                                    "found" -> "OpenCellID: уточнена локальная сотовая точка"
-                                    "not_found" -> "OpenCellID: эта ячейка не найдена"
-                                    "rate_limited" -> "OpenCellID: серверная квота ограничила запрос"
-                                    "zone_blocked" -> "OpenCellID: результат исключён по зоне"
-                                    else -> response.message
-                                }
-                                val eventStatus = when (outcome) {
-                                    "found" -> "success"
-                                    "rate_limited", "zone_blocked" -> "warning"
-                                    else -> "info"
-                                }
-                                val eventMessage = when (outcome) {
-                                    "found" -> "Фоновое уточнение OpenCellID: координаты сотовой ячейки найдены и сохранены в отдельной партии."
-                                    "not_found" -> "Фоновое уточнение OpenCellID: ячейка не найдена; отрицательный результат сохранён в кэше."
-                                    "rate_limited" -> "Фоновое уточнение OpenCellID остановлено серверной квотой."
-                                    "zone_blocked" -> "Фоновое уточнение OpenCellID: координата отклонена из-за зоны исключения."
-                                    else -> "Фоновое уточнение OpenCellID: ${response.message}"
-                                }
-                                RadioRefinementEventStore.append(context, "OpenCellID", eventStatus, eventMessage)
-                            }
-                        }
-                        OpenCellIdBudgetBlock.DAILY_BUDGET -> cellStatus = "OpenCellID: дневной лимит исчерпан"
-                        OpenCellIdBudgetBlock.SERVER_LIMIT -> cellStatus = "OpenCellID: серверная квота временно закрыта"
-                        OpenCellIdBudgetBlock.COOLDOWN -> Unit
-                    }
-                }
-            }
-        }
-        return listOf(beaconStatus, cellStatus).filter { it.isNotBlank() }
-            .takeIf { it.isNotEmpty() }?.joinToString("; ")
+        return beaconStatus.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -1451,25 +1249,6 @@ class RadioGeolocationRepository(private val context: Context) {
 
     @Deprecated("Use lookupBeaconDbAllRadios(); all supported radio types are included.")
     suspend fun lookupBeaconDbCellsOnly(): BeaconDbLookupResult = lookupBeaconDbAllRadios()
-
-    /**
-     * Captures fresh Android CellInfo for a manual OpenCellID lookup. This path never reads
-     * Wi-Fi/BLE identifiers; only normalized cellular identifiers are returned to its caller.
-     */
-    suspend fun currentCellsForOpenCellId(): List<Pair<OpenCellIdCellKey, Int>> {
-        val signals = snapshotMutex.withLock {
-            withContext(Dispatchers.Main.immediate) {
-                collectCells(forceRefresh = true).signals
-            }
-        }
-        return signals.asSequence()
-            .mapNotNull { signal ->
-                OpenCellIdCellKey.fromRadioSignal(signal)?.let { it to signal.rssi }
-            }
-            .groupBy { it.first }
-            .values.mapNotNull { values -> values.maxByOrNull { it.second } }
-            .sortedByDescending { it.second }
-    }
 
     private suspend fun collectSnapshot(
         useWifi: Boolean,
