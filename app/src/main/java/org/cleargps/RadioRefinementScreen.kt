@@ -16,7 +16,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -286,7 +286,7 @@ internal fun RadioRefinementScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 if (events.isEmpty()) {
                     Text("Пока нет событий уточнения.", color = colors.onSurfaceVariant)
                 } else {
@@ -314,7 +314,7 @@ internal fun RadioRefinementScreen(
                             }
                             Text(event.message, style = MaterialTheme.typography.bodySmall)
                         }
-                        Divider(color = colors.outlineVariant)
+                        HorizontalDivider(color = colors.outlineVariant)
                     }
                 }
             }
@@ -347,7 +347,7 @@ private fun RefinementProviderCard(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
-            Divider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.outlineVariant)
             content()
         }
     }
