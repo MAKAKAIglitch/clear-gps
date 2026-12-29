@@ -3299,7 +3299,7 @@ fun ClearGpsApp(
                                 }
                             )
                         }
-                    } else {
+                    } else if (selectedTab != AppTab.SETTINGS) {
                         HeaderCard(
                             tab = selectedTab,
                             mode = positionMode,
