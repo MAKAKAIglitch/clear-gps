@@ -598,4 +598,19 @@
     <string name="home_database_count">Database · %1$d</string>
     <string name="home_risk_zones">Risk zones</string>
     <string name="home_radio_privacy_note">Radio identifiers stay on the device. Only a manually authorized BeaconDB request sends current permitted Wi-Fi/BLE/cellular identifiers and RSSI; OpenCellID sends only current MCC/MNC/LAC or TAC/Cell ID and the personal API key. Normal scans use local data and cache without network requests to these services. The WiGLE API is not called. The OpenFreeMap online map can see network metadata from tile requests.</string>
+    <string name="gps_status_precise_permission">Precise location permission required</string>
+    <string name="gps_status_disabled">GPS is disabled</string>
+    <string name="gps_status_unavailable">GPS unavailable</string>
+    <string name="gps_status_no_fix">No GPS fix</string>
+    <string name="gps_status_searching">Searching for GPS fix</string>
+    <string name="gps_status_rejected">Position not accepted</string>
+    <string name="gps_status_mock_unavailable">Mock GPS unavailable</string>
+    <string name="gps_status_waiting">Waiting for coordinates</string>
+    <string name="gps_hint_precise_permission">For GPS only mode, grant Clear GPS the Precise location permission in Android settings.</string>
+    <string name="gps_hint_enable_location">GPS is disabled in system location settings. Enable location and try again.</string>
+    <string name="gps_hint_provider_unavailable">Android does not provide a GPS provider on this device.</string>
+    <string name="gps_hint_timeout">GPS did not obtain a coordinate within 30 seconds. Check that location is enabled and try outdoors; weak satellite reception may increase the wait.</string>
+    <string name="gps_hint_first_fix">The GPS provider is running; waiting for the first satellite fix. A cold start may take longer the first time.</string>
+    <string name="gps_hint_filter_rejected">A GPS measurement was received, but the filter did not allow it to be published. Open GNSS diagnostics to see why.</string>
+    <string name="gps_hint_mock_unavailable">The coordinate is ready, but Android did not allow mock publishing. Check that Clear GPS is selected in Developer options.</string>
 </resources>

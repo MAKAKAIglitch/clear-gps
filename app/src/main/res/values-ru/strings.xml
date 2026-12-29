@@ -598,4 +598,19 @@
     <string name="home_database_count">База · %1$d</string>
     <string name="home_risk_zones">Зоны риска</string>
     <string name="home_radio_privacy_note">Радиоидентификаторы остаются на устройстве. Только вручную разрешённый BeaconDB-запрос отправляет текущие допустимые Wi-Fi/BLE/сотовые идентификаторы и RSSI; OpenCellID отправляет только текущие MCC/MNC/LAC или TAC/Cell ID и личный API-ключ. Обычные сканы используют локальные данные и кэш, без сетевых запросов к этим сервисам. API WiGLE не вызывается. Онлайн-карта OpenFreeMap видит сетевые метаданные запросов тайлов.</string>
+    <string name="gps_status_precise_permission">Нужно точное разрешение</string>
+    <string name="gps_status_disabled">GPS выключен</string>
+    <string name="gps_status_unavailable">GPS недоступен</string>
+    <string name="gps_status_no_fix">Нет GPS-фикса</string>
+    <string name="gps_status_searching">Ищем GPS-фикс</string>
+    <string name="gps_status_rejected">Позиция не допущена</string>
+    <string name="gps_status_mock_unavailable">Mock GPS недоступен</string>
+    <string name="gps_status_waiting">Фикс ждёт координаты</string>
+    <string name="gps_hint_precise_permission">Для режима «Только GPS» выдай Clear GPS разрешение «Точное местоположение» в настройках Android.</string>
+    <string name="gps_hint_enable_location">GPS выключен в системных настройках геолокации. Включи геолокацию и повтори попытку.</string>
+    <string name="gps_hint_provider_unavailable">Android не предоставляет GPS-провайдер на этом устройстве.</string>
+    <string name="gps_hint_timeout">За 30 секунд GPS не получил координату. Проверь включение геолокации и попробуй под открытым небом; слабый спутниковый приём может увеличить ожидание.</string>
+    <string name="gps_hint_first_fix">GPS-провайдер запущен; ждём первый спутниковый фикс. При первом запуске холодный старт может занять больше времени.</string>
+    <string name="gps_hint_filter_rejected">GPS-измерение получено, но сейчас фильтр не разрешил его публикацию. Открой диагностику GNSS, чтобы увидеть причину.</string>
+    <string name="gps_hint_mock_unavailable">Координата подготовлена, но Android не разрешил mock-публикацию. Проверь выбор Clear GPS в настройках разработчика.</string>
 </resources>

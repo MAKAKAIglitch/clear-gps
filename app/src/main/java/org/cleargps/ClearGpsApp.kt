@@ -5417,40 +5417,35 @@ fun ClearGpsApp(
     }
 }
 
+@Composable
 private fun gpsFixStatusLabel(status: String): String = when {
     status.contains("Точное местоположение", ignoreCase = true) ||
-        status.contains("precise location", ignoreCase = true) -> "Нужно точное разрешение"
+        status.contains("precise location", ignoreCase = true) -> stringResource(R.string.gps_status_precise_permission)
     status.contains("GPS выключен", ignoreCase = true) ||
-        status.contains("GPS provider disabled", ignoreCase = true) -> "GPS выключен"
+        status.contains("GPS provider disabled", ignoreCase = true) -> stringResource(R.string.gps_status_disabled)
     status.contains("GPS-провайдер недоступен", ignoreCase = true) ||
-        status.contains("GPS provider unavailable", ignoreCase = true) -> "GPS недоступен"
-    status.contains("не выдал координаты за 30 секунд", ignoreCase = true) -> "Нет GPS-фикса"
-    status.contains("ожидание первого спутникового фикса", ignoreCase = true) -> "Ищем GPS-фикс"
-    status.contains("Mock GPS paused", ignoreCase = true) -> "Позиция не допущена"
+        status.contains("GPS provider unavailable", ignoreCase = true) -> stringResource(R.string.gps_status_unavailable)
+    status.contains("не выдал координаты за 30 секунд", ignoreCase = true) -> stringResource(R.string.gps_status_no_fix)
+    status.contains("ожидание первого спутникового фикса", ignoreCase = true) -> stringResource(R.string.gps_status_searching)
+    status.contains("Mock GPS paused", ignoreCase = true) -> stringResource(R.string.gps_status_rejected)
     status.contains("Mock GPS недоступен", ignoreCase = true) ||
-        status.contains("Mock GPS unavailable", ignoreCase = true) -> "Mock GPS недоступен"
-    else -> "Фикс ждёт координаты"
+        status.contains("Mock GPS unavailable", ignoreCase = true) -> stringResource(R.string.gps_status_mock_unavailable)
+    else -> stringResource(R.string.gps_status_waiting)
 }
 
+@Composable
 private fun gpsFixStatusHint(status: String): String? = when {
     status.contains("Точное местоположение", ignoreCase = true) ||
-        status.contains("precise location", ignoreCase = true) ->
-        "Для режима «Только GPS» выдай Clear GPS разрешение «Точное местоположение» в настройках Android."
+        status.contains("precise location", ignoreCase = true) -> stringResource(R.string.gps_hint_precise_permission)
     status.contains("GPS выключен", ignoreCase = true) ||
-        status.contains("GPS provider disabled", ignoreCase = true) ->
-        "GPS выключен в системных настройках геолокации. Включи геолокацию и повтори попытку."
+        status.contains("GPS provider disabled", ignoreCase = true) -> stringResource(R.string.gps_hint_enable_location)
     status.contains("GPS-провайдер недоступен", ignoreCase = true) ||
-        status.contains("GPS provider unavailable", ignoreCase = true) ->
-        "Android не предоставляет GPS-провайдер на этом устройстве."
-    status.contains("не выдал координаты за 30 секунд", ignoreCase = true) ->
-        "За 30 секунд GPS не получил координату. Проверь включение геолокации и попробуй под открытым небом; слабый спутниковый приём может увеличить ожидание."
-    status.contains("ожидание первого спутникового фикса", ignoreCase = true) ->
-        "GPS-провайдер запущен; ждём первый спутниковый фикс. При первом запуске холодный старт может занять больше времени."
-    status.contains("Mock GPS paused", ignoreCase = true) ->
-        "GPS-измерение получено, но сейчас фильтр не разрешил его публикацию. Открой диагностику GNSS, чтобы увидеть причину."
+        status.contains("GPS provider unavailable", ignoreCase = true) -> stringResource(R.string.gps_hint_provider_unavailable)
+    status.contains("не выдал координаты за 30 секунд", ignoreCase = true) -> stringResource(R.string.gps_hint_timeout)
+    status.contains("ожидание первого спутникового фикса", ignoreCase = true) -> stringResource(R.string.gps_hint_first_fix)
+    status.contains("Mock GPS paused", ignoreCase = true) -> stringResource(R.string.gps_hint_filter_rejected)
     status.contains("Mock GPS недоступен", ignoreCase = true) ||
-        status.contains("Mock GPS unavailable", ignoreCase = true) ->
-        "Координата подготовлена, но Android не разрешил mock-публикацию. Проверь выбор Clear GPS в настройках разработчика."
+        status.contains("Mock GPS unavailable", ignoreCase = true) -> stringResource(R.string.gps_hint_mock_unavailable)
     status.isBlank() || status == "Monitoring" || status == "Мониторинг запущен" -> null
     else -> status.take(240)
 }
@@ -6463,7 +6458,7 @@ private fun MapHomeScreen(
                             Text(
                                 when {
                                     !gnssBaselineReady -> stringResource(R.string.home_gnss_baseline_not_ready)
-                                    gnssBaselineDeviations.isNotEmpty() -> "Отклонения от индивидуальной нормы: " + gnssBaselineDeviations.joinToString(" · ")
+                                    gnssBaselineDeviations.isNotEmpty() -> stringResource(R.string.home_gnss_baseline_deviations, gnssBaselineDeviations.joinToString(" · "))
                                     gnssEnvironment == "UNKNOWN" || gnssEnvironment == "GNSS_UNAVAILABLE" ->
                                         stringResource(R.string.home_gnss_baseline_insufficient)
                                     else -> stringResource(R.string.home_gnss_baseline_normal)
