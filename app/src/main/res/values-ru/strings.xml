@@ -613,4 +613,9 @@
     <string name="gps_hint_first_fix">GPS-провайдер запущен; ждём первый спутниковый фикс. При первом запуске холодный старт может занять больше времени.</string>
     <string name="gps_hint_filter_rejected">GPS-измерение получено, но сейчас фильтр не разрешил его публикацию. Открой диагностику GNSS, чтобы увидеть причину.</string>
     <string name="gps_hint_mock_unavailable">Координата подготовлена, но Android не разрешил mock-публикацию. Проверь выбор Clear GPS в настройках разработчика.</string>
+    <string name="notification_monitor_channel">Мониторинг Clear GPS</string>
+    <string name="notification_passive_channel">Пассивная запись радиобазы</string>
+    <string name="notification_passive_title">Clear GPS · пассивная радиобаза</string>
+    <string name="notification_passive_body">Ожидание GPS-фиксов от других приложений; Clear GPS не запрашивает GPS</string>
+    <string name="notification_external_mock_rejected">Внешняя mock-геопозиция обнаружена; координата отклонена</string>
 </resources>

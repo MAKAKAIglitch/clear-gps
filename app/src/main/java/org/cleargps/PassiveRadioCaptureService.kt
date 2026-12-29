@@ -47,7 +47,7 @@ class PassiveRadioCaptureService : Service(), LocationListener {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Пассивная запись радиобазы",
+                    getString(R.string.notification_passive_channel),
                     NotificationManager.IMPORTANCE_LOW
                 )
             )
@@ -208,8 +208,8 @@ class PassiveRadioCaptureService : Service(), LocationListener {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("Clear GPS · пассивная радиобаза")
-            .setContentText("Ожидание GPS-фиксов от других приложений; Clear GPS не запрашивает GPS")
+            .setContentTitle(getString(R.string.notification_passive_title))
+            .setContentText(getString(R.string.notification_passive_body))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .build()

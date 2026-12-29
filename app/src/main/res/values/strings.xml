@@ -613,4 +613,9 @@
     <string name="gps_hint_first_fix">The GPS provider is running; waiting for the first satellite fix. A cold start may take longer the first time.</string>
     <string name="gps_hint_filter_rejected">A GPS measurement was received, but the filter did not allow it to be published. Open GNSS diagnostics to see why.</string>
     <string name="gps_hint_mock_unavailable">The coordinate is ready, but Android did not allow mock publishing. Check that Clear GPS is selected in Developer options.</string>
+    <string name="notification_monitor_channel">Clear GPS monitoring</string>
+    <string name="notification_passive_channel">Passive radio database capture</string>
+    <string name="notification_passive_title">Clear GPS · passive radio database</string>
+    <string name="notification_passive_body">Waiting for GPS fixes from other apps; Clear GPS does not request GPS</string>
+    <string name="notification_external_mock_rejected">External mock location detected; coordinate rejected</string>
 </resources>

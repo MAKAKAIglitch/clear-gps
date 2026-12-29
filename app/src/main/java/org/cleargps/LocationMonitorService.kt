@@ -381,7 +381,7 @@ class LocationMonitorService : Service(), LocationListener {
         imuMotionReader = AndroidImuMotionReader(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "Clear GPS monitoring", NotificationManager.IMPORTANCE_LOW))
+                .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notification_monitor_channel), NotificationManager.IMPORTANCE_LOW))
         }
         startServiceHeartbeatLoop()
     }
@@ -2526,7 +2526,7 @@ class LocationMonitorService : Service(), LocationListener {
         DiagnosticLogStore.log(this, "GNSS_EXTERNAL_MOCK", reason, "WARN")
         getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
-            notification("Внешняя mock-геопозиция обнаружена; координата отклонена")
+            notification(getString(R.string.notification_external_mock_rejected))
         )
     }
 
