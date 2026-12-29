@@ -8592,6 +8592,38 @@ private fun SettingsScreen(
                 .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
         ) {
+        if (settingsSubpage) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    selectedSettingsCategory = null
+                    showStatusTab = false
+                    showCapabilitiesTab = false
+                    settingsSearchQuery = ""
+                }) {
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.settings_back))
+                }
+                Text(
+                    when {
+                        showStatusTab -> stringResource(R.string.settings_tab_status)
+                        showCapabilitiesTab -> stringResource(R.string.settings_tab_capabilities)
+                        else -> when (selectedSettingsCategory) {
+                            "position" -> stringResource(R.string.settings_search_group_position)
+                            "privacy" -> stringResource(R.string.settings_search_group_privacy)
+                            "map" -> stringResource(R.string.settings_search_group_map)
+                            "radio" -> stringResource(R.string.settings_search_group_radio)
+                            "advanced" -> stringResource(R.string.settings_search_group_advanced)
+                            "vibration" -> stringResource(R.string.settings_search_group_vibration)
+                            else -> stringResource(R.string.settings_search_group_other)
+                        }
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
         if (showStatusTab) {
             AppStatusScreen(
                 pointCount = statusPointCount,
