@@ -8583,78 +8583,7 @@ private fun SettingsScreen(
     }
 
     val settingsSubpage = selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab
-    val settingsTitleCollapse by animateFloatAsState(
-        targetValue = (settingsScrollState.value / 96f).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 120),
-        label = "settingsTitleCollapse"
-    )
-    val settingsAccentProgress = if (settingsSubpage) 0f else ((settingsTitleCollapse - 0.58f) / 0.42f).coerceIn(0f, 1f)
-    val settingsBarContentColor = androidx.compose.ui.graphics.lerp(
-        MaterialTheme.colorScheme.onSurface,
-        MaterialTheme.colorScheme.onPrimaryContainer,
-        settingsAccentProgress
-    )
     Column(Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            modifier = Modifier.matchParentSize().graphicsLayer {
-                scaleY = settingsAccentProgress
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-            },
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {}
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (settingsSubpage) {
-                IconButton(onClick = {
-                    selectedSettingsCategory = null
-                    showStatusTab = false
-                    showCapabilitiesTab = false
-                    settingsSearchQuery = ""
-                }) {
-                    Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.settings_back), modifier = Modifier.rotate(90f))
-                }
-                Text(
-                    when {
-                        showStatusTab -> stringResource(R.string.settings_tab_status)
-                        showCapabilitiesTab -> stringResource(R.string.settings_tab_capabilities)
-                        else -> when (selectedSettingsCategory) {
-                            "position" -> stringResource(R.string.settings_search_group_position)
-                            "privacy" -> stringResource(R.string.settings_search_group_privacy)
-                            "map" -> stringResource(R.string.settings_search_group_map)
-                            "radio" -> stringResource(R.string.settings_search_group_radio)
-                            "advanced" -> stringResource(R.string.settings_search_group_advanced)
-                            "vibration" -> stringResource(R.string.settings_search_group_vibration)
-                            else -> stringResource(R.string.settings_search_group_other)
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            } else {
-                Text(
-                    stringResource(R.string.settings_title),
-                    modifier = Modifier.weight(1f).graphicsLayer {
-                        alpha = settingsTitleCollapse
-                        val scale = 0.92f + (0.08f * settingsTitleCollapse)
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = (1f - settingsTitleCollapse) * 5.dp.toPx()
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = settingsBarContentColor
-                )
-            }
-        }
-        }
         Column(
             Modifier.weight(1f).fillMaxWidth()
                 .animateContentSize(animationSpec = tween(220))
@@ -8699,13 +8628,7 @@ private fun SettingsScreen(
 
         Text(
             stringResource(R.string.settings_title),
-            modifier = Modifier.fillMaxWidth().graphicsLayer {
-                alpha = 1f - settingsTitleCollapse
-                val scale = 1f - (0.08f * settingsTitleCollapse)
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-            },
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold
         )
