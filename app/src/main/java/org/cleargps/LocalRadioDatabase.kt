@@ -2497,8 +2497,10 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val bleCentroidEstimate = estimateBleBeaconCentroidPosition(current, now)
         val wifiAnchorEstimate = estimateWifiBandCentroidPosition(matches, now)
         // Avoid counting BLE evidence twice when the dedicated solver succeeds.
+        // Ordinary BLE receiver observations are not transmitter coordinates.
+        // BLE can anchor a position only through explicit transmitter ground truth above.
         val nonWifiMatches = matches.filterNot {
-            it.first.type == "wifi" || (bleCentroidEstimate != null && it.first.type == "ble")
+            it.first.type == "wifi" || it.first.type == "ble"
         }
         val nonWifiAnchorEstimate = estimateRadioAnchorPosition(nonWifiMatches, now)
         val anchorEstimate = if (bleCentroidEstimate != null) {
