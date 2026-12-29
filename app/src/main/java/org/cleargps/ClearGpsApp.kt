@@ -3370,7 +3370,7 @@ fun ClearGpsApp(
                             }
                         }
                         }
-                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                        Box(Modifier.fillMaxWidth().weight(1f).padding(bottom = 74.dp)) {
                             when (selectedTab) {
                                 AppTab.HOME -> MapHomeScreen(
                                     coordinate = displayCoordinate,
@@ -3485,8 +3485,7 @@ fun ClearGpsApp(
                                     onMonitoring = { if (monitorEnabled) stopMonitoring() else runMonitoring() },
                                     onMock = { if (mockEnabled) disableMock() else enableMock() },
                                     onOpenPoints = { navigateToTab(AppTab.POINTS) },
-                                    onOpenZones = { navigateToTab(AppTab.ZONES) },
-                                    onOpenMap = { navigateToTab(AppTab.MAP) }
+                                    onOpenZones = { navigateToTab(AppTab.ZONES) }
                                 )
                                 AppTab.MAP -> Spacer(Modifier.fillMaxSize())
                                 AppTab.POINTS -> DatabaseScreen(
@@ -4314,27 +4313,18 @@ fun ClearGpsApp(
                             }
                         }
 
-                        ClearGpsExpressiveNavigationBar(
-                            selectedIndex = AppTab.values().indexOf(selectedTab),
-                            onTabSelected = { index ->
-                                AppTab.values().getOrNull(index)?.let { navigateToTab(it) }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                 }
                 }
             }
 
-            if (selectedTab == AppTab.MAP) {
-                ClearGpsExpressiveNavigationBar(
-                    selectedIndex = AppTab.values().indexOf(selectedTab),
-                    onTabSelected = { index ->
-                        AppTab.values().getOrNull(index)?.let { navigateToTab(it) }
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
+            ClearGpsExpressiveNavigationBar(
+                selectedIndex = AppTab.values().indexOf(selectedTab),
+                onTabSelected = { index ->
+                    AppTab.values().getOrNull(index)?.let { navigateToTab(it) }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
             if (selectedTab == AppTab.MAP) {
             Surface(
                 Modifier.align(Alignment.BottomEnd).padding(end = 16.dp,
@@ -5632,7 +5622,7 @@ private fun MapHomeScreen(
     obd2Connected: Boolean,
     onOpenObd2: () -> Unit,
     onRecording: (Boolean) -> Unit, onMonitoring: () -> Unit, onMock: () -> Unit,
-    onOpenPoints: () -> Unit, onOpenZones: () -> Unit, onOpenMap: () -> Unit
+    onOpenPoints: () -> Unit, onOpenZones: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     var showDetails by remember { mutableStateOf(false) }
@@ -5662,20 +5652,12 @@ private fun MapHomeScreen(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .animateContentSize(animationSpec = tween(280))
             .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
-        FilledTonalButton(
-            onClick = onOpenMap,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp)
-        ) {
-            Icon(Icons.Outlined.Map, contentDescription = null)
-            Spacer(Modifier.width(7.dp))
-            Text(stringResource(R.string.home_open_map))
-        }
         Surface(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(280)),
             shape = RoundedCornerShape(30.dp),
             color = colors.primaryContainer,
             tonalElevation = 2.dp
