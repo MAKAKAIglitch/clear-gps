@@ -495,7 +495,9 @@ class RadioGeolocationRepository(private val context: Context) {
                     cachedResult.wifiAccessPoints.isNotEmpty() ||
                         cachedResult.bluetoothBeacons.isNotEmpty() ||
                         RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(
-                            preferredNonCellEstimateInUse
+                            preferredNonCellEstimateInUse,
+                            anotherCellEstimateAvailable =
+                                primaryEstimateAlreadyUsesCells || selectedCellCatalogueEstimate != null
                         )
                 }
                 ?.let { cachedResult ->
