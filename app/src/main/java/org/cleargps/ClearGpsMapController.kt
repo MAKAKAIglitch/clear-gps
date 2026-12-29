@@ -1046,13 +1046,23 @@ class ClearGpsMapController {
         // interpolate bubble size/opacity continuously as the camera zooms.
         style.setTransition(TransitionOptions(220L, 0L, true))
         val clusterPointCount = Expression.toNumber(Expression.get("point_count"))
-        val clusterBubbleRadius = Expression.interpolate(
+        val clusterBubbleBaseRadius = Expression.interpolate(
             Expression.linear(),
             clusterPointCount,
             Expression.stop(2, 15f),
             Expression.stop(10, 17f),
             Expression.stop(50, 21f),
             Expression.stop(200, 26f)
+        )
+        val clusterBubbleZoomScale = Expression.interpolate(
+            Expression.linear(),
+            Expression.zoom(),
+            Expression.stop(0, 1f),
+            Expression.stop(15.6, 1.08f),
+            Expression.stop(16, 1.16f)
+        )
+        val clusterBubbleRadius = Expression.product(
+            arrayOf(clusterBubbleBaseRadius, clusterBubbleZoomScale)
         )
         val clusterBubbleOpacity = Expression.interpolate(
             Expression.linear(),
