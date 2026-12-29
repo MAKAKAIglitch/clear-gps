@@ -3148,7 +3148,7 @@ fun ClearGpsApp(
             val panelMaxHeight = if (selectedTab == AppTab.MAP) {
                 0.dp
             } else {
-                val reservedHeaderHeight = if (selectedTab == AppTab.HOME) 8.dp else 75.dp
+                val reservedHeaderHeight = 8.dp
                 (maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - reservedHeaderHeight).coerceAtLeast(0.dp)
             }
             val panelBottomOffset = 0.dp
@@ -3309,9 +3309,8 @@ fun ClearGpsApp(
                 AnimatedVisibility(
                     visible = selectedTab != AppTab.MAP,
                     modifier = Modifier.fillMaxWidth().padding(
-                        top = if (selectedTab == AppTab.HOME) {
-                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                        } else 0.dp
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+                            if (selectedTab == AppTab.HOME) 0.dp else 8.dp
                     ),
                     enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(190)) +
                         fadeIn(animationSpec = tween(140)),
