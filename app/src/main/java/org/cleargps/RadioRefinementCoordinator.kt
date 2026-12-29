@@ -340,6 +340,15 @@ internal class RadioRefinementCoordinator(context: Context) {
         intervalMinutes: Int,
         onEvent: (RadioRefinementEvent) -> Unit
     ): RadioRefinementRunSummary {
+        // OpenCellID is retired. Keep this compatibility entry point inert so stale
+        // UI state or an old callback cannot issue a request or mutate local records.
+        return RadioRefinementRunSummary(
+            attempted = 0,
+            refined = 0,
+            found = 0,
+            skipped = 0,
+            message = "OpenCellID отключён. Для текущей радиопозиции используется BeaconDB."
+        )
         val maxRequests = RadioRefinementSettings.maxRequests(requestedMaxRequests)
         val intervalMillis = RadioRefinementSettings.intervalMillis(intervalMinutes)
         var attempted = 0
