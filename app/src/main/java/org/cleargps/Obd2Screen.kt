@@ -242,7 +242,7 @@ internal fun Obd2Screen(
                     ) {
                         Icon(Icons.Outlined.Bluetooth, null)
                         Spacer(Modifier.width(7.dp))
-                        Text(if (connecting) "Подключение…" else stringResource(R.string.obd_connect_read))
+                        Text(if (connecting) stringResource(R.string.obd_connecting_action) else stringResource(R.string.obd_connect_read))
                     }
                 }
             }
@@ -305,13 +305,13 @@ internal fun Obd2Screen(
                     VehicleMetric(
                         title = stringResource(R.string.obd_pid_speed),
                         value = telemetry.vehicleSpeedKmh?.toString() ?: "—",
-                        unit = "км/ч",
+                        unit = stringResource(R.string.unit_speed_kmh),
                         modifier = Modifier.weight(1f)
                     )
                     VehicleMetric(
                         title = stringResource(R.string.obd_pid_rpm),
                         value = telemetry.engineRpm?.toString() ?: "—",
-                        unit = "об/мин",
+                        unit = stringResource(R.string.unit_rpm),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -333,7 +333,7 @@ internal fun Obd2Screen(
                     VehicleMetric(
                         title = stringResource(R.string.obd_pid_map),
                         value = telemetry.manifoldPressureKpa?.toString() ?: "—",
-                        unit = "кПа",
+                        unit = stringResource(R.string.unit_kpa),
                         modifier = Modifier.weight(1f)
                     )
                     VehicleMetric(
@@ -346,7 +346,7 @@ internal fun Obd2Screen(
                 VehicleMetric(
                     title = stringResource(R.string.obd_pid_barometric),
                     value = telemetry.barometricPressureKpa?.toString() ?: "—",
-                    unit = "кПа",
+                    unit = stringResource(R.string.unit_kpa),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Surface(
@@ -360,13 +360,13 @@ internal fun Obd2Screen(
                             VehicleMetric(
                                 title = stringResource(R.string.obd_estimated_distance),
                                 value = String.format(Locale.ROOT, "%.2f", driveMetrics.sessionDistanceMeters / 1_000.0),
-                                unit = "км",
+                                unit = stringResource(R.string.unit_km),
                                 modifier = Modifier.weight(1f)
                             )
                             VehicleMetric(
                                 title = stringResource(R.string.obd_acceleration),
                                 value = driveMetrics.longitudinalAccelerationMps2?.let { String.format(Locale.ROOT, "%+.1f", it) } ?: "—",
-                                unit = "м/с²",
+                                unit = stringResource(R.string.unit_mps2),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -453,7 +453,7 @@ internal fun Obd2Screen(
                         }
                         if (gearLearning.bands.isEmpty()) {
                             Text(
-                                "Подтверждённых диапазонов пока нет. Нужны минимум ${Obd2GearRatioLearner.MIN_BAND_SAMPLES} согласованных отсчётов на диапазон.",
+                                stringResource(R.string.obd_no_gear_bands, Obd2GearRatioLearner.MIN_BAND_SAMPLES),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -514,8 +514,8 @@ internal fun Obd2Screen(
                 }
                 if (telemetry.updatedAt > 0L) {
                     Text(
-                        stringResource(R.string.obd_last_attempt, java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(telemetry.updatedAt)) +
-                            if (telemetry.vehicleSpeedKmh != null) stringResource(R.string.obd_speed_received) else stringResource(R.string.obd_speed_not_received),
+                        stringResource(R.string.obd_last_attempt, java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(telemetry.updatedAt)),
+                            if (telemetry.vehicleSpeedKmh != null) stringResource(R.string.obd_speed_received) else stringResource(R.string.obd_speed_not_received)),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )

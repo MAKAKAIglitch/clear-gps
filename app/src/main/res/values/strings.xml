@@ -290,4 +290,10 @@
     <string name="obd_read_only_protocol_detail">SAE J1979 support bitmaps (00/20/40/60/80/A0/C0) are read first, followed only by standard PIDs declared by the ECU: 04, 05, 0B, 0C, 0D, 11, and 33. If the capability bitmap is unavailable, the app safely limits itself to checking speed PID 0D. VIN is requested only after Mode 09 support is confirmed; arbitrary commands are not allowed.</string>
     <string name="obd_read_only_behavior_detail">Speed is used only as a supporting signal. GPS prediction is limited to 30 seconds and 300 m, requires a trusted GPS course, accuracy within 100 m, and speed no older than 5 seconds. On error or staleness, the value is excluded immediately. In the background service, prediction is sent to other apps only when mock output is explicitly enabled, the GNSS filter is NORMAL, and the device is outside risk zones. ATAT1 / ATSP0 configure the adapter only; no write, coding, fault-reset, or adaptation commands are used.</string>
     <string name="obd_supported_adapters_detail">Bluetooth Classic SPP and BLE candidates found through explicit scanning are supported; BLE GATT compatibility depends on the adapter's characteristic layout. USB is not yet supported. Three consecutive completed but invalid responses disable only the affected PID until reconnect. A timeout or Bluetooth disconnect ends the current session to avoid using a potentially desynchronized stream. Additional parameters appear only on this screen and are not saved to history; only fresh speed PID 0D is used for coordinate prediction. Old speed data is cleared, while the selected GPS/radio source continues independently of OBD-II.</string>
+    <string name="unit_speed_kmh">km/h</string>
+    <string name="unit_rpm">RPM</string>
+    <string name="unit_kpa">kPa</string>
+    <string name="unit_km">km</string>
+    <string name="unit_mps2">m/s²</string>
+    <string name="obd_connecting_action">Connecting…</string>
 </resources>
