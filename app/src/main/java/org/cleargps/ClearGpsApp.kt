@@ -8779,36 +8779,42 @@ private fun SettingsScreen(
                 onClick = { selectedSettingsCategory = "position" }
             )
         }
-        if (selectedSettingsCategory == "position") Surface(
-            Modifier.fillMaxWidth().onGloballyPositioned { recordSectionPosition("position", it.positionInRoot().y) },
-            shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow
+        AnimatedVisibility(
+            visible = selectedSettingsCategory == "position",
+            enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(220)),
+            exit = fadeOut(tween(120)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(180))
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(stringResource(R.string.settings_search_group_position), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                PositionMode.values().forEach { item ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { if (mode != item) onMode(item) }.padding(vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(positionModeTitleRes(item)), fontWeight = FontWeight.Medium)
-                            Text(
-                                when (item) {
-                                    PositionMode.AUTO -> stringResource(R.string.position_desc_auto)
-                                    PositionMode.GPS_ONLY -> stringResource(R.string.position_desc_gps)
-                                    PositionMode.RADIO_ONLY -> stringResource(R.string.position_desc_radio)
-                                    PositionMode.ANDROID_AUTO_ONLY -> stringResource(R.string.position_desc_android_auto)
-                                    PositionMode.ANDROID_AUTO_RADIO -> stringResource(R.string.position_desc_android_radio)
-                                    PositionMode.ANDROID_AUTO_GPS -> stringResource(R.string.position_desc_android_gps)
-                                    PositionMode.AUTO_ALL -> stringResource(R.string.position_desc_all)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+            if (selectedSettingsCategory == "position") Surface(
+                Modifier.fillMaxWidth().onGloballyPositioned { recordSectionPosition("position", it.positionInRoot().y) },
+                shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(stringResource(R.string.settings_search_group_position), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    PositionMode.values().forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { if (mode != item) onMode(item) }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(positionModeTitleRes(item)), fontWeight = FontWeight.Medium)
+                                Text(
+                                    when (item) {
+                                        PositionMode.AUTO -> stringResource(R.string.position_desc_auto)
+                                        PositionMode.GPS_ONLY -> stringResource(R.string.position_desc_gps)
+                                        PositionMode.RADIO_ONLY -> stringResource(R.string.position_desc_radio)
+                                        PositionMode.ANDROID_AUTO_ONLY -> stringResource(R.string.position_desc_android_auto)
+                                        PositionMode.ANDROID_AUTO_RADIO -> stringResource(R.string.position_desc_android_radio)
+                                        PositionMode.ANDROID_AUTO_GPS -> stringResource(R.string.position_desc_android_gps)
+                                        PositionMode.AUTO_ALL -> stringResource(R.string.position_desc_all)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            RadioButton(selected = mode == item, onClick = { onMode(item) })
                         }
-                        RadioButton(selected = mode == item, onClick = { onMode(item) })
                     }
                 }
             }
@@ -9378,11 +9384,6 @@ private fun SettingsSectionToggle(
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptics = remember(context) { PremiumHaptics(context.applicationContext) }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(180),
-        label = "settings-section-chevron"
-    )
     Surface(
         Modifier.fillMaxWidth()
             .onGloballyPositioned { onPositioned(it.positionInRoot().y.toInt()) }
