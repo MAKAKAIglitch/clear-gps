@@ -52,6 +52,8 @@ class ClearGpsMapController {
     private var anchorSource: GeoJsonSource? = null
     private var polygonSource: GeoJsonSource? = null
     private var lineSource: GeoJsonSource? = null
+    private var inertialTrailSource: GeoJsonSource? = null
+    private var inertialTrailCoordinates: List<MapCoordinate> = emptyList()
     private var zonePointsSource: GeoJsonSource? = null
     private var zoneLabelsSource: GeoJsonSource? = null
     private var selectedPointCenterSource: GeoJsonSource? = null
@@ -365,6 +367,7 @@ class ClearGpsMapController {
         anchorSource = null
         polygonSource = null
         lineSource = null
+        inertialTrailSource = null
         zonePointsSource = null
         zoneLabelsSource = null
         selectedPointCenterSource = null
@@ -586,6 +589,16 @@ class ClearGpsMapController {
         val target = map?.cameraPosition?.target ?: return null
         val coordinate = MapCoordinate(target.latitude, target.longitude)
         return coordinate.takeIf(::isValidCoordinate)
+    }
+
+    fun updateInertialTrail(coordinates: List<MapCoordinate>) {
+        val normalized = coordinates.asSequence()
+            .filter(::isValidCoordinate)
+            .takeLast(MAX_INERTIAL_TRAIL_POINTS)
+            .toList()
+        if (normalized == inertialTrailCoordinates) return
+        inertialTrailCoordinates = normalized
+        renderInertialTrail()
     }
 
     fun updateVehicleLocation(coordinate: MapCoordinate?, accuracyMeters: Double?) {
@@ -1045,6 +1058,7 @@ class ClearGpsMapController {
         calculatedAccuracySource = GeoJsonSource(CALCULATED_ACCURACY_SOURCE, emptyCollection())
         polygonSource = GeoJsonSource(POLYGON_SOURCE, emptyCollection())
         lineSource = GeoJsonSource(LINE_SOURCE, emptyCollection())
+        inertialTrailSource = GeoJsonSource(INERTIAL_TRAIL_SOURCE, emptyCollection())
         zonePointsSource = GeoJsonSource(ZONE_POINTS_SOURCE, emptyCollection())
         zoneLabelsSource = GeoJsonSource(ZONE_LABELS_SOURCE, emptyCollection())
         selectedPointCenterSource = GeoJsonSource(SELECTED_POINT_CENTER_SOURCE, emptyCollection())
@@ -1073,7 +1087,7 @@ class ClearGpsMapController {
             OPENSTREETMAP_STRUCTURES_SOURCE, emptyCollection(), auxiliaryPointSourceOptions
         )
         listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
-            polygonSource, lineSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
+            polygonSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
             wifiPointsSource, cellPointsSource, blePointsSource, beaconDbSource, openCellIdSource,
             cellSitesSource, cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
@@ -1084,6 +1098,11 @@ class ClearGpsMapController {
         ))
         style.addLayer(LineLayer(LINE_LAYER, LINE_SOURCE).withProperties(
             PropertyFactory.lineColor("#D94B68"), PropertyFactory.lineWidth(3.0f), PropertyFactory.lineOpacity(0.95f)
+        ))
+        style.addLayer(LineLayer(INERTIAL_TRAIL_LAYER, INERTIAL_TRAIL_SOURCE).withProperties(
+            PropertyFactory.lineColor("#8AA8C8"), PropertyFactory.lineWidth(3.0f),
+            PropertyFactory.lineOpacity(0.62f), PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"), PropertyFactory.lineDasharray(arrayOf(1.0f, 1.6f))
         ))
         style.addLayer(CircleLayer(ZONE_POINTS_LAYER, ZONE_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(4.5f), PropertyFactory.circleColor("#FFFFFF"),
@@ -1286,6 +1305,7 @@ class ClearGpsMapController {
     private fun renderAll() {
         if (!mapReady) return
         renderPrimaryLayers()
+        renderInertialTrail()
         renderVehicleLocation()
         renderCalculatedLocation()
         renderAnchor()
@@ -1310,6 +1330,17 @@ class ClearGpsMapController {
         if (!mapReady) return
         val position = primaryLocation.takeIf { layerVisibility.showPositionCenters }
         locationSource?.setGeoJson(position?.let { pointCollection(it) } ?: emptyCollection())
+        map?.triggerRepaint()
+    }
+
+    private fun renderInertialTrail() {
+        if (!mapReady) return
+        val coordinates = inertialTrailCoordinates
+        val collection = if (coordinates.size >= 2) {
+            val points = coordinates.map { Point.fromLngLat(it.longitude, it.latitude) }
+            FeatureCollection.fromFeatures(arrayOf(Feature.fromGeometry(LineString.fromLngLats(points))))
+        } else emptyCollection()
+        inertialTrailSource?.setGeoJson(collection)
         map?.triggerRepaint()
     }
 
@@ -1646,6 +1677,9 @@ class ClearGpsMapController {
         private const val ANCHOR_DOT_LAYER = "cleargps-anchor-dot"
         private const val POLYGON_LAYER = "cleargps-risk-polygon-layer"
         private const val LINE_LAYER = "cleargps-risk-line-layer"
+        private const val INERTIAL_TRAIL_SOURCE = "cleargps-inertial-trail-source"
+        private const val INERTIAL_TRAIL_LAYER = "cleargps-inertial-trail-layer"
+        private const val MAX_INERTIAL_TRAIL_POINTS = 80
         private const val ZONE_POINTS_LAYER = "cleargps-zone-points-layer"
         private const val ZONE_LABEL_LAYER = "cleargps-zone-label-layer"
         private const val SELECTED_POINT_CENTER_LAYER = "cleargps-selected-point-center-layer"
