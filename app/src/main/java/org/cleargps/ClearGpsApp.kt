@@ -5883,7 +5883,7 @@ private fun MapHomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        (if (accuracy != null) (if (mode.usesRadio) "Радиооценка: неопределённость около ±" else "Точность GPS около ±") + accuracy.toInt() + " м" else stringResource(R.string.home_accuracy_unknown)) + " · " + source,
+                        (if (accuracy != null) stringResource(if (mode.usesRadio) R.string.home_radio_accuracy else R.string.home_gps_accuracy, accuracy.toInt()) else stringResource(R.string.home_accuracy_unknown)) + " · " + source,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
@@ -6217,7 +6217,7 @@ private fun MapHomeScreen(
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SourceChip(Icons.Outlined.Wifi, "Wi‑Fi $wifiCount", wifiCount > 0) { onRadioCategorySelected("wifi") }
-                SourceChip(Icons.Outlined.SignalCellularAlt, "Соты $cellCount", cellCount > 0) { onRadioCategorySelected("cell") }
+                SourceChip(Icons.Outlined.SignalCellularAlt, stringResource(R.string.home_cell_count, cellCount), cellCount > 0) { onRadioCategorySelected("cell") }
                 SourceChip(Icons.Outlined.Bluetooth, "BLE $bleCount", bleCount > 0) { onRadioCategorySelected("ble") }
             }
 
@@ -6438,15 +6438,15 @@ private fun MapHomeScreen(
                         Text(stringResource(R.string.home_gnss_diagnostics_title), fontWeight = FontWeight.SemiBold)
                         Text(
                             when {
-                                mode.usesRadio -> "В режиме «Только радио» GNSS не запрашивается."
-                                !monitorEnabled -> "Включи мониторинг в режиме GPS или Авто, чтобы получать свежие GNSS-измерения."
-                                !gnssDiagnosticsFresh -> "Свежие GNSS-измерения пока недоступны. Старые данные не показываются как текущие."
+                                mode.usesRadio -> stringResource(R.string.home_gnss_radio_mode)
+                                !monitorEnabled -> stringResource(R.string.home_gnss_monitoring_hint)
+                                !gnssDiagnosticsFresh -> stringResource(R.string.home_gnss_waiting_fresh)
                                 else -> when (gnssEnvironment) {
-                                    "LIKELY_OPEN_SKY" -> "Контекст приёма: хорошие условия по доступным агрегированным метрикам."
-                                    "POSSIBLE_PARTIAL_OBSTRUCTION" -> "Контекст приёма: возможно частичное ухудшение сигнала."
-                                    "POSSIBLE_SEVERE_OBSTRUCTION" -> "Контекст приёма: сильное ухудшение GNSS-сигнала."
-                                    "GNSS_UNAVAILABLE" -> "GNSS недоступен: видимые спутники не обнаружены; причина неизвестна."
-                                    else -> "Контекст приёма неизвестен: недостаточно пригодных свежих данных."
+                                    "LIKELY_OPEN_SKY" -> stringResource(R.string.home_gnss_open_sky)
+                                    "POSSIBLE_PARTIAL_OBSTRUCTION" -> stringResource(R.string.home_gnss_partial_obstruction)
+                                    "POSSIBLE_SEVERE_OBSTRUCTION" -> stringResource(R.string.home_gnss_severe_obstruction)
+                                    "GNSS_UNAVAILABLE" -> stringResource(R.string.home_gnss_unavailable)
+                                    else -> stringResource(R.string.home_gnss_context_unknown)
                                 }
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -6462,18 +6462,18 @@ private fun MapHomeScreen(
                             }
                             Text(
                                 when {
-                                    !gnssBaselineReady -> "Индивидуальная норма устройства пока не готова: недостаточно принятых чистых измерений."
+                                    !gnssBaselineReady -> stringResource(R.string.home_gnss_baseline_not_ready)
                                     gnssBaselineDeviations.isNotEmpty() -> "Отклонения от индивидуальной нормы: " + gnssBaselineDeviations.joinToString(" · ")
                                     gnssEnvironment == "UNKNOWN" || gnssEnvironment == "GNSS_UNAVAILABLE" ->
-                                        "Недостаточно пригодных измерений, чтобы сравнить приём с индивидуальной нормой."
-                                    else -> "В доступных GNSS-измерениях крупных отклонений не выявлено."
+                                        stringResource(R.string.home_gnss_baseline_insufficient)
+                                    else -> stringResource(R.string.home_gnss_baseline_normal)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (gnssBaselineReady && gnssBaselineDeviations.isNotEmpty()) colors.error else colors.onSurfaceVariant
                             )
                         }
                         Text(
-                            "Это диагностические подсказки о качестве приёма, а не подтверждение спуфинга или глушения. Они не меняют индекс риска и публикацию координат.",
+                            stringResource(R.string.home_gnss_quality_note),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
@@ -6485,32 +6485,32 @@ private fun MapHomeScreen(
                     radioOnly = mode.usesRadio
                 )
                 Text(
-                    serviceStatus.ifBlank { if (monitorEnabled) "Фоновый мониторинг активен." else "Фоновый мониторинг выключен." },
+                    serviceStatus.ifBlank { if (monitorEnabled) stringResource(R.string.home_monitoring_active) else stringResource(R.string.home_monitoring_off) },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onMonitoring, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                        Text(if (monitorEnabled) "Остановить мониторинг" else "Мониторинг")
+                        Text(if (monitorEnabled) stringResource(R.string.home_stop_monitoring) else stringResource(R.string.home_monitoring))
                     }
                     FilledTonalButton(onClick = onMock, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                        Text(if (mockEnabled) "Выключить mock" else "Включить mock")
+                        Text(if (mockEnabled) stringResource(R.string.home_disable_mock) else stringResource(R.string.home_enable_mock))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onOpenPoints, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.Storage, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("База · " + pointCount)
+                        Text(stringResource(R.string.home_database_count, pointCount))
                     }
                     OutlinedButton(onClick = onOpenZones, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.Shield, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Зоны риска")
+                        Text(stringResource(R.string.home_risk_zones))
                     }
                 }
                 Text(
-                    "Радиоидентификаторы остаются на устройстве. Только вручную разрешённый BeaconDB-запрос отправляет текущие допустимые Wi-Fi/BLE/сотовые идентификаторы и RSSI; OpenCellID отправляет только текущие MCC/MNC/LAC или TAC/Cell ID и личный API-ключ. Обычные сканы используют локальные данные и кэш, без сетевых запросов к этим сервисам. API WiGLE не вызывается. Онлайн-карта OpenFreeMap видит сетевые метаданные запросов тайлов.",
+                    stringResource(R.string.home_radio_privacy_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
                 )

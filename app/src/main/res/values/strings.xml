@@ -575,4 +575,27 @@
     <string name="common_close">Close</string>
     <string name="radio_no_matching_signals">No matching signals in the latest snapshot. Android may throttle or cache scan results.</string>
     <string name="radio_choose_device">Choose a device: a saved one opens in its details card; a new one opens on the map to set a reference location.</string>
+    <string name="home_cell_count">Cells %1$d</string>
+    <string name="home_gnss_radio_mode">GNSS is not requested in Radio only mode.</string>
+    <string name="home_gnss_monitoring_hint">Enable monitoring in GPS or Auto mode to receive fresh GNSS measurements.</string>
+    <string name="home_gnss_waiting_fresh">Fresh GNSS measurements are not available yet. Old data is not shown as current.</string>
+    <string name="home_gnss_open_sky">Reception context: conditions look good based on available aggregate metrics.</string>
+    <string name="home_gnss_partial_obstruction">Reception context: possible partial signal degradation.</string>
+    <string name="home_gnss_severe_obstruction">Reception context: severe GNSS signal degradation.</string>
+    <string name="home_gnss_unavailable">GNSS unavailable: no visible satellites detected; the reason is unknown.</string>
+    <string name="home_gnss_context_unknown">Reception context is unknown: not enough usable fresh data.</string>
+    <string name="home_gnss_baseline_not_ready">The device baseline is not ready yet: not enough accepted clean measurements.</string>
+    <string name="home_gnss_baseline_deviations">Deviations from device baseline: %1$s</string>
+    <string name="home_gnss_baseline_insufficient">Not enough usable measurements to compare reception with the device baseline.</string>
+    <string name="home_gnss_baseline_normal">No major deviations were found in the available GNSS measurements.</string>
+    <string name="home_gnss_quality_note">These are reception-quality diagnostics, not confirmation of spoofing or jamming. They do not change the risk index or coordinate publishing.</string>
+    <string name="home_monitoring_active">Background monitoring is active.</string>
+    <string name="home_monitoring_off">Background monitoring is off.</string>
+    <string name="home_stop_monitoring">Stop monitoring</string>
+    <string name="home_monitoring">Monitoring</string>
+    <string name="home_disable_mock">Disable mock</string>
+    <string name="home_enable_mock">Enable mock</string>
+    <string name="home_database_count">Database · %1$d</string>
+    <string name="home_risk_zones">Risk zones</string>
+    <string name="home_radio_privacy_note">Radio identifiers stay on the device. Only a manually authorized BeaconDB request sends current permitted Wi-Fi/BLE/cellular identifiers and RSSI; OpenCellID sends only current MCC/MNC/LAC or TAC/Cell ID and the personal API key. Normal scans use local data and cache without network requests to these services. The WiGLE API is not called. The OpenFreeMap online map can see network metadata from tile requests.</string>
 </resources>

@@ -575,4 +575,27 @@
     <string name="common_close">Закрыть</string>
     <string name="radio_no_matching_signals">В последнем снимке подходящих сигналов нет. Android может ограничивать или кэшировать результаты сканирования.</string>
     <string name="radio_choose_device">Выбери устройство: сохранённое откроется в карточке, новое — на карте для привязки эталонного места.</string>
+    <string name="home_cell_count">Соты %1$d</string>
+    <string name="home_gnss_radio_mode">В режиме «Только радио» GNSS не запрашивается.</string>
+    <string name="home_gnss_monitoring_hint">Включи мониторинг в режиме GPS или Авто, чтобы получать свежие GNSS-измерения.</string>
+    <string name="home_gnss_waiting_fresh">Свежие GNSS-измерения пока недоступны. Старые данные не показываются как текущие.</string>
+    <string name="home_gnss_open_sky">Контекст приёма: хорошие условия по доступным агрегированным метрикам.</string>
+    <string name="home_gnss_partial_obstruction">Контекст приёма: возможно частичное ухудшение сигнала.</string>
+    <string name="home_gnss_severe_obstruction">Контекст приёма: сильное ухудшение GNSS-сигнала.</string>
+    <string name="home_gnss_unavailable">GNSS недоступен: видимые спутники не обнаружены; причина неизвестна.</string>
+    <string name="home_gnss_context_unknown">Контекст приёма неизвестен: недостаточно пригодных свежих данных.</string>
+    <string name="home_gnss_baseline_not_ready">Индивидуальная норма устройства пока не готова: недостаточно принятых чистых измерений.</string>
+    <string name="home_gnss_baseline_deviations">Отклонения от индивидуальной нормы: %1$s</string>
+    <string name="home_gnss_baseline_insufficient">Недостаточно пригодных измерений, чтобы сравнить приём с индивидуальной нормой.</string>
+    <string name="home_gnss_baseline_normal">В доступных GNSS-измерениях крупных отклонений не выявлено.</string>
+    <string name="home_gnss_quality_note">Это диагностические подсказки о качестве приёма, а не подтверждение спуфинга или глушения. Они не меняют индекс риска и публикацию координат.</string>
+    <string name="home_monitoring_active">Фоновый мониторинг активен.</string>
+    <string name="home_monitoring_off">Фоновый мониторинг выключен.</string>
+    <string name="home_stop_monitoring">Остановить мониторинг</string>
+    <string name="home_monitoring">Мониторинг</string>
+    <string name="home_disable_mock">Выключить mock</string>
+    <string name="home_enable_mock">Включить mock</string>
+    <string name="home_database_count">База · %1$d</string>
+    <string name="home_risk_zones">Зоны риска</string>
+    <string name="home_radio_privacy_note">Радиоидентификаторы остаются на устройстве. Только вручную разрешённый BeaconDB-запрос отправляет текущие допустимые Wi-Fi/BLE/сотовые идентификаторы и RSSI; OpenCellID отправляет только текущие MCC/MNC/LAC или TAC/Cell ID и личный API-ключ. Обычные сканы используют локальные данные и кэш, без сетевых запросов к этим сервисам. API WiGLE не вызывается. Онлайн-карта OpenFreeMap видит сетевые метаданные запросов тайлов.</string>
 </resources>
