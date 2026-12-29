@@ -1,6 +1,7 @@
 package org.cleargps
 
 import android.location.GnssStatus
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,7 @@ internal fun GnssSatelliteDiagnosticsPanel(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Спутники GNSS", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.gnss_sat_title), style = MaterialTheme.typography.titleSmall)
             when {
                 radioOnly -> Text(
                     "В режиме «Только радио» приложение не запрашивает GNSS, поэтому спутниковые данные не собираются.",
@@ -70,14 +71,14 @@ internal fun GnssSatelliteDiagnosticsPanel(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Surface(Modifier.size(8.dp), shape = CircleShape, color = colors.primary) {}
-                                Text("В фиксе", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                Text(stringResource(R.string.gnss_sat_used_in_fix), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Surface(Modifier.size(8.dp), shape = CircleShape, color = colors.tertiary) {}
-                                Text("Видим", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                Text(stringResource(R.string.gnss_sat_visible), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                         }
-                        Text("Уровень сигнала по спутникам", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.gnss_sat_signal_levels), style = MaterialTheme.typography.labelLarge)
                         val ordered = satellites.sortedWith(
                             compareByDescending<GnssSatelliteReading> { it.usedInFix }
                                 .thenByDescending { it.cn0DbHz ?: -1.0 }
@@ -95,7 +96,7 @@ internal fun GnssSatelliteDiagnosticsPanel(
                     val satelliteAgcCount = satellites.count { it.agcDb != null }
                     when {
                         snapshot.agcBands.isNotEmpty() -> {
-                            Text("AGC по диапазону (API 33+)", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.gnss_sat_agc_title), style = MaterialTheme.typography.labelLarge)
                             snapshot.agcBands.forEach { band ->
                                 Text(
                                     "${constellationName(band.constellationType)} · ${formatFrequency(band.carrierFrequencyHz)} · AGC " +

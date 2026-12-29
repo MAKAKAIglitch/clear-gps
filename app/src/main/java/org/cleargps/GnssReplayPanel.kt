@@ -1,6 +1,7 @@
 package org.cleargps
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +35,7 @@ internal fun GnssReplayPanel(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainer) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Запись GNSS и реплей", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.gnss_replay_title), style = MaterialTheme.typography.titleSmall)
             Text(
                 "Запись выключена по умолчанию. После явного подтверждения сохраняются спутниковые GNSS-поля, GPS/network-трек в относительных координатах East/North и доступные показания акселерометра, гироскопа, магнитометра и ориентации (до 5 образцов/с на тип). Абсолютные координаты и календарное время не записываются.",
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
@@ -65,23 +66,23 @@ internal fun GnssReplayPanel(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (recording) {
-                    FilledTonalButton(onClick = onStop, modifier = Modifier.weight(1f)) { Text("Остановить") }
+                    FilledTonalButton(onClick = onStop, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.common_stop)) }
                 } else {
                     FilledTonalButton(
                         onClick = { showConsent = true }, enabled = canStart && monitorEnabled && !radioOnly,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Начать запись") }
+                    ) { Text(stringResource(R.string.gnss_replay_start)) }
                 }
                 OutlinedButton(onClick = onExport, enabled = hasSavedLog && !recording, modifier = Modifier.weight(1f)) {
-                    Text("Экспорт")
+                    Text(stringResource(R.string.common_export))
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onImport, enabled = monitorEnabled && !radioOnly && !recording, modifier = Modifier.weight(1f)) {
-                    Text("Открыть реплей")
+                    Text(stringResource(R.string.gnss_replay_open))
                 }
                 TextButton(onClick = { showDeleteConfirm = true }, enabled = hasSavedLog && !recording) {
-                    Text("Удалить файл")
+                    Text(stringResource(R.string.common_delete_file))
                 }
             }
             if (!monitorEnabled || radioOnly) Text(
@@ -93,20 +94,20 @@ internal fun GnssReplayPanel(
     }
     if (showConsent) AlertDialog(
         onDismissRequest = { showConsent = false },
-        title = { Text("Разрешить локальную запись GNSS?") },
+        title = { Text(stringResource(R.string.gnss_replay_consent_title)) },
         text = { Text(
             "Будут сохранены доступные спутниковые поля, относительный GPS/network-трек, сводка фильтра и доступная IMU до 5 образцов/с на тип. " +
                 (if (radioCaptureAvailable) "В режиме «Авто» при записи дополнительно собираются радионаблюдения с интервалом не чаще раза в 15 секунд. " else "В текущем режиме дополнительный сбор радио не запускается. ") +
                 "Реальные BSSID, SSID, ID сотовых ячеек и BLE-адреса в файл не входят; вместо них используются временные порядковые ID только внутри записи. Трек, датчики и состав радио-наблюдений могут раскрывать контекст движения. Экспорт только вручную; IMU и радио пока не влияют на оценку риска. Автостоп — 2 МиБ или остановка мониторинга."
         ) },
         confirmButton = { TextButton(onClick = { showConsent = false; onStart() }) { Text("Начать запись") } },
-        dismissButton = { TextButton(onClick = { showConsent = false }) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = { showConsent = false }) { Text(stringResource(R.string.common_cancel)) } }
     )
     if (showDeleteConfirm) AlertDialog(
         onDismissRequest = { showDeleteConfirm = false },
-        title = { Text("Удалить локальный replay-файл?") },
-        text = { Text("Файл будет удалён без возможности восстановления. Экспортированная копия не затрагивается.") },
-        confirmButton = { TextButton(onClick = { onDelete(); showDeleteConfirm = false }) { Text("Удалить") } },
+        title = { Text(stringResource(R.string.gnss_replay_delete_title)) },
+        text = { Text(stringResource(R.string.gnss_replay_delete_body)) },
+        confirmButton = { TextButton(onClick = { onDelete(); showDeleteConfirm = false }) { Text(stringResource(R.string.common_delete)) } },
         dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Отмена") } }
     )
 }

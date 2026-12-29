@@ -1,6 +1,7 @@
 package org.cleargps
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +49,7 @@ internal fun RiskFeedbackPanel(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainer) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Обратная связь по событию", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.risk_feedback_title), style = MaterialTheme.typography.titleSmall)
             Text(
                 "Твоя метка помогает собрать набор для последующей калибровки, но сама по себе не доказывает атаку и не меняет текущий алгоритм.",
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
@@ -57,10 +58,10 @@ internal fun RiskFeedbackPanel(
                 Text("Текущее событие: $filterState · риск $riskScore/100", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pendingLabel = RiskFeedbackLabel.FALSE_ALARM }, modifier = Modifier.weight(1f)) {
-                        Text("Ложная тревога")
+                        Text(stringResource(R.string.risk_feedback_false_alarm))
                     }
                     FilledTonalButton(onClick = { pendingLabel = RiskFeedbackLabel.SUSPECTED_SPOOFING }, modifier = Modifier.weight(1f)) {
-                        Text("Подозрение обосновано")
+                        Text(stringResource(R.string.risk_feedback_confirmed))
                     }
                 }
             } else if (activeEvent && submittedSignature == signature) {
@@ -69,7 +70,7 @@ internal fun RiskFeedbackPanel(
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
             } else {
-                Text("Метки доступны при появлении подозрительного события в режиме GPS/Авто.",
+                Text(stringResource(R.string.risk_feedback_available),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
             Text("Сохранено меток: $savedCount / 200", style = MaterialTheme.typography.bodySmall)
@@ -79,9 +80,9 @@ internal fun RiskFeedbackPanel(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExport, enabled = savedCount > 0, modifier = Modifier.weight(1f)) {
-                    Text("Экспорт JSON")
+                    Text(stringResource(R.string.risk_feedback_export))
                 }
-                TextButton(onClick = { confirmClear = true }, enabled = savedCount > 0) { Text("Очистить") }
+                TextButton(onClick = { confirmClear = true }, enabled = savedCount > 0) { Text(stringResource(R.string.common_clear)) }
             }
         }
     }
@@ -90,28 +91,28 @@ internal fun RiskFeedbackPanel(
         AlertDialog(
             onDismissRequest = { pendingLabel = null },
             title = { Text(if (label == RiskFeedbackLabel.FALSE_ALARM) "Пометить как ложную тревогу?" else "Пометить подозрение как обоснованное?") },
-            text = { Text("Сохранится обезличенная сводка текущего снимка. Метка не меняет риск, пороги или поведение mock-позиции.") },
+            text = { Text(stringResource(R.string.risk_feedback_confirm_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     onLabel(label)
                     submittedSignature = signature
                     pendingLabel = null
-                }) { Text("Сохранить метку") }
+                }) { Text(stringResource(R.string.risk_feedback_save_label)) }
             },
-            dismissButton = { TextButton(onClick = { pendingLabel = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { pendingLabel = null }) { Text(stringResource(R.string.common_cancel)) } }
         )
     }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Удалить всю локальную разметку?") },
+            title = { Text(stringResource(R.string.risk_feedback_clear_title)) },
             text = { Text("Будут удалены все $savedCount меток. Экспортированный ранее файл не затрагивается.") },
             confirmButton = {
                 TextButton(onClick = {
                     onClear()
                     confirmClear = false
                     submittedSignature = null
-                }) { Text("Удалить") }
+                }) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } }
         )

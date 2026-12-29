@@ -1,6 +1,7 @@
 package org.cleargps
 
 import android.content.Context
+import androidx.compose.ui.res.stringResource
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
@@ -67,7 +68,7 @@ internal fun DeviceCapabilitiesPanel() {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("Обновить отчёт")
+            Text(stringResource(R.string.common_refresh_report))
         }
         report.items.forEach { item ->
             Surface(
