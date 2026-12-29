@@ -457,6 +457,35 @@ class LocationMonitorService : Service(), LocationListener {
                 startBeaconDbMockOutput(latitude, longitude, accuracy)
                 return START_STICKY
             }
+            ACTION_INERTIAL_SETTING_CHANGED -> {
+                if (!prefs.getBoolean(KEY_MONITORING, false)) {
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+                val enabled = prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)
+                if (enabled) {
+                    val available = imuMotionReader?.start() == true
+                    saveServiceStatus(if (available) {
+                        "Инерциальная навигация включена; ожидается новый абсолютный фикс для опоры."
+                    } else {
+                        "Инерциальная навигация включена, но датчики линейного ускорения/ориентации недоступны."
+                    })
+                } else {
+                    imuMotionReader?.stop()
+                    InertialNavigationTrailStore.clear()
+                    saveServiceStatus("Инерциальная навигация выключена.")
+                }
+                // Re-anchor on the next accepted absolute fix; samples collected before the toggle
+                // must never be integrated across the setting boundary.
+                positionFusionEngine.reset()
+                autoRadioPositionFusionEngine.reset()
+                radioOnlyPositionFusionEngine.reset()
+                autoRadioMotionAnchor = null
+                radioOnlyMotionAnchor = null
+                radioOnlyLocationTemplate = null
+                lastTrustedGpsMotionSeed = null
+                return START_STICKY
+            }
             ACTION_REPLAY_CAPTURE_CHANGED -> {
                 if (!prefs.getBoolean(KEY_MONITORING, false)) {
                     stopReplayRadioCapture()
@@ -913,6 +942,7 @@ class LocationMonitorService : Service(), LocationListener {
                 lastRadioMockFixAtElapsedMs = 0L
             }
             if (modeChanged) {
+                InertialNavigationTrailStore.clear()
                 positionFusionEngine.reset()
                 demSampleGeneration += 1L
                 demSampleJob?.cancel()
@@ -934,9 +964,10 @@ class LocationMonitorService : Service(), LocationListener {
                 .putBoolean(KEY_AUTO_RADIO_FALLBACK_ACTIVE, isAutoRadioFallbackActive())
                 .apply()
             startAutoRadioDatabaseRefreshLoop()
-            // IMU may adjust a short prediction, but never creates a position anchor or trust signal.
+            // IMU is opt-in. It may adjust a bounded prediction, but never creates an absolute anchor.
             barometerReader?.start()
-            imuMotionReader?.start()
+            if (prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)) imuMotionReader?.start()
+            else imuMotionReader?.stop()
             configureReplayRadioCapture(nextPositionMode)
             lastTrustedGpsFixForObd2 = null
             startVehicleLocationPublisher(nextPositionMode)
@@ -2217,6 +2248,7 @@ class LocationMonitorService : Service(), LocationListener {
         estimate: org.cleargps.fusion.FusedPosition,
         nowElapsedRealtimeNanos: Long
     ): org.cleargps.fusion.FusedPosition {
+        if (!prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)) return estimate
         val samples = ImuMotionLiveStore.samplesSince(
             afterElapsedRealtimeNanos = estimate.lastMeasurementElapsedRealtimeNanos,
             nowElapsedRealtimeNanos = nowElapsedRealtimeNanos,
@@ -2229,11 +2261,21 @@ class LocationMonitorService : Service(), LocationListener {
                 elapsedRealtimeNanos = it.elapsedRealtimeNanos
             )
         }
-        return PositionFusionMotionModel.compensate(
+        val compensated = PositionFusionMotionModel.compensate(
             estimate = estimate,
             samples = samples,
             nowElapsedRealtimeNanos = nowElapsedRealtimeNanos
-        ) ?: estimate
+        )
+        val output = compensated ?: estimate
+        val anchorAgeNanos = nowElapsedRealtimeNanos - estimate.lastMeasurementElapsedRealtimeNanos
+        // Seed the visual trail at an absolute fix; append later points only when IMU integration
+        // actually succeeded. A missing/stale sensor window must not fabricate a path.
+        if (anchorAgeNanos == 0L || compensated != null) {
+            InertialNavigationTrailStore.append(
+                output.latitude, output.longitude, output.elapsedRealtimeNanos
+            )
+        }
+        return output
     }
 
     /**
@@ -2367,6 +2409,7 @@ class LocationMonitorService : Service(), LocationListener {
         lastAltitudeDiagnosticKey = null
         barometerReader?.stop()
         imuMotionReader?.stop()
+        InertialNavigationTrailStore.clear()
         positionFusionEngine.reset()
         GnssReplayRecorder.stop(this, "SERVICE_STOP")
         stopReplayRadioCapture()
@@ -3111,6 +3154,8 @@ class LocationMonitorService : Service(), LocationListener {
         const val ACTION_STOP = "org.cleargps.STOP"
         const val ACTION_DISABLE_MOCK = "org.cleargps.DISABLE_MOCK"
         const val ACTION_REPLAY_CAPTURE_CHANGED = "org.cleargps.REPLAY_CAPTURE_CHANGED"
+        const val ACTION_INERTIAL_SETTING_CHANGED = "org.cleargps.INERTIAL_SETTING_CHANGED"
+        const val KEY_INERTIAL_NAV_ENABLED = "inertial_navigation_enabled"
         const val ACTION_PUBLISH_BEACONDB_FIX = "org.cleargps.PUBLISH_BEACONDB_FIX"
         const val EXTRA_BEACONDB_LATITUDE = "beacondb_latitude"
         const val EXTRA_BEACONDB_LONGITUDE = "beacondb_longitude"
@@ -3148,6 +3193,22 @@ class LocationMonitorService : Service(), LocationListener {
          * Notify the existing foreground monitor when the user starts/stops an opt-in replay.
          * Does not restart location registration or alter the live positioning source.
          */
+        fun notifyInertialNavigationChanged(context: Context) {
+            val currentPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!currentPrefs.getBoolean(KEY_MONITORING, false)) return
+            val intent = Intent(context, LocationMonitorService::class.java)
+                .setAction(ACTION_INERTIAL_SETTING_CHANGED)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+                else context.startService(intent)
+            } catch (error: Exception) {
+                DiagnosticLogStore.log(
+                    context, "IMU",
+                    "Could not apply inertial navigation setting: ${error.javaClass.simpleName}", "WARN"
+                )
+            }
+        }
+
         fun notifyReplayRecordingChanged(context: Context) {
             val currentPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (!currentPrefs.getBoolean(KEY_MONITORING, false)) return
