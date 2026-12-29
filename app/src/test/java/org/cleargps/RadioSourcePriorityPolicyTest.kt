@@ -61,7 +61,8 @@ class RadioSourcePriorityPolicyTest {
 
     @Test
     fun cellOnlyBeaconDbIsIgnoredWhenLocalWifiBleEstimateExists() {
-        assertFalse(RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(true))
-        assertTrue(RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(false))
+        assertFalse(RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(true, false))
+        assertFalse(RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(false, true))
+        assertTrue(RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(false, false))
     }
 }
