@@ -91,7 +91,7 @@ internal fun AppStatusScreen(
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastScanAt))
     } else "Ещё не выполнялось"
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { refreshRevision += 1 }) { Text("Обновить статусы" + if (refreshRevision > 0) " · $refreshRevision" else "") }
         }
