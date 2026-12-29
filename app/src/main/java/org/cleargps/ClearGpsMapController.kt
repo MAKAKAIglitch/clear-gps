@@ -1452,14 +1452,6 @@ class ClearGpsMapController {
     private fun renderCellSites() {
         if (!mapReady) return
         val visible = layerVisibility.showCellSites
-        val markers = if (visible) cellSites.map { site ->
-            Feature.fromGeometry(Point.fromLngLat(site.longitude, site.latitude)).apply {
-                addStringProperty("siteId", site.id.toString())
-                addStringProperty("memberCount", site.members.size.toString())
-                addStringProperty("confidence", site.confidenceScore.toString())
-                addStringProperty("locked", site.lockedByUser.toString())
-            }
-        } else emptyList()
         val uncertainty = if (visible) cellSites.mapNotNull(::cellSiteUncertaintyFeature) else emptyList()
         val osmStructures = if (visible) openStreetMapStructures.map { structure ->
             Feature.fromGeometry(Point.fromLngLat(structure.longitude, structure.latitude)).apply {
