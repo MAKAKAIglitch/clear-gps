@@ -100,7 +100,7 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -5664,7 +5664,7 @@ private fun MapLayersBottomSheet(
                     Icon(Icons.Outlined.Close, contentDescription = "Закрыть слои")
                 }
             }
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Наблюдения Wi-Fi, сотовых сетей и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
                 onVisibilityChange(visibility.copy(showWifiPoints = it))
@@ -5679,7 +5679,7 @@ private fun MapLayersBottomSheet(
             MapLayerToggleRow("Bluetooth LE", "Янтарные точки и кластеры.", visibility.showBlePoints) {
                 onVisibilityChange(visibility.copy(showBlePoints = it))
             }
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Положение и справочные объекты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Центры позиции", "GPS/mock и отдельный рассчитанный центр радио-позиции с погрешностью.", visibility.showPositionCenters) {
                 onVisibilityChange(visibility.copy(showPositionCenters = it))
@@ -5742,12 +5742,12 @@ private fun MapLayersBottomSheet(
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Зоны", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Зоны спуфинга", "Сохранённые зоны; черновик рисования остаётся видимым.", visibility.showRiskZones) {
                 onVisibilityChange(visibility.copy(showRiskZones = it))
             }
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Подложка", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapSourceMode.values().forEach { item ->
                 Row(
@@ -5770,7 +5770,7 @@ private fun MapLayersBottomSheet(
                     RadioButton(selected = mapSource == item, onClick = { onMapSource(item) })
                 }
             }
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Тема интерфейса и карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapThemeMode.values().forEach { item ->
                 Row(
@@ -6097,7 +6097,7 @@ private fun MapHomeScreen(
                         }
                     )
 
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
 
                     Text("ВСПОМОГАТЕЛЬНЫЕ СИГНАЛЫ", style = MaterialTheme.typography.labelLarge, color = colors.primary)
 
@@ -6656,14 +6656,14 @@ private fun DatabaseScreen(
                     checked = localPositionSourceEnabled,
                     onCheckedChange = onLocalPositionSourceEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 FusionSourceToggleRow(
                     title = "BeaconDB",
                     description = "Используется только уже полученная кешированная оценка. Новые запросы — отдельно вручную и только при разрешении BeaconDB в настройках.",
                     checked = beaconDbPositionSourceEnabled,
                     onCheckedChange = onBeaconDbPositionSourceEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 FusionSourceToggleRow(
                     title = "OpenCellID",
                     description = "Используются координаты текущих вышек из локального кэша; обычное сканирование API не вызывает.",
@@ -7278,7 +7278,7 @@ private fun RadioSourceRow(
                     TextButton(onClick = onDelete) { Text("Удалить источник") }
                 }
             }
-            Divider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.outlineVariant)
             TextButton(onClick = onToggleDays) {
                 Text((if (daysExpanded) "Скрыть дни" else "Показать дни") + " (" + days.size + ")")
             }
@@ -8093,7 +8093,7 @@ private fun RadioPointDetailsSheet(
                     Icon(Icons.Outlined.Close, contentDescription = "Закрыть подробности")
                 }
             }
-            Divider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.outlineVariant)
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -8162,7 +8162,7 @@ private fun RadioPointDetailsSheet(
                                 color = colors.onSurfaceVariant
                             )
                             if (point.notes.isNotBlank()) Text("Заметки: " + point.notes)
-                            Divider(color = colors.outlineVariant)
+                            HorizontalDivider(color = colors.outlineVariant)
                             if (center != null) {
                                 Text(
                                     "Расчётный центр наблюдений",
@@ -8570,7 +8570,7 @@ private fun ZonesScreen(
                     maxLines = 3,
                     enabled = airportAvoidanceEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Разрешить загрузку каталога", fontWeight = FontWeight.Medium)
@@ -9037,7 +9037,7 @@ private fun SettingsScreen(
                     beaconDbAutoRefinementEnabled,
                     onBeaconDbAutoRefinementEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 Text("OpenCellID",
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
@@ -9051,14 +9051,14 @@ private fun SettingsScreen(
                     openCellIdLocalDbAutoLookupEnabled,
                     onOpenCellIdLocalDbAutoLookupEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 SettingSwitch(
                     "Разрешить запросы OpenStreetMap / Overpass для вышек",
                     "По умолчанию выключено. При включении Clear GPS сможет отправлять в overpass-api.de только приблизительный центр уже рассчитанной площадки и радиус поиска (100–5000 м). Идентификаторы сот, MCC/MNC, MAC-адреса, SSID, GPS-трек и история наблюдений не передаются. Используются только HTTPS GET read-only запросы; максимум 2 попытки в сутки на устройстве, одна активная задача, кэш 30 дней и отрицательный кэш 7 дней. IP-адрес устройства виден Overpass. Результаты OSM считаются вспомогательными, не подтверждают мобильную вышку сами по себе.",
                     openStreetMapCellSiteLookupEnabled,
                     onOpenStreetMapCellSiteLookupEnabled
                 )
-                Divider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 SettingSwitch(
                     "Пассивно собирать Clear GPS DB",
                     "По умолчанию выключено. Сервис слушает только PASSIVE_PROVIDER и получает GPS-фиксы, уже запрошенные другими приложениями; Clear GPS не включает и не запрашивает GPS. Принимаются свежие немоковые фиксы с точностью до 10 м вне аэропортов и зон спуфинга. Wi‑Fi и iBeacon/Eddystone UID записываются после перемещения от 30 м, соты — от 200 м. Каждые сутки создаётся отдельная удаляемая партия.",
@@ -9113,7 +9113,7 @@ private fun SettingsScreen(
                         }
                     }
                     if (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) {
-                        Divider(color = colors.outlineVariant)
+                        HorizontalDivider(color = colors.outlineVariant)
                         Text("API-ключ Esri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (esriApiKeyConfigured) "Ключ сохранён локально в зашифрованном виде. Повторный ввод не нужен."
@@ -9143,7 +9143,7 @@ private fun SettingsScreen(
                             }
                         }
                     }
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Тема карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     MapThemeMode.values().forEach { item ->
                         Row(
@@ -9184,7 +9184,7 @@ private fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Память Cell Intelligence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "SQLite остаётся постоянным хранилищем. В RAM загружается только ограниченный набор сотовых площадок, секторов и OSM-свидетельств; кэш пересобирается из базы и не меняет Wi‑Fi/BLE.",
@@ -9209,11 +9209,11 @@ private fun SettingsScreen(
                         }
                     }
                     SettingSwitch("Wi‑Fi", "BSSID и уровень сигнала.", useWifi, onWifi)
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch("Мобильные соты", "GSM / WCDMA / LTE / NR, если доступны.", useCells, onCells)
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch("Bluetooth LE", "Адрес и уровень сигнала; имена устройств не читаются.", useBle, onBle)
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Фильтр SSID Wi‑Fi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = wifiSsidBlacklist,
@@ -9229,7 +9229,7 @@ private fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Интервал обновления положения: " + pendingScanInterval.roundToInt() + " с", style = MaterialTheme.typography.titleSmall)
                     Slider(
                         value = pendingScanInterval,
@@ -9256,7 +9256,7 @@ private fun SettingsScreen(
                         adaptiveScan,
                         onAdaptiveScan
                     )
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Профиль энергопотребления", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     BatteryProfile.values().forEach { item ->
                         Row(
@@ -9275,7 +9275,7 @@ private fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
                         "Энергосбережение необязательных фоновых задач",
                         "Включено по умолчанию. На батарее при выключенном экране или заряде на уровне порога и ниже ставит на паузу обновление внешних радиокаталогов, дополнительные радиоснимки реплея и DEM-диагностику. Активный GPS/радиофикс не отключается. Системный режим энергосбережения Android также учитывается.",
@@ -9311,14 +9311,14 @@ private fun SettingsScreen(
                             color = colors.onSurfaceVariant
                         )
                     }
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
                         "Публиковать позицию даже при очень плохой точности",
                         "Разрешает передавать свежую радиооценку с погрешностью больше 50 км. Координаты не улучшаются искусственно: приложение-получатель получает исходную большую погрешность. Устаревшие измерения и оценки менее чем по двум совпадениям по-прежнему не публикуются.",
                         publishLowAccuracy,
                         onPublishLowAccuracy
                     )
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
                         "Радиоточки на карте",
                         "Показывать сохранённые точки поверх карты.",
@@ -9366,7 +9366,7 @@ private fun SettingsScreen(
                         Spacer(Modifier.width(8.dp))
                         Text("Системные настройки геолокации")
                     }
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Работа в фоне и батарея", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "При длительном мониторинге с выключенным экраном Android или прошивка могут ограничивать работу службы. Кнопка открывает системный запрос на исключение Clear GPS из оптимизации батареи; это необязательно и может увеличить расход. Запрос появляется только после нажатия, а если прямое окно недоступно — открываются общие системные настройки батареи.",
@@ -9382,7 +9382,7 @@ private fun SettingsScreen(
                         Spacer(Modifier.width(8.dp))
                         Text("Настройки фоновой работы и батареи")
                     }
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Приватность", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         (if (beaconDbEnabled) {
@@ -9395,7 +9395,7 @@ private fun SettingsScreen(
                         color = colors.onSurfaceVariant
                     )
                     Text(databaseFacts, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Divider(color = colors.outlineVariant)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Text("Резервная копия настроек и зон", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Файл включает режим положения, тему и источник карты, интервал, выбранные радио-источники и зоны риска с координатами. Не включает радиобазу, ручной ориентир, лимит истории, разрешение BeaconDB, активность мониторинга или mock.",
@@ -10008,7 +10008,7 @@ private fun MapLegendBottomSheet(
                 markerColor = Color(0xFFF9AB00)
             )
 
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Радиоточки в базе", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLegendEntry(
                 title = "Wi‑Fi",
@@ -10083,7 +10083,7 @@ private fun MapLegendBottomSheet(
                 }
             }
 
-            Divider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Зоны и состояние", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLegendEntry(
                 title = "Зона риска",
@@ -10245,7 +10245,7 @@ private fun RadioDetectionsBottomSheet(
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Закрыть") }
             }
-            Divider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.outlineVariant)
             if (signals.isEmpty()) {
                 Text("В последнем снимке подходящих сигналов нет. Android может ограничивать или кэшировать результаты сканирования.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             } else {
@@ -10272,7 +10272,7 @@ private fun RadioDetectionsBottomSheet(
                             }
                             if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
-                        Divider(color = colors.outlineVariant)
+                        HorizontalDivider(color = colors.outlineVariant)
                     }
                 }
             }
