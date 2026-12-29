@@ -8588,7 +8588,20 @@ private fun SettingsScreen(
         animationSpec = tween(durationMillis = 120),
         label = "settingsTitleCollapse"
     )
+    val settingsAccentProgress = ((settingsTitleCollapse - 0.58f) / 0.42f).coerceIn(0f, 1f)
+    val settingsBarContentColor = androidx.compose.ui.graphics.lerp(
+        MaterialTheme.colorScheme.onSurface,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        settingsAccentProgress
+    )
     Column(Modifier.fillMaxSize()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settingsAccentProgress),
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = 8.dp),
@@ -8632,9 +8645,11 @@ private fun SettingsScreen(
                         translationY = (1f - settingsTitleCollapse) * 5.dp.toPx()
                     },
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = settingsBarContentColor
                 )
             }
+        }
         }
         Column(
             Modifier.weight(1f).fillMaxWidth()
