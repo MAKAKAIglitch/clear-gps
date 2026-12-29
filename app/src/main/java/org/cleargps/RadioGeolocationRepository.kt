@@ -388,7 +388,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val localCellSiteEstimate = if (
             localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked &&
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
-                preferredWifiBleEstimateAvailable = preferredDatabaseEstimateAvailable,
+                preferredNonCellEstimateAvailable = preferredDatabaseEstimateAvailable,
                 preferredExternalEstimateAvailable =
                     beaconCachedHasPreferredRadioData || snapshot.wifiRttEstimate != null,
                 primaryEstimateAlreadyUsesCells = primaryEstimateAlreadyUsesCells
