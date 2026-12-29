@@ -8375,11 +8375,6 @@ private fun ZonesScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onPrimaryContainer
                     )
-                    Text(
-                        stringResource(R.string.zones_vertices_enabled, 0).substringBeforeLast(" "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.78f)
-                    )
                 }
             }
         }
