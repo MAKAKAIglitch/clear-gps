@@ -467,6 +467,7 @@
     <string name="settings_esri_configure">Configure Esri</string>
     <string name="settings_basemap_close">Close basemap selection</string>
     <string name="settings_map_selected">Selected</string>
+    <string name="settings_map_system">Follow system</string>
     <string name="settings_map_light">Light basemap</string>
     <string name="settings_map_dark">Dark basemap</string>
     <string name="settings_layers_close">Close layers</string>
