@@ -6562,7 +6562,7 @@ private fun DatabaseScreen(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            DatabaseDataSource.values().filter { it != DatabaseDataSource.OPENCELLID }.forEach { source ->
+            DatabaseDataSource.values().forEach { source ->
                 val selected = dataSource == source
                 AssistChip(
                     onClick = { onDataSource(source) },
@@ -7052,7 +7052,7 @@ private fun DatabaseScreen(
             )
         } else {
             Text(
-                stringResource(R.string.database_source_unavailable),
+                "Этот источник отключён.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
