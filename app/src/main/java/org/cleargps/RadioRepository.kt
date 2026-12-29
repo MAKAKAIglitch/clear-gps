@@ -137,9 +137,6 @@ internal class RadioRepository(
         onStageTiming: ((stage: String, elapsedMillis: Long) -> Unit)? = null
     ): CellSiteIntelligenceResult {
         require(nowMillis >= 0L)
-        val identities = measureCellStage("identity-query", onStageTiming) {
-            database.listCellIdentitiesWithObservationHistory()
-        }
         val baseEvidence = emptyList<CellSiteEvidenceBundle>()
         val timingAdvanceSamples = measureCellStage("timing-advance-query", onStageTiming) {
             database.listCellTimingAdvanceSamples()
