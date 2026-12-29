@@ -632,7 +632,7 @@ fun ClearGpsApp(
     var radioRefinementBusy by remember { mutableStateOf(false) }
     var radioRefinementRunningProvider by remember { mutableStateOf<String?>(null) }
     var radioRefinementStatus by remember {
-        mutableStateOf("Выбери BeaconDB или OpenCellID и запусти уточнение уже существующих записей локальной базы.")
+        mutableStateOf("Выбери BeaconDB для получения оценки по текущим радиосигналам. Сотовые координаты вышек не подменяются оценкой телефона.")
     }
     var radioRefinementJob by remember { mutableStateOf<Job?>(null) }
     var radioRefinementEvents by remember { mutableStateOf(RadioRefinementEventStore.read(context)) }
@@ -5069,7 +5069,7 @@ fun ClearGpsApp(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            "Ручная фиксация не делает неточную координату точной. Укажи погрешность по реальному способу измерения; OpenCellID-кэш имеет минимальную погрешность 5 км.",
+                            "Ручная фиксация не делает неточную координату точной. Укажи погрешность по реальному способу измерения.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -5196,7 +5196,7 @@ fun ClearGpsApp(
                             Toast.makeText(
                                 context,
                                 if (result.groups.isEmpty()) {
-                                    "Нет достаточно подходящих локальных и кэшированных OpenCellID-свидетельств."
+                                    "Недостаточно локальных измерений LTE Timing Advance или подтверждённых OSM-свидетельств для расчёта площадок."
                                 } else {
                                     "Рассчитано физических площадок: ${result.groups.size}. Погрешность показана отдельно."
                                 },
