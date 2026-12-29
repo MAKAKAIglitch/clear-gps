@@ -883,30 +883,6 @@ fun ClearGpsApp(
                 withContext(Dispatchers.IO) {
                     val point = database.findPoint(pointId) ?: return@withContext null
                     val history = database.listObservations(point).toMutableList()
-                    // OpenCellID is attached only to a matching cached cell, never to Wi-Fi/BLE.
-                    if (point.type == "cell") {
-                        val key = OpenCellIdCellKey.fromRadioSignal(
-                            RadioSignal(type = "cell", identifier = point.identifier, rssi = point.rssi)
-                        )
-                        val external = key?.let { database.getOpenCellIdCell(it) }
-                            ?.takeIf { OpenCellIdLookupPolicy.shouldUseForPosition(it, System.currentTimeMillis()) }
-                        if (external?.latitude != null && external.longitude != null) {
-                            history.add(
-                                RadioPointObservation(
-                                    id = -point.id.coerceAtLeast(1L),
-                                    observedAt = external.checkedAtMillis,
-                                    latitude = external.latitude,
-                                    longitude = external.longitude,
-                                    accuracyMeters = external.rangeMeters?.toDouble() ?: 5_000.0,
-                                    rssi = -110,
-                                    frequency = 0,
-                                    positionSource = "OpenCellID",
-                                    sourceId = null,
-                                    sourceName = "OpenCellID · ${external.samples} samples"
-                                )
-                            )
-                        }
-                    }
                     val groundTruth = database.getTransmitterGroundTruth(point.id)
                     val group = if (point.type == "wifi") database.findWifiNetworkGroup(point.id) else null
                     val candidates = if (point.type == "wifi") {
@@ -1440,6 +1416,9 @@ fun ClearGpsApp(
 
     fun startOpenCellIdLookup() {
         if (!openCellIdEnabled || !OpenCellIdKeyStore.isEnabled(context)) {
+        openCellIdMessage = "OpenCellID отключён. Текущие сотовые сигналы обрабатываются через BeaconDB."
+        openCellIdLoading = false
+        return
             openCellIdMessage = "Ручные запросы OpenCellID выключены. Сетевого обращения не было."
             return
         }
@@ -2994,33 +2973,8 @@ fun ClearGpsApp(
 
             val radioPositioningNeeded = positionMode.includesRadio &&
                 (positionMode.usesRadio || autoRadioFallbackActive || activeLocation == null)
-            val shouldFallbackToOpenCellId = radioPositioningNeeded &&
-                ForegroundRadioPositionSearchPolicy.shouldUseOpenCellIdFallback(
-                    hasCurrentEstimate = lastRadioScanHadFreshEstimate,
-                    useCells = useCells,
-                    sourceEnabled = openCellIdPositionSourceEnabled,
-                    networkEnabled = openCellIdEnabled && OpenCellIdKeyStore.isEnabled(context),
-                    apiKeyAvailable = openCellIdKeyConfigured && OpenCellIdKeyStore.hasKey(context),
-                    fineLocationGranted = hasFineLocationPermission(context),
-                    safeMode = CrashLoopGuard.isSafeModeActive(context)
-                )
-            if (shouldFallbackToOpenCellId) {
-                // OpenCellID uses its existing separate key, cache, three-lookups-per-batch,
-                // 15-minute cooldown and 100-attempt UTC-day budget.
-                startOpenCellIdLookup()
-                while ((openCellIdLoading || openCellIdLookupJob?.isActive == true) &&
-                    appVisible
-                ) {
-                    delay(100L)
-                }
-                if (appVisible && hasAnyLocationPermission(context)) {
-                    while (scanBusy && appVisible) delay(100L)
-                    if (appVisible) {
-                        // Re-run the read-only position estimate against the newly cached cells.
-                        performScan(false, awaitFreshWifiScan = false)
-                    }
-                }
-            }
+            // OpenCellID is retired. BeaconDB already receives supported current cell identities
+            // as part of the ordinary radio-position request.
 
             if (!appVisible) break
             val remainingDelayMillis = BatteryProfilePolicy.remainingDelayMillis(
@@ -3135,18 +3089,8 @@ fun ClearGpsApp(
         }
         mapController.updateBeaconDbEstimate(coordinate)
     }
-    LaunchedEffect(openCellIdRecords) {
-        val nowMillis = System.currentTimeMillis()
-        val coordinates = openCellIdRecords.asSequence()
-            .filter { OpenCellIdLookupPolicy.shouldUseForPosition(it, nowMillis) }
-            .mapNotNull { record ->
-                val latitude = record.latitude ?: return@mapNotNull null
-                val longitude = record.longitude ?: return@mapNotNull null
-                MapCoordinate(latitude, longitude)
-            }
-            .take(2_000)
-            .toList()
-        mapController.updateOpenCellIdPoints(coordinates)
+    LaunchedEffect(Unit) {
+        mapController.updateOpenCellIdPoints(emptyList())
     }
     LaunchedEffect(selectedTab, pointsView) {
         if (selectedTab == AppTab.POINTS && pointsView == PointsView.REFINEMENT) {
@@ -5747,13 +5691,6 @@ private fun MapLayersBottomSheet(
                 onVisibilityChange(visibility.copy(showBeaconDbEstimate = it))
             }
             MapLayerToggleRow(
-                "OpenCellID",
-                stringResource(R.string.map_layer_opencellid_count, openCellIdCount),
-                visibility.showOpenCellIdCells
-            ) {
-                onVisibilityChange(visibility.copy(showOpenCellIdCells = it))
-            }
-            MapLayerToggleRow(
                 stringResource(R.string.map_layer_sites_title),
                 stringResource(R.string.map_layer_sites_detail, cellSiteCount),
                 visibility.showCellSites
@@ -6670,13 +6607,6 @@ private fun DatabaseScreen(
                     description = stringResource(R.string.database_beacon_source_detail),
                     checked = beaconDbPositionSourceEnabled,
                     onCheckedChange = onBeaconDbPositionSourceEnabled
-                )
-                HorizontalDivider(color = colors.outlineVariant)
-                FusionSourceToggleRow(
-                    title = "OpenCellID",
-                    description = stringResource(R.string.database_opencell_source_detail),
-                    checked = openCellIdPositionSourceEnabled,
-                    onCheckedChange = onOpenCellIdPositionSourceEnabled
                 )
             }
         }
@@ -9034,20 +8964,6 @@ private fun SettingsScreen(
                     stringResource(R.string.settings_beacon_wifi_detail),
                     beaconDbAutoRefinementEnabled,
                     onBeaconDbAutoRefinementEnabled
-                )
-                HorizontalDivider(color = colors.outlineVariant)
-                Text(stringResource(R.string.settings_search_opencellid),
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.settings_opencellid_local_detail),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
-                SettingSwitch(
-                    stringResource(R.string.settings_opencellid_auto_title),
-                    stringResource(R.string.settings_opencellid_auto_detail),
-                    openCellIdLocalDbAutoLookupEnabled,
-                    onOpenCellIdLocalDbAutoLookupEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 SettingSwitch(
