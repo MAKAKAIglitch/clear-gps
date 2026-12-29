@@ -155,6 +155,11 @@ internal class RadioRepository(
         val preliminary = measureCellStage("preliminary-fusion", onStageTiming) {
             calculateCellSites(baseEvidence, estimatorConfig, groupingConfig, timingAdvanceCandidates)
         }
+        // No qualified local Timing Advance candidates means there is no replacement
+        // snapshot. Preserve the existing local cell_sites rows instead of saving an empty
+        // result that would remove previously stored sites.
+        if (preliminary.groups.isEmpty()) return preliminary
+
         val osmEvidence = measureCellStage("osm-evidence", onStageTiming) {
             loadOpenStreetMapCellSiteEvidence(preliminary.groups, nowMillis)
         }
