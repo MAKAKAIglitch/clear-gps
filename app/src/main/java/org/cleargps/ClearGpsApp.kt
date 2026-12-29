@@ -6835,10 +6835,10 @@ private fun DatabaseScreen(
                                 Text(dateTime(entry.time), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (entry.recorded) StatusPill(stringResource(R.string.database_recording), colors.tertiaryContainer, colors.onTertiaryContainer)
                             }
-                            Text("Wi‑Fi ${entry.wifiCount} · соты ${entry.cellCount} · BLE ${entry.bleCount} · совпадений ${entry.matchedCount}",
+                            Text(stringResource(R.string.database_history_counts, entry.wifiCount, entry.cellCount, entry.bleCount, entry.matchedCount),
                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                             if (entry.latitude != null && entry.longitude != null) {
-                                Text(String.format(Locale.US, "%.5f, %.5f · ±%.0f м", entry.latitude, entry.longitude, entry.accuracyMeters ?: 0.0),
+                                Text(stringResource(R.string.database_coordinates_accuracy, String.format(Locale.US, "%.5f", entry.latitude), String.format(Locale.US, "%.5f", entry.longitude), String.format(Locale.US, "%.0f", entry.accuracyMeters ?: 0.0)),
                                     style = MaterialTheme.typography.bodySmall)
                             } else Text(stringResource(R.string.database_no_coordinates), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
@@ -6883,9 +6883,9 @@ private fun DatabaseScreen(
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    AssistChip(onClick = { sourceTypeFilter = "all" }, label = { Text(if (sourceTypeFilter == "all") "✓ Все" else stringResource(R.string.database_filter_all)) })
+                    AssistChip(onClick = { sourceTypeFilter = "all" }, label = { Text(if (sourceTypeFilter == "all") "✓ " + stringResource(R.string.database_filter_all) else stringResource(R.string.database_filter_all)) })
                     AssistChip(onClick = { sourceTypeFilter = "wifi" }, label = { Text(if (sourceTypeFilter == "wifi") "✓ Wi‑Fi" else "Wi‑Fi") })
-                    AssistChip(onClick = { sourceTypeFilter = "cell" }, label = { Text(if (sourceTypeFilter == "cell") "✓ Соты" else stringResource(R.string.database_filter_cells)) })
+                    AssistChip(onClick = { sourceTypeFilter = "cell" }, label = { Text(if (sourceTypeFilter == "cell") "✓ " + stringResource(R.string.database_filter_cells) else stringResource(R.string.database_filter_cells)) })
                     AssistChip(onClick = { sourceTypeFilter = "ble" }, label = { Text(if (sourceTypeFilter == "ble") "✓ BLE" else "BLE") })
                 }
                 Text(stringResource(R.string.database_min_rssi, sourceMinRssi.toInt()), style = MaterialTheme.typography.labelSmall)
@@ -6953,7 +6953,7 @@ private fun DatabaseScreen(
                     }) { Text(stringResource(R.string.database_delete_refinement)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDeleteAutoRefinement = null }) { Text("Отмена") }
+                    TextButton(onClick = { pendingDeleteAutoRefinement = null }) { Text(stringResource(R.string.common_cancel)) }
                 }
             )
         }
@@ -6971,7 +6971,7 @@ private fun DatabaseScreen(
                     TextButton(onClick = {
                         pendingDeleteSource = null
                         onDeleteSource(sourcePendingDeletion)
-                    }) { Text("Удалить") }
+                    }) { Text(stringResource(R.string.common_delete)) }
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingDeleteSource = null }) { Text("Отмена") }
@@ -6982,7 +6982,7 @@ private fun DatabaseScreen(
         if (segmentPendingDeletion != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteSourceSegment = null },
-                title = { Text("Удалить запись " + segmentPendingDeletion.radioType + "?") },
+                title = { Text(stringResource(R.string.database_delete_segment_title, segmentPendingDeletion.radioType)) },
                 text = {
                     Text(stringResource(R.string.database_delete_segment_detail, segmentPendingDeletion.dayKey, segmentPendingDeletion.radioType))
                 },
@@ -6999,7 +6999,7 @@ private fun DatabaseScreen(
         if (dayPendingDeletion != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteSourceDay = null },
-                title = { Text("Удалить день " + dayPendingDeletion.dayKey + "?") },
+                title = { Text(stringResource(R.string.database_delete_day_title, dayPendingDeletion.dayKey)) },
                 text = {
                     Text(stringResource(R.string.database_delete_day_detail))
                 },
@@ -7033,9 +7033,7 @@ private fun DatabaseScreen(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(source.name, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            source.radioCount.toString() + " радиоточек · " +
-                                                source.observationCount + " наблюдений · " +
-                                                dateTime(source.createdAt),
+                                            stringResource(R.string.database_passive_counts, source.radioCount, source.observationCount, dateTime(source.createdAt)),
                                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                                         )
                                     }
@@ -7043,7 +7041,7 @@ private fun DatabaseScreen(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = { onExportSource(source) }, modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Экспорт")
+                                        Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.common_export))
                                     }
                                     OutlinedButton(onClick = { pendingPassiveSourceDeletion = source }, modifier = Modifier.weight(1f)) {
                                         Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.database_delete_day))
@@ -7175,28 +7173,28 @@ private fun RadioSourceRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(source.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Тип: " + when (source.kind) {
-                            "local" -> "локальная запись"
+                        stringResource(R.string.database_source_type, when (source.kind) {
+                            "local" -> stringResource(R.string.database_source_local)
                             "wigle" -> "WiGLE"
                             "custom" -> when {
-                                source.name.startsWith("Clear GPS · пассивная запись ·") -> "пассивная запись"
-                                source.name.startsWith("BeaconDB · автоуточнение ·") -> "автоуточнение BeaconDB"
-                                source.name.startsWith("OpenCellID · автоуточнение ·") -> "автоуточнение OpenCellID"
-                                else -> "импорт Clear GPS / SQLite"
+                                source.name.startsWith("Clear GPS · пассивная запись ·") -> stringResource(R.string.database_source_passive)
+                                source.name.startsWith("BeaconDB · автоуточнение ·") -> stringResource(R.string.database_source_beacon_auto)
+                                source.name.startsWith("OpenCellID · автоуточнение ·") -> stringResource(R.string.database_source_opencell_auto)
+                                else -> stringResource(R.string.database_source_custom)
                             }
                             "beacondb" -> "BeaconDB"
                             else -> source.kind
-                        },
+                        }),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     Text(
-                        source.radioCount.toString() + " радиоточек · " + source.observationCount + " наблюдений",
+                        stringResource(R.string.database_source_count, source.radioCount, source.observationCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                     Text(
-                        "Добавлен: " + dateTime(source.createdAt) + " · последний раз: " + dateTime(source.lastSeen),
+                        stringResource(R.string.database_source_added, dateTime(source.createdAt), dateTime(source.lastSeen)),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
@@ -7204,19 +7202,19 @@ private fun RadioSourceRow(
                 Checkbox(checked = source.enabled, onCheckedChange = onEnabled, enabled = source.kind != "local")
             }
             Text(
-                if (source.enabled) "Участвует в радиопозиционировании" else "Отключён от радиопозиционирования",
+                if (source.enabled) stringResource(R.string.database_source_enabled) else stringResource(R.string.database_source_disabled),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (source.enabled) colors.primary else colors.onSurfaceVariant
             )
             if (source.kind == "local") {
                 Text(
-                    "Локальные наблюдения нельзя отключить или удалить. Вес доверия всегда 100%.",
+                    stringResource(R.string.database_source_local_immutable),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
             } else {
                 Text(
-                    "Вес доверия: " + String.format(Locale.ROOT, "%.0f%%", trustWeight * 100f) + ". Ноль полностью исключает источник из оценок.",
+                    stringResource(R.string.database_source_trust_weight, String.format(Locale.ROOT, "%.0f%%", trustWeight * 100f)),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
@@ -7233,17 +7231,17 @@ private fun RadioSourceRow(
                         enabled = source.radioCount > 0,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("Экспорт CSV") }
-                    TextButton(onClick = onDelete) { Text("Удалить источник") }
+                    ) { Text(stringResource(R.string.database_source_export_csv)) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.database_source_delete)) }
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
             TextButton(onClick = onToggleDays) {
-                Text((if (daysExpanded) "Скрыть дни" else "Показать дни") + " (" + days.size + ")")
+                Text(if (daysExpanded) stringResource(R.string.database_source_hide_days, days.size) else stringResource(R.string.database_source_show_days, days.size))
             }
             if (daysExpanded) {
                 if (days.isEmpty()) {
-                    Text("Нет подробных наблюдений по дням. Сводные радиоточки сохранены отдельно.",
+                    Text(stringResource(R.string.database_source_days_empty),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 } else {
                     LazyColumn(
@@ -7266,22 +7264,22 @@ private fun RadioSourceRow(
                                     ) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(day.dayKey, fontWeight = FontWeight.SemiBold)
-                                            Text(day.observationCount.toString() + " наблюдений · " + day.radioCount + " радиоточек",
+                                            Text(stringResource(R.string.database_source_day_counts, day.observationCount, day.radioCount),
                                                 style = MaterialTheme.typography.bodySmall)
-                                            Text("Wi‑Fi " + day.wifiObservations + " · соты " + day.cellObservations + " · BLE " + day.bleObservations,
+                                            Text(stringResource(R.string.database_source_day_radio_counts, day.wifiObservations, day.cellObservations, day.bleObservations),
                                                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
                                             TextButton(onClick = { onExportDay(day) }) { Text("CSV") }
-                                            TextButton(onClick = { onDeleteDay(day) }) { Text("Удалить день") }
+                                            TextButton(onClick = { onDeleteDay(day) }) { Text(stringResource(R.string.database_delete_day)) }
                                         }
                                     }
                                     TextButton(onClick = { onToggleDaySegments(day) }) {
-                                        Text((if (expandedKey in expandedDayKeys) "Скрыть записи" else "Записи по типу") + " (" + daySegments.size + ")")
+                                        Text(if (expandedKey in expandedDayKeys) stringResource(R.string.database_source_hide_records, daySegments.size) else stringResource(R.string.database_source_records_by_type, daySegments.size))
                                     }
                                     if (expandedKey in expandedDayKeys) {
                                         if (daySegments.isEmpty()) {
-                                            Text("Нет записей для выбранных фильтров.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                            Text(stringResource(R.string.database_source_records_empty), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                         } else {
                                             daySegments.forEach { segment ->
                                                 RadioSourceSegmentRow(
@@ -7328,22 +7326,21 @@ private fun RadioSourceSegmentRow(
                     Text(
                         when (segment.radioType) {
                             "wifi" -> "Wi‑Fi"
-                            "cell" -> "Сотовая сеть"
+                            "cell" -> stringResource(R.string.database_segment_type_cell)
                             "ble" -> "Bluetooth LE"
                             else -> segment.radioType
                         },
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text(segment.radioCount.toString() + " точек · " + segment.observationCount + " наблюдений",
+                    Text(stringResource(R.string.database_segment_count, segment.radioCount, segment.observationCount),
                         style = MaterialTheme.typography.bodySmall)
-                    Text("RSSI " + segment.minRssi + "… " + segment.maxRssi + " dBm",
+                    Text(stringResource(R.string.database_segment_rssi, segment.minRssi, segment.maxRssi),
                         style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
                 Checkbox(checked = segment.enabled, onCheckedChange = onEnabled)
             }
             Text(
-                "Доверие: " + String.format(Locale.ROOT, "%.0f%%", weight * 100f) +
-                    (if (segment.enabled) " · включено" else " · выключено"),
+                stringResource(R.string.database_segment_trust, String.format(Locale.ROOT, "%.0f%%", weight * 100f), if (segment.enabled) stringResource(R.string.database_segment_enabled) else stringResource(R.string.database_segment_disabled)),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -7360,7 +7357,7 @@ private fun RadioSourceSegmentRow(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) { Text("CSV") }
-                TextButton(onClick = onDelete) { Text("Удалить запись") }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.database_segment_delete)) }
             }
         }
     }
@@ -8574,7 +8571,7 @@ private fun ZonesScreen(
             }
         }
         if (mapTapMode == MapTapMode.DRAW_ZONE) {
-            Text("Точек в черновике: " + draftZone.size + " · минимум 3. Нажимай на карту выше.",
+            Text(stringResource(R.string.zones_draft_points, draftZone.size),
                 style = MaterialTheme.typography.labelMedium, color = colors.primary)
             TextButton(onClick = onCancelDraw) { Text(stringResource(R.string.zones_cancel_drawing)) }
         }
