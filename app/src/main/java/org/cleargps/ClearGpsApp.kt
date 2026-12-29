@@ -8573,6 +8573,7 @@ private fun SettingsScreen(
 
     Column(
         Modifier.fillMaxSize()
+            .animateContentSize(animationSpec = tween(220))
             .onGloballyPositioned { settingsRootY = it.positionInRoot().y }
             .verticalScroll(settingsScrollState)
             .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
@@ -8599,7 +8600,7 @@ private fun SettingsScreen(
                     showStatusTab = false
                     showCapabilitiesTab = false
                 }) {
-                    Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.common_back), modifier = Modifier.rotate(90f))
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.settings_back), modifier = Modifier.rotate(90f))
                 }
                 Text(
                     when {
