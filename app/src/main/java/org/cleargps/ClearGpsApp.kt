@@ -6603,20 +6603,59 @@ private fun DatabaseScreen(
             OutlinedTextField(value = searchQuery, onValueChange = onSearch, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.database_search_placeholder)) },
                 label = { Text(stringResource(R.string.database_search_label)) })
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                RadioPointTypeFilter.values().forEach { filter ->
-                    val selected = typeFilter == filter
-                    AssistChip(
-                        onClick = { onTypeFilter(filter) },
-                        label = { Text(filter.title) },
-                        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                            containerColor = if (selected) colors.secondaryContainer else colors.surfaceVariant,
-                            labelColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
-                        )
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RadioPointTypeFilter.values().toList().chunked(2).forEach { filterRow ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        filterRow.forEach { filter ->
+                            val selected = typeFilter == filter
+                            val filterIcon = when (filter) {
+                                RadioPointTypeFilter.ALL -> Icons.Outlined.Storage
+                                RadioPointTypeFilter.WIFI -> Icons.Outlined.Wifi
+                                RadioPointTypeFilter.CELL -> Icons.Outlined.SignalCellularAlt
+                                RadioPointTypeFilter.BLE -> Icons.Outlined.Bluetooth
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                    .clickable { onTypeFilter(filter) },
+                                shape = RoundedCornerShape(20.dp),
+                                color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+                                border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(40.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                filterIcon,
+                                                contentDescription = null,
+                                                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        filter.title,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (selected) {
+                                        Icon(Icons.Outlined.CheckCircle, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(19.dp))
+                                    }
+                                }
+                            }
+                        }
+                        if (filterRow.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
             Row(
