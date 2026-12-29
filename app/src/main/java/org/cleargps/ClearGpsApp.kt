@@ -8481,6 +8481,7 @@ private fun SettingsScreen(
     onExportSettingsZoneBackup: () -> Unit, onImportSettingsZoneBackup: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val settingsScope = rememberCoroutineScope()
     var showStatusTab by remember { mutableStateOf(false) }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
     var showCapabilitiesTab by remember { mutableStateOf(false) }
@@ -8618,7 +8619,7 @@ private fun SettingsScreen(
                     exit = fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.8f, animationSpec = tween(140))
                 ) {
                     IconButton(onClick = {
-                        scope.launch {
+                        settingsScope.launch {
                             settingsScrollState.animateScrollTo(0)
                         }
                     }) {
