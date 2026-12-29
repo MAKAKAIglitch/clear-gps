@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,9 +82,9 @@ internal fun Obd2Screen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("OBD-II · только чтение", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.obd_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Bluetooth Classic SPP + BLE GATT + Wi-Fi TCP · без записи в ЭБУ",
+                    stringResource(R.string.obd_transport_summary),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
@@ -91,7 +92,7 @@ internal fun Obd2Screen(
             AssistChip(
                 onClick = { },
                 enabled = false,
-                label = { Text(when { connected -> "Подключено"; connecting -> "Подключение"; else -> "Отключено" }) },
+                label = { Text(when { connected -> stringResource(R.string.obd_status_connected); connecting -> stringResource(R.string.obd_status_connecting); else -> stringResource(R.string.obd_status_disconnected) }) },
                 leadingIcon = { Icon(Icons.Outlined.DirectionsCar, null, modifier = Modifier.size(17.dp)) }
             )
         }
@@ -101,18 +102,18 @@ internal fun Obd2Screen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Bluetooth, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("OBD-II адаптеры", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.obd_adapters_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "Classic SPP берётся только из сопряжённых устройств. BLE-поиск запускается только вручную. Для Wi-Fi OBD укажи локальный адрес и порт после подключения к точке доступа адаптера в настройках Android.",
+                    stringResource(R.string.obd_adapter_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Автоподключение к последнему адаптеру", fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.obd_auto_connect), fontWeight = FontWeight.Medium)
                         Text(
-                            "Повторяет подключение после включения адаптера и при запуске приложения. Пауза растёт до 60 секунд. Сеть телефона не переключается автоматически.",
+                            stringResource(R.string.obd_auto_connect_help),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
@@ -124,7 +125,7 @@ internal fun Obd2Screen(
                 }
                 if (adapters.isEmpty()) {
                     Text(
-                        "Пока список пуст. Можно сопрячь Classic SPP, найти BLE OBD кнопкой поиска или вручную добавить Wi-Fi OBD ниже.",
+                        stringResource(R.string.obd_empty_adapters),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
@@ -167,20 +168,20 @@ internal fun Obd2Screen(
                 ) {
                     Icon(Icons.Outlined.Bluetooth, null)
                     Spacer(Modifier.width(7.dp))
-                    Text(if (scanningBle) "Поиск BLE OBD…" else "Найти BLE OBD (8 секунд)")
+                    Text(if (scanningBle) stringResource(R.string.obd_ble_searching) else stringResource(R.string.obd_ble_find))
                 }
                 if (scanningBle) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                Text("Wi-Fi OBD · ручное подключение", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.obd_wifi_manual_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Сначала подключись к Wi-Fi сети адаптера через настройки Android. Clear GPS не переключает сеть автоматически; интернет на сети адаптера может отсутствовать. Ввод разрешён только для приватного IPv4 и TCP-порта.",
+                    stringResource(R.string.obd_wifi_manual_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = wifiHost,
                     onValueChange = { wifiHost = it.trim().take(15) },
-                    label = { Text("Локальный IPv4") },
+                    label = { Text(stringResource(R.string.obd_local_ipv4)) },
                     placeholder = { Text("192.168.0.10") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -189,7 +190,7 @@ internal fun Obd2Screen(
                 OutlinedTextField(
                     value = wifiPort,
                     onValueChange = { wifiPort = it.filter(Char::isDigit).take(5) },
-                    label = { Text("TCP-порт") },
+                    label = { Text(stringResource(R.string.obd_tcp_port)) },
                     placeholder = { Text("35000") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -200,7 +201,7 @@ internal fun Obd2Screen(
                     enabled = !connected && !connecting && !scanningBle,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                     shape = RoundedCornerShape(14.dp)
-                ) { Text("Добавить Wi-Fi OBD") }
+                ) { Text(stringResource(R.string.obd_add_wifi)) }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
@@ -211,7 +212,7 @@ internal fun Obd2Screen(
                     ) {
                         Icon(Icons.Outlined.Refresh, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Обновить")
+                        Text(stringResource(R.string.common_refresh))
                     }
                     OutlinedButton(
                         onClick = onOpenBluetoothSettings,
@@ -229,7 +230,7 @@ internal fun Obd2Screen(
                         onClick = onDisconnect,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                         shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (connecting) "Отменить подключение" else "Отключить адаптер") }
+                    ) { Text(if (connecting) stringResource(R.string.obd_cancel_connection) else stringResource(R.string.obd_disconnect_adapter)) }
                 } else {
                     FilledTonalButton(
                         onClick = onConnect,
@@ -241,7 +242,7 @@ internal fun Obd2Screen(
                     ) {
                         Icon(Icons.Outlined.Bluetooth, null)
                         Spacer(Modifier.width(7.dp))
-                        Text(if (connecting) "Подключение…" else "Подключить и читать параметры")
+                        Text(if (connecting) "Подключение…" else stringResource(R.string.obd_connect_read))
                     }
                 }
             }
@@ -252,7 +253,7 @@ internal fun Obd2Screen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.DirectionsCar, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Данные автомобиля", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.obd_vehicle_data), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 if (statusIsError) {
                     Surface(
@@ -268,7 +269,7 @@ internal fun Obd2Screen(
                             Spacer(Modifier.width(8.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    "Скорость OBD-II недоступна",
+                                    stringResource(R.string.obd_speed_unavailable),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.onErrorContainer
@@ -286,15 +287,15 @@ internal fun Obd2Screen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        "VIN · только в памяти",
+                        stringResource(R.string.obd_vin_memory),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant
                     )
                     Text(
                         telemetry.vehicleVin ?: when (telemetry.vinIssue) {
-                            Obd2VinIssue.INFO_TYPE_UNSUPPORTED -> "ЭБУ не объявил поддержку VIN"
-                            Obd2VinIssue.NO_VALID_RESPONSE -> "VIN не получен или ответ некорректен"
-                            null -> if (connected) "Проверка VIN…" else "—"
+                            Obd2VinIssue.INFO_TYPE_UNSUPPORTED -> stringResource(R.string.obd_vin_unsupported)
+                            Obd2VinIssue.NO_VALID_RESPONSE -> stringResource(R.string.obd_vin_invalid)
+                            null -> if (connected) stringResource(R.string.obd_vin_checking) else "—"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (telemetry.vehicleVin != null) FontWeight.SemiBold else FontWeight.Normal
@@ -302,13 +303,13 @@ internal fun Obd2Screen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     VehicleMetric(
-                        title = "Скорость PID 0D",
+                        title = stringResource(R.string.obd_pid_speed),
                         value = telemetry.vehicleSpeedKmh?.toString() ?: "—",
                         unit = "км/ч",
                         modifier = Modifier.weight(1f)
                     )
                     VehicleMetric(
-                        title = "Обороты PID 0C",
+                        title = stringResource(R.string.obd_pid_rpm),
                         value = telemetry.engineRpm?.toString() ?: "—",
                         unit = "об/мин",
                         modifier = Modifier.weight(1f)
@@ -316,13 +317,13 @@ internal fun Obd2Screen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     VehicleMetric(
-                        title = "Нагрузка PID 04",
+                        title = stringResource(R.string.obd_pid_load),
                         value = telemetry.engineLoadPercent?.toString() ?: "—",
                         unit = "%",
                         modifier = Modifier.weight(1f)
                     )
                     VehicleMetric(
-                        title = "Дроссель PID 11",
+                        title = stringResource(R.string.obd_pid_throttle),
                         value = telemetry.throttlePercent?.toString() ?: "—",
                         unit = "%",
                         modifier = Modifier.weight(1f)
@@ -330,20 +331,20 @@ internal fun Obd2Screen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     VehicleMetric(
-                        title = "MAP PID 0B",
+                        title = stringResource(R.string.obd_pid_map),
                         value = telemetry.manifoldPressureKpa?.toString() ?: "—",
                         unit = "кПа",
                         modifier = Modifier.weight(1f)
                     )
                     VehicleMetric(
-                        title = "Температура PID 05",
+                        title = stringResource(R.string.obd_pid_temperature),
                         value = telemetry.coolantTemperatureCelsius?.toString() ?: "—",
                         unit = "°C",
                         modifier = Modifier.weight(1f)
                     )
                 }
                 VehicleMetric(
-                    title = "Барометрическое давление PID 33",
+                    title = stringResource(R.string.obd_pid_barometric),
                     value = telemetry.barometricPressureKpa?.toString() ?: "—",
                     unit = "кПа",
                     modifier = Modifier.fillMaxWidth()
@@ -354,28 +355,28 @@ internal fun Obd2Screen(
                     color = colors.surfaceContainer
                 ) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Движение за текущее подключение", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.obd_drive_session), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             VehicleMetric(
-                                title = "Расчётный путь",
+                                title = stringResource(R.string.obd_estimated_distance),
                                 value = String.format(Locale.ROOT, "%.2f", driveMetrics.sessionDistanceMeters / 1_000.0),
                                 unit = "км",
                                 modifier = Modifier.weight(1f)
                             )
                             VehicleMetric(
-                                title = "Ускорение",
+                                title = stringResource(R.string.obd_acceleration),
                                 value = driveMetrics.longitudinalAccelerationMps2?.let { String.format(Locale.ROOT, "%+.1f", it) } ?: "—",
                                 unit = "м/с²",
                                 modifier = Modifier.weight(1f)
                             )
                         }
                         Text(
-                            "Принятых отсчётов скорости: ${driveMetrics.acceptedSpeedSamples}. Неизвестные интервалы не заполняются догадками.",
+                            stringResource(R.string.obd_accepted_speed_samples, driveMetrics.acceptedSpeedSamples),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
                         Text(
-                            "Это оценка пути за подключение, а не одометр или история поездки. Данные не сохраняются и не влияют на риск спуфинга.",
+                            stringResource(R.string.obd_distance_estimate_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -387,40 +388,39 @@ internal fun Obd2Screen(
                     color = colors.surfaceContainer
                 ) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Сверка скорости GNSS ↔ OBD-II", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.obd_gnss_compare_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             when (calibration.status) {
-                                Obd2CalibrationStatus.WAITING_FOR_DATA -> "Жду свежую пару скоростей с проверяемыми метками времени."
-                                Obd2CalibrationStatus.WAITING_FOR_TRUSTED_GNSS -> "Обучение разрешено только при состоянии доверия NORMAL; сейчас коэффициент не меняется."
-                                Obd2CalibrationStatus.WAITING_FOR_PHYSICAL_GNSS -> "Нужен физический GPS-фикс. Сетевые и mock-координаты не используются."
-                                Obd2CalibrationStatus.LOW_GNSS_QUALITY -> "Качества GPS недостаточно: точность должна быть до 20 м, а скорость — пригодна для сравнения."
-                                Obd2CalibrationStatus.TIME_MISMATCH -> "Измерения устарели или слишком далеко по времени; пара исключена."
-                                Obd2CalibrationStatus.OBD_QUERY_TOO_SLOW -> "Ответ OBD пришёл слишком медленно; пара исключена из калибровки."
-                                Obd2CalibrationStatus.WAITING_FOR_MOVEMENT -> "Нужны согласованные скорости в движении примерно от 8 до 160 км/ч."
-                                Obd2CalibrationStatus.COLLECTING -> "Набираю выборку. До завершения коэффициент только предлагается и не применяется."
-                                Obd2CalibrationStatus.SPEEDS_DIVERGE -> "Скорости заметно расходятся: эта пара не обучает коэффициент. Само расхождение не доказывает спуфинг."
-                                Obd2CalibrationStatus.CALIBRATED -> "Поправка проверена на повторяющихся согласованных измерениях и действует только в текущем соединении."
+                                Obd2CalibrationStatus.WAITING_FOR_DATA -> stringResource(R.string.obd_cal_wait_data)
+                                Obd2CalibrationStatus.WAITING_FOR_TRUSTED_GNSS -> stringResource(R.string.obd_cal_wait_trusted)
+                                Obd2CalibrationStatus.WAITING_FOR_PHYSICAL_GNSS -> stringResource(R.string.obd_cal_wait_physical_gnss)
+                                Obd2CalibrationStatus.LOW_GNSS_QUALITY -> stringResource(R.string.obd_cal_low_quality)
+                                Obd2CalibrationStatus.TIME_MISMATCH -> stringResource(R.string.obd_cal_time_mismatch)
+                                Obd2CalibrationStatus.OBD_QUERY_TOO_SLOW -> stringResource(R.string.obd_cal_query_slow)
+                                Obd2CalibrationStatus.WAITING_FOR_MOVEMENT -> stringResource(R.string.obd_cal_wait_movement)
+                                Obd2CalibrationStatus.COLLECTING -> stringResource(R.string.obd_cal_collecting)
+                                Obd2CalibrationStatus.SPEEDS_DIVERGE -> stringResource(R.string.obd_cal_speeds_diverge)
+                                Obd2CalibrationStatus.CALIBRATED -> stringResource(R.string.obd_calibrated)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
                         Text(
-                            "Принятых пар в окне: ${calibration.acceptedPairs} из ${Obd2SpeedCalibration.MAX_SAMPLE_WINDOW}. " +
-                                "Для включения нужно минимум ${Obd2SpeedCalibration.MIN_CALIBRATION_SAMPLES} пар, 30 секунд и диапазон скоростей.",
+                            stringResource(R.string.obd_calibration_pairs, calibration.acceptedPairs, Obd2SpeedCalibration.MAX_SAMPLE_WINDOW, Obd2SpeedCalibration.MIN_CALIBRATION_SAMPLES),
                             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                         )
                         calibration.differenceKmh?.let { difference ->
-                            Text("GNSS − OBD: " + String.format(Locale.ROOT, "%+.1f км/ч", difference), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.obd_gnss_obd_delta, difference), style = MaterialTheme.typography.labelMedium)
                         }
                         calibration.candidateScale?.takeIf { calibration.activeCorrectionScale == null }?.let { scale ->
                             Text(
-                                "Предварительный коэффициент: " + String.format(Locale.ROOT, "×%.3f", scale) + " · пока не применяется",
+                                stringResource(R.string.obd_preliminary_scale, scale),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
                         calibration.activeCorrectionScale?.let { scale ->
                             Text(
-                                "Поправка для счисления пути: " + String.format(Locale.ROOT, "×%.3f", scale) + " · только текущий сеанс",
+                                stringResource(R.string.obd_distance_scale, scale),
                                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.primary
                             )
                         }
@@ -432,22 +432,22 @@ internal fun Obd2Screen(
                     color = colors.surfaceContainer
                 ) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Наблюдение передач по RPM/скорости", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.obd_gear_learning_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             when (gearLearning.status) {
-                                Obd2GearLearningStatus.WAITING_FOR_DATA -> "Нужны свежие ответы PID 0C и 0D с измеренными временными интервалами."
-                                Obd2GearLearningStatus.WAITING_FOR_TRUSTED_SPEED_PAIR -> "Учёт разрешён только для согласованной пары при NORMAL и физическом GPS; сейчас новые отношения не добавляются."
-                                Obd2GearLearningStatus.TIME_MISMATCH -> "Временные отметки RPM и скорости не подходят для сравнения; пара пропущена."
-                                Obd2GearLearningStatus.WAITING_FOR_STEADY_DRIVING -> "Ожидаю ровное движение без сильного газа/нагрузки и переключения."
-                                Obd2GearLearningStatus.LEARNING -> "Наблюдаю устойчивые отношения RPM/скорость. Число передачи не угадывается."
-                                Obd2GearLearningStatus.RATIOS_LEARNED -> "Найдено несколько устойчивых диапазонов. Это относительные отношения, а не точные номера передач."
+                                Obd2GearLearningStatus.WAITING_FOR_DATA -> stringResource(R.string.obd_gear_wait_data)
+                                Obd2GearLearningStatus.WAITING_FOR_TRUSTED_SPEED_PAIR -> stringResource(R.string.obd_gear_wait_trusted)
+                                Obd2GearLearningStatus.TIME_MISMATCH -> stringResource(R.string.obd_gear_time_mismatch)
+                                Obd2GearLearningStatus.WAITING_FOR_STEADY_DRIVING -> stringResource(R.string.obd_gear_wait_steady)
+                                Obd2GearLearningStatus.LEARNING -> stringResource(R.string.obd_gear_learning)
+                                Obd2GearLearningStatus.RATIOS_LEARNED -> stringResource(R.string.obd_gear_learned)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
                         gearLearning.currentRatioRpmPerKmh?.let { ratio ->
                             Text(
-                                "Текущий RPM/скорость: " + String.format(Locale.ROOT, "%.1f об/мин на км/ч", ratio),
+                                stringResource(R.string.obd_current_rpm_ratio, ratio),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
@@ -460,15 +460,13 @@ internal fun Obd2Screen(
                         } else {
                             gearLearning.bands.forEachIndexed { index, band ->
                                 Text(
-                                    "Диапазон ${index + 1}: " +
-                                        String.format(Locale.ROOT, "%.1f об/мин на км/ч", band.medianRpmPerKmh) +
-                                        " · ${band.samples} отсч.",
+                                    stringResource(R.string.obd_gear_band, index + 1, band.medianRpmPerKmh, band.samples),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
                         }
                         Text(
-                            "Отношения остаются в памяти текущего соединения. Без размера шин и главной пары нельзя надёжно назначить реальные номера передач; на риск спуфинга они не влияют.",
+                            stringResource(R.string.obd_gear_memory_note),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
@@ -488,39 +486,36 @@ internal fun Obd2Screen(
                 }.keys
                 if (unsupportedPids.isNotEmpty()) {
                     Text(
-                        "ЭБУ не объявил поддержку: " + unsupportedPids.sorted().joinToString { Obd2Protocol.pidLabel(it) },
+                        stringResource(R.string.obd_pid_unsupported_list, unsupportedPids.sorted().joinToString { Obd2Protocol.pidLabel(it) }),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
                 }
                 if (unavailablePids.isNotEmpty()) {
                     Text(
-                        "Некорректный ответ: " + unavailablePids.sorted().joinToString { Obd2Protocol.pidLabel(it) },
+                        stringResource(R.string.obd_pid_invalid_list, unavailablePids.sorted().joinToString { Obd2Protocol.pidLabel(it) }),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.error
                     )
                 }
                 if (disabledPids.isNotEmpty()) {
                     Text(
-                        "Отключены до переподключения: " + disabledPids.sorted().joinToString { Obd2Protocol.pidLabel(it) },
+                        stringResource(R.string.obd_pid_disabled_list, disabledPids.sorted().joinToString { Obd2Protocol.pidLabel(it) }),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.error
                     )
                 }
                 if (suppressedZeroPids.isNotEmpty()) {
                     Text(
-                        "Нулевые ответы временно скрыты до трёх последовательных подтверждений: " +
-                            suppressedZeroPids.sorted().joinToString { Obd2Protocol.pidLabel(it) } +
-                            ". Подтверждённый ноль появится в данных; неподтверждённый не передаётся как скорость/обороты.",
+                        stringResource(R.string.obd_pid_zero_suppressed, suppressedZeroPids.sorted().joinToString { Obd2Protocol.pidLabel(it) }),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.tertiary
                     )
                 }
                 if (telemetry.updatedAt > 0L) {
                     Text(
-                        "Последняя попытка: " +
-                            java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(telemetry.updatedAt)) +
-                            if (telemetry.vehicleSpeedKmh != null) " · скорость получена" else " · скорость не получена",
+                        stringResource(R.string.obd_last_attempt, java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(telemetry.updatedAt)) +
+                            if (telemetry.vehicleSpeedKmh != null) stringResource(R.string.obd_speed_received) else stringResource(R.string.obd_speed_not_received),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
@@ -531,9 +526,9 @@ internal fun Obd2Screen(
                     color = colors.surfaceContainer
                 ) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Трассировка PID → потребители", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.obd_pid_trace_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Возраст PID 0C/0D рассчитан по монотонной середине запроса. Для остальных PID показан только возраст цикла опроса: отдельной временной метки ЭБУ нет.",
+                            stringResource(R.string.obd_pid_age_note),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
@@ -544,15 +539,15 @@ internal fun Obd2Screen(
                         ).forEachIndexed { index, row ->
                             if (index > 0) HorizontalDivider(color = colors.outlineVariant)
                             val issueText = when (row.issue) {
-                                Obd2PidIssue.PID_UNSUPPORTED -> "не поддерживается ЭБУ"
-                                Obd2PidIssue.NO_VALID_RESPONSE -> "нет корректного ответа"
-                                Obd2PidIssue.PID_DISABLED_FOR_SESSION -> "отключён до переподключения"
-                                Obd2PidIssue.TRANSIENT_ZERO_SUPPRESSED -> "ноль ожидает подтверждения"
-                                null -> if (row.value != null) "значение получено" else "нет данных"
+                                Obd2PidIssue.PID_UNSUPPORTED -> stringResource(R.string.obd_issue_unsupported)
+                                Obd2PidIssue.NO_VALID_RESPONSE -> stringResource(R.string.obd_issue_no_response)
+                                Obd2PidIssue.PID_DISABLED_FOR_SESSION -> stringResource(R.string.obd_issue_disabled)
+                                Obd2PidIssue.TRANSIENT_ZERO_SUPPRESSED -> stringResource(R.string.obd_issue_zero_pending)
+                                null -> if (row.value != null) stringResource(R.string.obd_value_received) else stringResource(R.string.obd_no_data)
                             }
                             val ageText = row.ageMillis?.let { age ->
-                                if (age < 1_000L) "$age мс"
-                                else String.format(Locale.ROOT, "%.1f с", age / 1_000.0)
+                                if (age < 1_000L) stringResource(R.string.obd_age_milliseconds, age.toInt())
+                                else stringResource(R.string.obd_age_seconds, age / 1_000.0)
                             } ?: "—"
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -565,14 +560,14 @@ internal fun Obd2Screen(
                                     Text(row.value ?: "—", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                                 }
                                 Text(
-                                    "Состояние: $issueText · возраст: $ageText",
+                                    stringResource(R.string.obd_pid_state_age, issueText, ageText),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (row.issue == Obd2PidIssue.NO_VALID_RESPONSE ||
                                         row.issue == Obd2PidIssue.PID_DISABLED_FOR_SESSION
                                     ) colors.error else colors.onSurfaceVariant
                                 )
                                 Text(
-                                    "Потребитель: " + row.consumers.joinToString("; "),
+                                    stringResource(R.string.obd_consumer_label, row.consumers.joinToString("; ")),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -599,22 +594,22 @@ internal fun Obd2Screen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
-                        "Передача OBD-II в другие приложения",
+                        stringResource(R.string.obd_external_broadcast_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (externalBroadcastEnabled) colors.onPrimaryContainer else colors.onSurface
                     )
                     Text(
                         if (externalBroadcastEnabled) {
-                            "Включена. Доступные свежие PID отправляются через Android broadcast."
+                            stringResource(R.string.obd_broadcast_enabled)
                         } else {
-                            "Выключена по умолчанию. Включи её, чтобы разрешить другим приложениям получать свежие значения."
+                            stringResource(R.string.obd_broadcast_disabled)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (externalBroadcastEnabled) colors.onPrimaryContainer else colors.onSurfaceVariant
                     )
                     Text(
-                        "Формат: ${Obd2ExternalTelemetryBroadcast.ACTION_TELEMETRY}. Получатель должен подписаться на этот action (динамический exported BroadcastReceiver). Неподтверждённые нули и устаревшие поля не передаются; VIN и адрес адаптера не передаются.",
+                        stringResource(R.string.obd_broadcast_format, Obd2ExternalTelemetryBroadcast.ACTION_TELEMETRY),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (externalBroadcastEnabled) colors.onPrimaryContainer else colors.onSurfaceVariant
                     )
@@ -631,19 +626,19 @@ internal fun Obd2Screen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Shield, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Гарантии режима чтения", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.obd_read_only_guarantees), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "Сначала читаются битовые карты поддержки SAE J1979 (00/20/40/60/80/A0/C0), затем только объявленные ЭБУ стандартные PID 04, 05, 0B, 0C, 0D, 11 и 33. Если карта возможностей недоступна, приложение безопасно ограничивается проверкой скорости 0D. VIN запрашивается только после проверки поддержки Mode 09; произвольные команды не допускаются.",
+                    stringResource(R.string.obd_read_only_protocol_detail),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Скорость используется только как вспомогательный сигнал. Прогноз GPS ограничен 30 секундами и 300 м, требует достоверного GPS-курса, точности не хуже 100 м и скорости не старше 5 секунд. При ошибке или устаревании значение сразу исключается. В фоновом сервисе прогноз передаётся другим приложениям только при явно включённом mock-выходе, нормальном состоянии GNSS-фильтра и вне зон риска. ATAT1 / ATSP0 настраивают только адаптер; команд записи, кодирования, сброса ошибок и адаптаций нет.",
+                    stringResource(R.string.obd_read_only_behavior_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 Text(
-                    "Поддерживаются Bluetooth Classic SPP и BLE-кандидаты, найденные явным сканированием; совместимость BLE GATT зависит от схемы характеристик адаптера. USB пока не поддерживается. Три подряд завершённых, но некорректных ответа отключают только соответствующий PID до переподключения. Таймаут или потеря Bluetooth-соединения завершают текущую сессию, чтобы не использовать потенциально рассинхронизированный поток. Дополнительные параметры выводятся только на этом экране и не сохраняются в историю; для прогноза координат используется только свежая скорость 0D. Старые данные скорости очищаются, а выбранный GPS/радио источник продолжает работать независимо от OBD-II.",
+                    stringResource(R.string.obd_supported_adapters_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
