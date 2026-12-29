@@ -27,6 +27,7 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
@@ -1041,6 +1042,32 @@ class ClearGpsMapController {
     }
 
     private fun installLayers(style: Style) {
+        // Fade symbol placement during cluster split/merge; paint expressions below
+        // interpolate bubble size/opacity continuously as the camera zooms.
+        style.setTransition(TransitionOptions(220L, 0L, true))
+        val clusterPointCount = Expression.toNumber(Expression.get("point_count"))
+        val clusterBubbleRadius = Expression.interpolate(
+            Expression.linear(),
+            clusterPointCount,
+            Expression.stop(2, 15f),
+            Expression.stop(10, 17f),
+            Expression.stop(50, 21f),
+            Expression.stop(200, 26f)
+        )
+        val clusterBubbleOpacity = Expression.interpolate(
+            Expression.linear(),
+            Expression.zoom(),
+            Expression.stop(0, 0.98f),
+            Expression.stop(15.6, 0.98f),
+            Expression.stop(16, 0f)
+        )
+        val singlePointOpacity = Expression.interpolate(
+            Expression.linear(),
+            Expression.zoom(),
+            Expression.stop(0, 0.95f),
+            Expression.stop(16, 0.55f),
+            Expression.stop(16.25, 0.95f)
+        )
         accuracySource = GeoJsonSource(ACCURACY_SOURCE, emptyCollection())
         locationSource = GeoJsonSource(LOCATION_SOURCE, emptyCollection())
         vehicleLocationSource = GeoJsonSource(VEHICLE_LOCATION_SOURCE, emptyCollection())
@@ -1058,6 +1085,7 @@ class ClearGpsMapController {
         val auxiliaryPointSourceOptions = GeoJsonOptions()
             .withCluster(true)
             .withClusterMaxZoom(14)
+            .withMaxZoom(22)
             .withClusterRadius(48)
         observationPointsSource = GeoJsonSource(
             OBSERVATION_POINTS_SOURCE, emptyCollection(), auxiliaryPointSourceOptions
@@ -1066,6 +1094,7 @@ class ClearGpsMapController {
         val pointSourceOptions = GeoJsonOptions()
             .withCluster(true)
             .withClusterMaxZoom(14)
+            .withMaxZoom(22)
             .withClusterRadius(48)
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
@@ -1135,34 +1164,38 @@ class ClearGpsMapController {
         // independent clusters at the same coordinates, so later layers covered earlier ones.
         style.addLayer(CircleLayer(WIFI_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#16A34A"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleOpacity(singlePointOpacity)
         ).withFilter(Expression.all(
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "wifi")
         )))
         style.addLayer(CircleLayer(CELL_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#A855F7"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleOpacity(singlePointOpacity)
         ).withFilter(Expression.all(
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell")
         )))
         style.addLayer(CircleLayer(BLE_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#F59E0B"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleOpacity(singlePointOpacity)
         ).withFilter(Expression.all(
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "ble")
         )))
         style.addLayer(CircleLayer(RADIO_CLUSTERS_LAYER, RADIO_POINTS_SOURCE).withProperties(
-            PropertyFactory.circleRadius(17f), PropertyFactory.circleColor("#334155"),
+            PropertyFactory.circleRadius(clusterBubbleRadius), PropertyFactory.circleColor("#334155"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
-            PropertyFactory.circleOpacity(0.98f)
+            PropertyFactory.circleOpacity(clusterBubbleOpacity)
         ).withFilter(Expression.has("point_count")))
         style.addLayer(SymbolLayer(RADIO_CLUSTER_COUNT_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
             PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true)
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.textOpacity(clusterBubbleOpacity)
         ).withFilter(Expression.has("point_count")))
         style.addLayer(CircleLayer(OPENCELLID_LAYER, OPENCELLID_SOURCE).withProperties(
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#F97316"),
@@ -1210,7 +1243,7 @@ class ClearGpsMapController {
         style.addLayer(CircleLayer(CELL_SITES_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#2563EB"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
-            PropertyFactory.circleOpacity(0.98f)
+            PropertyFactory.circleOpacity(singlePointOpacity)
         ).withFilter(Expression.all(
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell_site")
@@ -1221,7 +1254,7 @@ class ClearGpsMapController {
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconAnchor("center"),
-            PropertyFactory.iconOpacity(1.0f)
+            PropertyFactory.iconOpacity(singlePointOpacity)
         ).withFilter(Expression.all(
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell_site")
