@@ -8889,10 +8889,10 @@ private fun SettingsScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (filteredSearchEntries.isEmpty()) stringResource(R.string.settings_search_no_results) else "Найдено: ${filteredSearchEntries.size}",
+                            if (filteredSearchEntries.isEmpty()) stringResource(R.string.settings_search_no_results) else stringResource(R.string.settings_search_count, filteredSearchEntries.size),
                             style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { settingsSearchQuery = "" }) { Text("Отмена") }
+                        TextButton(onClick = { settingsSearchQuery = "" }) { Text(stringResource(R.string.common_cancel)) }
                     }
                     Crossfade(targetState = filteredSearchEntries, animationSpec = tween(160), label = "settings-search-results") { results ->
                         if (results.isEmpty()) {
@@ -9522,7 +9522,7 @@ private fun SettingsScreen(
             }) { Text(stringResource(R.string.settings_choose_file)) }
         },
         dismissButton = {
-            TextButton(onClick = { showSettingsZoneBackupImportConfirm = false }) { Text("Отмена") }
+            TextButton(onClick = { showSettingsZoneBackupImportConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
