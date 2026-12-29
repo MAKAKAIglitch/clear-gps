@@ -1144,4 +1144,9 @@
     <string name="refinement_clear_log">Clear</string>
     <string name="refinement_log_detail">This shows what the service found, which points it refined, what it did not find, and why a request was skipped. Records are stored locally; radio identifiers and API keys are not included.</string>
     <string name="refinement_log_empty">No refinement events yet.</string>
+    <string name="notification_beacon_mock_not_started">BeaconDB mock position publishing did not start: enable BeaconDB and turn on Positioning + Mock GPS.</string>
+    <string name="service_mock_not_published_reason">Mock GPS was not published: %1$s</string>
+    <string name="service_mock_not_published_radio_error">Mock GPS was not published after the radio scan error: %1$s</string>
+    <string name="service_gps_provider_unavailable">GPS provider is unavailable on this device.</string>
+    <string name="service_gps_timing_rejected">The physical GPS estimate did not pass timing/statistical checks; the candidate was not published.</string>
 </resources>

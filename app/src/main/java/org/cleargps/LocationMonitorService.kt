@@ -1245,7 +1245,7 @@ class LocationMonitorService : Service(), LocationListener {
             ) != true) {
             prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
             val reason = mock?.lastError ?: getString(R.string.service_mock_dev_options)
-            saveServiceStatus("Mock GPS не опубликован: $reason")
+            saveServiceStatus(getString(R.string.service_mock_not_published_reason, reason))
             DiagnosticLogStore.log(this, "MOCK", "Не удалось восстановить недавнюю радиопозицию: $reason", "ERROR")
             return
         }
@@ -1667,7 +1667,7 @@ class LocationMonitorService : Service(), LocationListener {
                                 .putBoolean(KEY_HAS_OUTPUT, false).putString(KEY_SOURCE, "NONE")
                                 .remove(KEY_LAT).remove(KEY_LON).remove(KEY_ACCURACY).apply()
                             val reason = mock?.lastError ?: "Проверь выбор Clear GPS в настройках разработчика."
-                            saveServiceStatus("Mock GPS не опубликован после ошибки радио-сканирования: $reason")
+                            saveServiceStatus(getString(R.string.service_mock_not_published_radio_error, reason))
                             DiagnosticLogStore.log(this@LocationMonitorService, "MOCK", "Не удалось удержать mock-позицию после ошибки радио-сканирования: $reason", "ERROR")
                         }
                     } else {
@@ -2705,7 +2705,7 @@ class LocationMonitorService : Service(), LocationListener {
                         )
                         DiagnosticLogStore.log(
                             this, "FUSION",
-                            "Оценка физического GPS не прошла временные/статистические ограничения; кандидат не опубликован. " +
+                            getString(R.string.service_gps_timing_rejected) + " " +
                                 "update=${fusionUpdate.status}, reason=${fusionUpdate.rejectionReason ?: "none"}",
                             "WARN"
                         )
@@ -2865,7 +2865,7 @@ class LocationMonitorService : Service(), LocationListener {
         } catch (_: SecurityException) {
             saveServiceStatus(getString(R.string.service_gps_precise_permission))
         } catch (_: IllegalArgumentException) {
-            saveServiceStatus("GPS-провайдер недоступен на этом устройстве.")
+            saveServiceStatus(getString(R.string.service_gps_provider_unavailable))
         }
     }
 

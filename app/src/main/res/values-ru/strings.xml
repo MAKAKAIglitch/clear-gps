@@ -1144,4 +1144,9 @@
     <string name="refinement_clear_log">Очистить</string>
     <string name="refinement_log_detail">Здесь отображается, что сервис нашёл, какие точки уточнил, что не нашёл и почему запрос был пропущен. Записи хранятся локально; радиоидентификаторы и API-ключи в журнал не попадают.</string>
     <string name="refinement_log_empty">Пока нет событий уточнения.</string>
+    <string name="notification_beacon_mock_not_started">Публикация mock-позиции BeaconDB не запущена: включи BeaconDB и включи «Фикс» + Mock GPS.</string>
+    <string name="service_mock_not_published_reason">Mock GPS не опубликован: %1$s</string>
+    <string name="service_mock_not_published_radio_error">Mock GPS не опубликован после ошибки радиосканирования: %1$s</string>
+    <string name="service_gps_provider_unavailable">GPS-провайдер недоступен на этом устройстве.</string>
+    <string name="service_gps_timing_rejected">Оценка физического GPS не прошла временные/статистические ограничения; кандидат не опубликован.</string>
 </resources>
