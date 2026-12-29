@@ -3239,7 +3239,7 @@ fun ClearGpsApp(
             }
 
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                if (selectedTab != AppTab.HOME) {
+                if (selectedTab == AppTab.MAP) {
                 Column(
                     Modifier.fillMaxWidth()
                         .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 7.dp)
