@@ -415,7 +415,11 @@ class RadioGeolocationRepository(private val context: Context) {
             null
         }
         val localCellSiteDurationMillis = ((System.nanoTime() - localCellSiteStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
-        DiagnosticLogStore.log(context, "RADIO_DB", "Локальная база вышек: кандидатов-сот=" + localCellSiteIdentityCount + ", совпадений=" + localCellSiteMatchCount + ", оценка=" + (localCellSiteEstimate != null) + ", время=" + localCellSiteDurationMillis + " мс" + if (localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked && RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(preferredDatabaseEstimateAvailable, beaconCachedHasPreferredRadioData, primaryEstimateAlreadyUsesCells)) "" else "; поиск пропущен: приоритетная Wi-Fi/BLE-оценка уже доступна, сотовый источник учтён или условия не выполнены")
+        DiagnosticLogStore.log(context, "RADIO_DB", "Локальная база вышек: кандидатов-сот=" + localCellSiteIdentityCount + ", совпадений=" + localCellSiteMatchCount + ", оценка=" + (localCellSiteEstimate != null) + ", время=" + localCellSiteDurationMillis + " мс" + if (localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked && RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
+                preferredDatabaseEstimateAvailable,
+                beaconCachedHasPreferredRadioData || snapshot.wifiRttEstimate != null,
+                primaryEstimateAlreadyUsesCells
+            )) "" else "; поиск пропущен: приоритетная Wi-Fi/BLE-оценка уже доступна, сотовый источник учтён или условия не выполнены")
 
         // OpenCellID and the local site catalogue may describe the same physical towers.
         // Select one catalogue estimate instead of double-counting correlated cell evidence.
