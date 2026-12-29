@@ -1,6 +1,6 @@
 # Localization architecture
 
-Clear GPS currently ships Russian and English. The implementation must remain ready for additional languages without changing application logic.
+Clear GPS ships English and Russian, and the per-app locale selector supports Finnish (`fi`), Lithuanian (`lt`), Latvian (`lv`), Romanian (`ro`), Ukrainian (`uk`), Belarusian (`be`), Polish (`pl`), Estonian (`et`) and Kazakh (`kk`). Moldova and Romania share the Romanian catalogue (`ro`). The implementation remains resource-driven; adding a language does not require language-specific UI or domain branches.
 
 ## Source of truth
 
@@ -9,6 +9,13 @@ Clear GPS currently ships Russian and English. The implementation must remain re
 - `app/src/main/res/values-ru/strings.xml` contains Russian translations.
 - Add future languages as Android resource qualifiers (for example, `values-de/strings.xml`). Do not add language-specific branches to UI or domain code.
 - Keep the existing Android per-app locale mechanism (`AppCompatDelegate.setApplicationLocales`) as the single language-selection path. Empty locale list means follow the system.
+
+## Supported locales and translation status
+
+- Locale tags are listed in `app/src/main/res/xml/locale_config.xml` and in the settings selector.
+- The first translation pass covers the application entry points, navigation, settings/map labels, GNSS recording and satellite controls, risk-feedback actions, and vehicle-location labels.
+- Each new locale mirrors the complete Android string catalogue (including the nine language-name resources) so resource keys and format signatures remain stable. Extended diagnostic, database, radio-refinement, OBD-II and some service messages still use English wording until their translations are reviewed. This is an initial rollout, not a claim of complete app-wide translation.
+- Language names are endonyms (for example, `Suomi`, `Lietuvių`, `Română`) so users can identify them regardless of the currently selected app language.
 
 ## Resource naming
 

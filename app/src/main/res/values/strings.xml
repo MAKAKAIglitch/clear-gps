@@ -30,6 +30,15 @@
     <string name="language_system_default">System default</string>
     <string name="language_russian">Русский</string>
     <string name="language_english">English</string>
+    <string name="language_finnish">Suomi</string>
+    <string name="language_lithuanian">Lietuvių</string>
+    <string name="language_latvian">Latviešu</string>
+    <string name="language_romanian">Română</string>
+    <string name="language_ukrainian">Українська</string>
+    <string name="language_belarusian">Беларуская</string>
+    <string name="language_polish">Polski</string>
+    <string name="language_estonian">Eesti</string>
+    <string name="language_kazakh">Қазақша</string>
     <string name="nav_home">Home</string>
     <string name="nav_map">Map</string>
     <string name="nav_database">Database</string>

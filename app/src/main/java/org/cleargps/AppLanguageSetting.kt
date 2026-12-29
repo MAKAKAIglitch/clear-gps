@@ -20,13 +20,41 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 
+private val appLanguageOptions = listOf(
+    "" to R.string.language_system_default,
+    "en" to R.string.language_english,
+    "ru" to R.string.language_russian,
+    "fi" to R.string.language_finnish,
+    "lt" to R.string.language_lithuanian,
+    "lv" to R.string.language_latvian,
+    "ro" to R.string.language_romanian,
+    "uk" to R.string.language_ukrainian,
+    "be" to R.string.language_belarusian,
+    "pl" to R.string.language_polish,
+    "et" to R.string.language_estonian,
+    "kk" to R.string.language_kazakh
+)
+
 @Composable
 internal fun AppLanguageSetting() {
-    val localeTags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    val languageCode = localeTags.substringBefore(',').substringBefore('-').lowercase()
+    val languageCode = AppCompatDelegate.getApplicationLocales()
+        .toLanguageTags()
+        .substringBefore(',')
+        .substringBefore('-')
+        .lowercase()
     val selectedLanguage = when (languageCode) {
         "" -> R.string.language_system_default
+        "en" -> R.string.language_english
         "ru" -> R.string.language_russian
+        "fi" -> R.string.language_finnish
+        "lt" -> R.string.language_lithuanian
+        "lv" -> R.string.language_latvian
+        "ro" -> R.string.language_romanian
+        "uk" -> R.string.language_ukrainian
+        "be" -> R.string.language_belarusian
+        "pl" -> R.string.language_polish
+        "et" -> R.string.language_estonian
+        "kk" -> R.string.language_kazakh
         else -> R.string.language_english
     }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -55,27 +83,20 @@ internal fun AppLanguageSetting() {
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.language_system_default)) },
-                    onClick = {
-                        menuExpanded = false
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.language_russian)) },
-                    onClick = {
-                        menuExpanded = false
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ru"))
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.language_english)) },
-                    onClick = {
-                        menuExpanded = false
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
-                    }
-                )
+                appLanguageOptions.forEach { (tag, labelResource) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(labelResource)) },
+                        onClick = {
+                            menuExpanded = false
+                            val locales = if (tag.isEmpty()) {
+                                LocaleListCompat.getEmptyLocaleList()
+                            } else {
+                                LocaleListCompat.forLanguageTags(tag)
+                            }
+                            AppCompatDelegate.setApplicationLocales(locales)
+                        }
+                    )
+                }
             }
         }
     }
