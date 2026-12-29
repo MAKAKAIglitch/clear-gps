@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -542,7 +542,7 @@ internal fun Obd2Screen(
                             nowEpochMillis = System.currentTimeMillis(),
                             nowElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                         ).forEachIndexed { index, row ->
-                            if (index > 0) Divider(color = colors.outlineVariant)
+                            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
                             val issueText = when (row.issue) {
                                 Obd2PidIssue.PID_UNSUPPORTED -> "не поддерживается ЭБУ"
                                 Obd2PidIssue.NO_VALID_RESPONSE -> "нет корректного ответа"
