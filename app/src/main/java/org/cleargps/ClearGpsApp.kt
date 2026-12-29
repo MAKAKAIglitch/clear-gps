@@ -7010,7 +7010,7 @@ private fun DatabaseScreen(
                     }) { Text(stringResource(R.string.database_delete_day)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDeleteSourceDay = null }) { Text("Отмена") }
+                    TextButton(onClick = { pendingDeleteSourceDay = null }) { Text(stringResource(R.string.common_cancel)) }
                 }
             )
         }
@@ -7067,7 +7067,7 @@ private fun DatabaseScreen(
                         }) { Text(stringResource(R.string.database_delete_day)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingPassiveSourceDeletion = null }) { Text("Отмена") }
+                        TextButton(onClick = { pendingPassiveSourceDeletion = null }) { Text(stringResource(R.string.common_cancel)) }
                     }
                 )
             }
@@ -7132,7 +7132,7 @@ private fun DatabaseScreen(
                         pointFilterDialogExpanded = false
                         onMinimumSightings(1)
                     }) { Text(stringResource(R.string.database_reset)) }
-                    TextButton(onClick = { pointFilterDialogExpanded = false }) { Text("Отмена") }
+                    TextButton(onClick = { pointFilterDialogExpanded = false }) { Text(stringResource(R.string.common_cancel)) }
                 }
             }
         )
@@ -7822,7 +7822,7 @@ private fun PointEditDialog(
                         longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0)) error = stringResource(R.string.point_edit_range_error)
                 else if (acc != null && (!acc.isFinite() || acc <= 0.0)) error = stringResource(R.string.point_edit_accuracy_error)
                 else onSave(label, ssid, notes, latitude, longitude, acc)
-            }) { Text("Сохранить") }
+            }) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
@@ -7955,7 +7955,7 @@ private fun RadioPointDetailsSheet(
     val colors = MaterialTheme.colorScheme
     val kind = when (point.type) {
         "wifi" -> "Wi‑Fi"
-        "cell" -> "Сотовая вышка"
+        "cell" -> stringResource(R.string.radio_point_cell_tower)
         else -> "Bluetooth LE"
     }
     val pointIcon = when (point.type) {
@@ -8033,7 +8033,7 @@ private fun RadioPointDetailsSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "$kind · ${point.sightings} записанных наблюдений",
+                        stringResource(R.string.radio_point_sightings, point.sightings).let { "$kind · $it" },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
