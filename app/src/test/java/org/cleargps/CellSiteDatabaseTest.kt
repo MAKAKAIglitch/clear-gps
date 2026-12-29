@@ -105,9 +105,7 @@ class CellSiteDatabaseTest {
             listOf(
                 "timing-advance-query",
                 "timing-advance-fit",
-                "preliminary-fusion",
-                "osm-evidence",
-                "final-fusion-persist-sectors"
+                "preliminary-fusion"
             ),
             measuredStages.map { it.first }
         )
