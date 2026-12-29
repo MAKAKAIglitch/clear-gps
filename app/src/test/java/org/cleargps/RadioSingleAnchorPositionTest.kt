@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,5 +38,31 @@ class RadioSingleAnchorPositionTest {
         assertEquals(1, estimate.matchedCount)
         assertTrue("Single-anchor uncertainty must remain conservative", estimate.accuracyMeters >= 300.0)
         assertEquals(setOf("wifi"), estimate.matchedRadioTypes)
+    }
+
+    @Test
+    fun ordinaryBleObservationIsNotAcceptedAsTransmitterAnchor() {
+        val now = 1_000_000L
+        val signal = RadioSignal(type = "ble", identifier = "ibeacon:portable", rssi = -42)
+        val point = RadioPointRecord(
+            id = 2L,
+            type = "ble",
+            identifier = signal.identifier,
+            label = "",
+            ssid = "",
+            notes = "",
+            latitude = 60.1699,
+            longitude = 24.9384,
+            accuracyMeters = 5.0,
+            rssi = -42,
+            peakRssi = -42,
+            frequency = 0,
+            firstSeen = now - 1_000L,
+            lastSeen = now - 1_000L,
+            sightings = 4,
+            positionSource = "user-confirmed"
+        )
+
+        assertNull(estimateRadioAnchorPosition(listOf(signal to point), now))
     }
 }
