@@ -7405,10 +7405,10 @@ private fun OpenCellIdDatabaseContent(
     Column(modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("OpenCellID · примерные координаты сотовых ячеек",
+                Text(stringResource(R.string.opencellid_title),
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Здесь показан отдельный каталог примерных координат сотовых ячеек, а не список BLE/Wi-Fi-точек карты. Read-only поиск выполняется по текущим GSM/UMTS/LTE/NR ячейкам Android. OpenCellID возвращает расчётное положение ячейки по наблюдениям сообщества; оно может отличаться от физического места антенны и не является координатой телефона. Wi-Fi/BSSID, BLE, GPS-координаты и история сюда не отправляются.",
+                    stringResource(R.string.opencellid_description),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
             }
@@ -7417,8 +7417,8 @@ private fun OpenCellIdDatabaseContent(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Разрешить ручные запросы", fontWeight = FontWeight.SemiBold)
-                        Text("Сетевой вызов выполняется только после нажатия кнопки ниже.",
+                        Text(stringResource(R.string.opencellid_manual_requests), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.opencellid_manual_detail),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                     Switch(checked = enabled, onCheckedChange = onEnabled, enabled = !loading)
@@ -7428,13 +7428,13 @@ private fun OpenCellIdDatabaseContent(
                     onValueChange = onKeyInput,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Личный API-ключ OpenCellID") },
-                    placeholder = { Text(if (keyConfigured) "Ключ сохранён; введи новый для замены" else "Вставь ключ из своего аккаунта") },
+                    label = { Text(stringResource(R.string.opencellid_key_label)) },
+                    placeholder = { Text(if (keyConfigured) stringResource(R.string.opencellid_key_saved_placeholder) else stringResource(R.string.opencellid_key_placeholder)) },
                     visualTransformation = PasswordVisualTransformation()
                 )
                 Text(
-                    if (keyConfigured) "Ключ хранится в зашифрованном виде через Android Keystore."
-                    else "Ключ ещё не сохранён. Получи его в аккаунте OpenCellID.",
+                    if (keyConfigured) stringResource(R.string.opencellid_key_encrypted)
+                    else stringResource(R.string.opencellid_key_missing),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -7442,9 +7442,9 @@ private fun OpenCellIdDatabaseContent(
                         onClick = onSaveKey,
                         enabled = keyInput.isNotBlank() && !loading,
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
-                    ) { Text(if (keyConfigured) "Заменить ключ" else "Сохранить ключ") }
+                    ) { Text(if (keyConfigured) stringResource(R.string.opencellid_replace_key) else stringResource(R.string.opencellid_save_key)) }
                     TextButton(onClick = onForgetKey, enabled = keyConfigured && !loading) {
-                        Text("Удалить ключ")
+                        Text(stringResource(R.string.opencellid_delete_key))
                     }
                 }
             }
@@ -7456,30 +7456,30 @@ private fun OpenCellIdDatabaseContent(
         ) {
             Icon(Icons.Outlined.Refresh, null)
             Spacer(Modifier.width(7.dp))
-            Text(if (loading) "Запрашиваю OpenCellID…" else "Найти координаты текущих сот")
+            Text(if (loading) stringResource(R.string.opencellid_loading) else stringResource(R.string.opencellid_find_current))
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(message, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainer) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "Экономия запросов: ${usage.requestsUsed}/${OpenCellIdUsageBudget.DAILY_APP_BUDGET} попыток Clear GPS за UTC-день; осталось ${usage.requestsRemaining}.",
+                    stringResource(R.string.opencellid_usage, usage.requestsUsed, OpenCellIdUsageBudget.DAILY_APP_BUDGET, usage.requestsRemaining),
                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Не более ${OpenCellIdLookupPolicy.MAX_LOOKUPS_PER_ACTION} новых ячеек за пакет; пауза между пакетами — 15 минут. Найденные ячейки кэшируются 30 дней, отсутствующие — 7 дней.",
+                    stringResource(R.string.opencellid_batch_limit, OpenCellIdLookupPolicy.MAX_LOOKUPS_PER_ACTION, 15),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
                 if (usage.serverLimitReached) {
                     Text(
-                        "OpenCellID сообщил об исчерпании серверной квоты. Clear GPS выдержит паузу до следующей UTC-даты; фактический сброс задаёт сервис.",
+                        stringResource(R.string.opencellid_server_quota),
                         style = MaterialTheme.typography.labelSmall, color = colors.error
                     )
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Найдено в кэше: ${records.size}", fontWeight = FontWeight.SemiBold,
+            Text(stringResource(R.string.opencellid_cached_count, records.size), fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencellid.org")))
@@ -7487,7 +7487,7 @@ private fun OpenCellIdDatabaseContent(
         }
         if (records.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainer) {
-                Text("Пока нет найденных вышек. Ответы «не найдено» тоже кэшируются, чтобы не расходовать квоту повторно.",
+                Text(stringResource(R.string.opencellid_empty),
                     Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         } else {
@@ -7498,18 +7498,17 @@ private fun OpenCellIdDatabaseContent(
                 items(records, key = { it.key.toString() }) { cell ->
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
                         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${cell.key.radio} · MCC ${cell.key.mcc} / MNC ${cell.key.mnc}",
+                            Text(stringResource(R.string.opencellid_cell_identity, cell.key.radio, cell.key.mcc, cell.key.mnc),
                                 fontWeight = FontWeight.SemiBold)
-                            Text("LAC/TAC ${cell.key.area} · Cell ID ${cell.key.cellId}",
+                            Text(stringResource(R.string.opencellid_cell_area, cell.key.area, cell.key.cellId),
                                 style = MaterialTheme.typography.bodySmall)
                             Text(String.format(Locale.US, "%.4f, %.4f", cell.latitude, cell.longitude),
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Радиус: " + (cell.rangeMeters?.let { "≈${it} м" } ?: "не указан") +
-                                    " · измерений в базе: ${cell.samples}",
+                                (cell.rangeMeters?.let { stringResource(R.string.opencellid_range, it) } ?: stringResource(R.string.opencellid_range_missing)) + stringResource(R.string.opencellid_samples, cell.samples),
                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                             )
-                            Text("Проверено: " + dateTime(cell.checkedAtMillis),
+                            Text(stringResource(R.string.opencellid_checked, dateTime(cell.checkedAtMillis)),
                                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
                     }
@@ -7525,10 +7524,10 @@ private fun OpenCellIdDatabaseContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://creativecommons.org/licenses/by-sa/4.0/")))
-            }) { Text("Лицензия CC BY-SA 4.0") }
+            }) { Text(stringResource(R.string.opencellid_license)) }
             TextButton(onClick = {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.opencellid.org/docs/attribution")))
-            }) { Text("Условия атрибуции") }
+            }) { Text(stringResource(R.string.opencellid_attribution_terms)) }
         }
     }
 }
@@ -7548,10 +7547,10 @@ private fun BeaconDbDatabaseContent(
     Column(modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("BeaconDB · оценка положения", fontWeight = FontWeight.SemiBold,
+                Text(stringResource(R.string.beacondb_title), fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Здесь показывается одна оценка координат для текущего радиоснимка, а не список отдельных Wi-Fi/BLE-точек или копия базы BeaconDB. Ручной запрос оценивает положение по видимым Wi-Fi BSSID, стабильным BLE-маякам и поддерживаемым сотовым ячейкам. SSID, имена Bluetooth и рекламные payload не отправляются; локальная SQLite-база не меняется.",
+                    stringResource(R.string.beacondb_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
@@ -7560,9 +7559,9 @@ private fun BeaconDbDatabaseContent(
         if (!enabled) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Сетевые запросы выключены", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.beacondb_disabled_title), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Пока выключено, Clear GPS ничего не отправляет в BeaconDB. Чтобы выполнить поиск, явно разреши запросы по Wi-Fi/BLE/сотам в настройках.",
+                        stringResource(R.string.beacondb_disabled_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -7570,7 +7569,7 @@ private fun BeaconDbDatabaseContent(
                         shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.Settings, null)
                         Spacer(Modifier.width(7.dp))
-                        Text("Настройки BeaconDB")
+                        Text(stringResource(R.string.beacondb_settings))
                     }
                 }
             }
@@ -7583,7 +7582,7 @@ private fun BeaconDbDatabaseContent(
             ) {
                 Icon(Icons.Outlined.Refresh, null)
                 Spacer(Modifier.width(7.dp))
-                Text(if (loading) "Запрашиваю BeaconDB…" else "Оценить положение по Wi-Fi, Bluetooth и сотам")
+                Text(if (loading) stringResource(R.string.beacondb_loading) else stringResource(R.string.beacondb_lookup))
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(
@@ -7595,7 +7594,7 @@ private fun BeaconDbDatabaseContent(
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            if (result.success) "Оценка BeaconDB" else "Результат запроса",
+                            if (result.success) stringResource(R.string.beacondb_result_success) else stringResource(R.string.beacondb_result_other),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleSmall
                         )
@@ -7607,18 +7606,18 @@ private fun BeaconDbDatabaseContent(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "Ориентировочная погрешность: ±" + coordinate.accuracyMeters.toInt() + " м",
+                                stringResource(R.string.beacondb_accuracy, coordinate.accuracyMeters.toInt()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
                             if (result.fromCache) {
                                 val cacheAge = if (result.cacheAgeMillis < 1_000L) {
-                                    "менее 1 с"
+                                    stringResource(R.string.beacondb_cache_age_under1)
                                 } else {
-                                    (result.cacheAgeMillis / 1_000L).toString() + " с"
+                                    stringResource(R.string.beacondb_cache_age_seconds, result.cacheAgeMillis / 1_000L)
                                 }
                                 Text(
-                                    "Временный кэш · возраст при повторном поиске: " + cacheAge + ".",
+                                    stringResource(R.string.beacondb_cache_age, cacheAge),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -7631,7 +7630,7 @@ private fun BeaconDbDatabaseContent(
                             ) {
                                 Icon(Icons.Outlined.GpsFixed, null)
                                 Spacer(Modifier.width(7.dp))
-                                Text("Передать эту оценку в Mock GPS на 2 минуты")
+                                Text(stringResource(R.string.beacondb_publish_mock))
                             }
                             Text(
                                 "Это отдельное действие: приложения получат mock-координату через GPS и Network. " +
@@ -7640,20 +7639,16 @@ private fun BeaconDbDatabaseContent(
                                 color = colors.onSurfaceVariant
                             )
                         } else {
-                            Text("Координаты не получены.", style = MaterialTheme.typography.bodySmall,
+                            Text(stringResource(R.string.beacondb_no_coordinates), style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant)
                         }
                         Text(
-                            "В запросе: Wi-Fi " + result.wifiAccessPoints.size +
-                                " · BLE " + result.bluetoothBeacons.size +
-                                " · соты " + result.cells.size +
-                                if (result.unsupportedCellCount > 0) " · неподдерживаемых ячеек пропущено: " +
-                                    result.unsupportedCellCount else "",
+                            stringResource(R.string.beacondb_request_counts, result.wifiAccessPoints.size, result.bluetoothBeacons.size, result.cells.size, if (result.unsupportedCellCount > 0) stringResource(R.string.beacondb_unsupported_cells, result.unsupportedCellCount) else ""),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.onSurfaceVariant
                         )
                         if (result.queriedAtMillis > 0L) {
-                            Text("Время запроса: " + dateTime(result.queriedAtMillis),
+                            Text(stringResource(R.string.beacondb_request_time, dateTime(result.queriedAtMillis)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant)
                         }
@@ -7662,16 +7657,16 @@ private fun BeaconDbDatabaseContent(
                 if (result.cells.isNotEmpty() || result.wifiAccessPoints.isNotEmpty() ||
                     result.bluetoothBeacons.isNotEmpty()
                 ) {
-                    Text("Радиосигналы, включённые в запрос",
+                    Text(stringResource(R.string.beacondb_radio_heading),
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Это временный снимок Android для запроса, а не выгрузка каталога BeaconDB. SSID и имена Bluetooth не отправляются.",
+                    Text(stringResource(R.string.beacondb_radio_detail),
                         style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (result.wifiAccessPoints.isNotEmpty()) {
-                            item { Text("Wi-Fi · ${result.wifiAccessPoints.size}", style = MaterialTheme.typography.labelLarge, color = colors.primary) }
+                            item { Text(stringResource(R.string.beacondb_wifi_heading, result.wifiAccessPoints.size), style = MaterialTheme.typography.labelLarge, color = colors.primary) }
                             items(result.wifiAccessPoints, key = { "wifi:" + it.identifier }) { point ->
                                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), color = colors.surfaceContainerHigh) {
                                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -7680,17 +7675,17 @@ private fun BeaconDbDatabaseContent(
                                         Column(Modifier.weight(1f)) {
                                             Text(point.macAddress, fontWeight = FontWeight.SemiBold)
                                             Text((point.frequencyMhz?.let { "${it} MHz · " } ?: "") +
-                                                (point.ageMillis?.let { "возраст ${it / 1_000} с" } ?: "возраст неизвестен"),
+                                                (point.ageMillis?.let { "возраст ${it / 1_000} с" } ?: stringResource(R.string.beacondb_signal_age_unknown)),
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                         }
-                                        Text(point.signalStrength.toString() + " dBm",
+                                        Text(stringResource(R.string.beacondb_signal_strength, point.signalStrength),
                                             style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                                     }
                                 }
                             }
                         }
                         if (result.bluetoothBeacons.isNotEmpty()) {
-                            item { Text("Стабильные BLE-маяки · ${result.bluetoothBeacons.size}", style = MaterialTheme.typography.labelLarge, color = colors.primary) }
+                            item { Text(stringResource(R.string.beacondb_ble_heading, result.bluetoothBeacons.size), style = MaterialTheme.typography.labelLarge, color = colors.primary) }
                             items(result.bluetoothBeacons, key = { "ble:" + it.identifier }) { beacon ->
                                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), color = colors.surfaceContainerHigh) {
                                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -7698,26 +7693,26 @@ private fun BeaconDbDatabaseContent(
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(beacon.macAddress, fontWeight = FontWeight.SemiBold)
-                                            Text(beacon.ageMillis?.let { "возраст ${it / 1_000} с" } ?: "возраст неизвестен",
+                                            Text(beacon.ageMillis?.let { "возраст ${it / 1_000} с" } ?: stringResource(R.string.beacondb_signal_age_unknown),
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                         }
-                                        Text(beacon.signalStrength.toString() + " dBm",
+                                        Text(stringResource(R.string.beacondb_signal_strength, beacon.signalStrength),
                                             style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                                     }
                                 }
                             }
                         }
                         if (result.cells.isNotEmpty()) {
-                            item { Text("Сотовые ячейки · ${result.cells.size}", style = MaterialTheme.typography.labelLarge, color = colors.primary) }
+                            item { Text(stringResource(R.string.beacondb_cells_heading, result.cells.size), style = MaterialTheme.typography.labelLarge, color = colors.primary) }
                             items(result.cells, key = { "cell:" + it.identifier }) { cell ->
                                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), color = colors.surfaceContainerHigh) {
                                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.SignalCellularAlt, null, tint = colors.primary)
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(cell.radioType.uppercase() + " · " + cell.mobileCountryCode + "/" + cell.mobileNetworkCode,
+                                            Text(stringResource(R.string.beacondb_cell_identity, cell.radioType.uppercase(), cell.mobileCountryCode, cell.mobileNetworkCode),
                                                 fontWeight = FontWeight.SemiBold)
-                                            Text("Зона " + cell.locationAreaCode + " · ID соты " + cell.cellId,
+                                            Text(stringResource(R.string.beacondb_cell_area, cell.locationAreaCode, cell.cellId),
                                                 style = MaterialTheme.typography.bodySmall)
                                         }
                                         Text(cell.signalStrength.toString() + " dBm",
