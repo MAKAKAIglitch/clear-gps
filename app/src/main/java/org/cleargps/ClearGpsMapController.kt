@@ -1596,14 +1596,8 @@ class ClearGpsMapController {
         beaconDbSource?.setGeoJson(
             beaconPoint?.let { pointCollection(it) } ?: emptyCollection()
         )
-        val cellFeatures = if (layerVisibility.showOpenCellIdCells) {
-            openCellIdCoordinates.map { coordinate ->
-                Feature.fromGeometry(Point.fromLngLat(coordinate.longitude, coordinate.latitude))
-            }
-        } else emptyList()
-        openCellIdSource?.setGeoJson(
-            FeatureCollection.fromFeatures(cellFeatures.toTypedArray())
-        )
+        // Historic OpenCellID coordinates are retained in SQLite but are not rendered.
+        openCellIdSource?.setGeoJson(emptyCollection())
         map?.triggerRepaint()
     }
 
