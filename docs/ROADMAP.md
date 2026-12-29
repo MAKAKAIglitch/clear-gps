@@ -7,7 +7,7 @@ This roadmap describes planned work on the `dev` branch. An item is complete onl
 The following building blocks already exist, but they do not yet provide the full navigation pipeline described below:
 
 - Local SQLite radio data for Wi-Fi, cellular and BLE, with source provenance, timestamps, trust weights and retention controls.
-- Local radio positioning and separate, consent-gated BeaconDB / OpenCellID lookups.
+- Local radio positioning and separate, consent-gated BeaconDB lookups (including supported cellular identities).
 - A timestamped 2D constant-velocity Kalman foundation for absolute GNSS and RADIO measurements, including outlier rejection and bounded timeline replay.
 - An IMU reader for `TYPE_LINEAR_ACCELERATION` and `TYPE_ROTATION_VECTOR`, sampled at about 10 Hz while monitoring is active. Its current correction is short-lived (up to 2 seconds, with a 15 m correction cap); it is not continuous inertial navigation.
 - Motion-aware radio scheduling and battery profiles, while full radio snapshots are currently more conservative than the desired high-cadence collector.
@@ -85,7 +85,7 @@ Use [NeoStumbler](https://github.com/mjaakko/NeoStumbler) as a behavior/referenc
 - [ ] Allow incremental correction when one source updates; do not wait for every radio technology to return a result.
 - [ ] Preserve hard GNSS trust gates, risk-zone policy, source enablement switches and the rule that no valid anchor means no falsely precise global coordinate.
 - [ ] Add optional Wi-Fi RTT ranging when the device and access points support it; keep ranging evidence distinct from ordinary RSSI positioning and verify actual device support.
-- [ ] Keep BeaconDB/OpenCellID as separate, consent-gated, bounded external estimates. They may help re-anchor the current estimate, but must not be silently persisted as locally measured fingerprints.
+- [ ] Keep BeaconDB as a separate, consent-gated, bounded external estimate. It may help re-anchor the handset position, but must not be persisted as a tower coordinate or locally measured fingerprint.
 - [ ] Test recovery from drift after 10, 30, 60 and 120 seconds without an absolute fix, with and without new radio observations.
 
 ## R6 — Optional road / path map matching
