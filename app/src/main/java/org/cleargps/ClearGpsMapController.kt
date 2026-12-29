@@ -594,8 +594,8 @@ class ClearGpsMapController {
     fun updateInertialTrail(coordinates: List<MapCoordinate>) {
         val normalized = coordinates.asSequence()
             .filter(::isValidCoordinate)
-            .takeLast(MAX_INERTIAL_TRAIL_POINTS)
             .toList()
+            .takeLast(MAX_INERTIAL_TRAIL_POINTS)
         if (normalized == inertialTrailCoordinates) return
         inertialTrailCoordinates = normalized
         renderInertialTrail()
