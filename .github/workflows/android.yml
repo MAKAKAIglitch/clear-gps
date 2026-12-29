@@ -32,6 +32,38 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Use the same Android debug certificate as the Windows build.
+      # The private keystore is supplied through a GitHub Actions secret.
+      - name: Restore shared Android debug keystore
+        shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEBUG_KEYSTORE_BASE64" ]]; then
+            echo "::error::Missing repository secret ANDROID_DEBUG_KEYSTORE_BASE64. Add the Base64 contents of the local %USERPROFILE%\\.android\\debug.keystore."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.android"
+          keystore_tmp="$RUNNER_TEMP/clear-gps-debug.keystore"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore_tmp"
+
+          keytool -list -keystore "$keystore_tmp" -storepass android -alias AndroidDebugKey >/dev/null
+          actual_sha256="$(keytool -list -v -keystore "$keystore_tmp" -storepass android -alias AndroidDebugKey | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d '\\r')"
+          expected_sha256='B9:D0:A4:44:93:F1:4D:48:C5:2E:37:70:3D:AE:E0:0F:88:32:0E:50:7D:84:E5:13:C0:79:0C:0B:37:F0:6D:8C'
+
+          if [[ "$actual_sha256" != "$expected_sha256" ]]; then
+            echo "::error::The supplied keystore does not match the Windows debug signing certificate."
+            echo "Expected SHA-256: $expected_sha256"
+            echo "Actual SHA-256:   $actual_sha256"
+            exit 1
+          fi
+
+          install -m 600 "$keystore_tmp" "$HOME/.android/debug.keystore"
+          rm -f "$keystore_tmp"
+          echo "Shared Android debug signing certificate verified: $actual_sha256"
+
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
