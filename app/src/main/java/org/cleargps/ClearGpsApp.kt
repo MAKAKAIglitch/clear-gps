@@ -73,8 +73,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditLocationAlt
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -5515,9 +5515,9 @@ private fun MapStyleBottomSheet(
                     color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(icon, contentDescription = null,
                             tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
@@ -5526,56 +5526,54 @@ private fun MapStyleBottomSheet(
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (selected) colors.onSecondaryContainer else colors.onSurface
+                            color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+                            maxLines = 1
                         )
-                        if (selected) Icon(
-                            Icons.Outlined.CheckCircle,
-                            contentDescription = stringResource(R.string.settings_map_selected),
-                            tint = colors.onSecondaryContainer
-                        )
-                    }
-                }
-            }
-
-            if (mapSource == MapSourceMode.ONLINE) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.map_theme_openfreemap), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Surface(
-                        modifier = Modifier.width(112.dp).align(Alignment.CenterHorizontally),
-                        shape = CircleShape,
-                        color = colors.surfaceContainer
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(4.dp)) {
+                        if (source == MapSourceMode.ONLINE) {
                             Surface(
-                                modifier = Modifier.weight(1f).height(42.dp).clip(CircleShape)
-                                    .clickable(role = Role.RadioButton) { onMapTheme(false) },
+                                modifier = Modifier.width(88.dp),
                                 shape = CircleShape,
-                                color = if (!mapIsDark) colors.secondaryContainer else Color.Transparent
+                                color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Outlined.LightMode,
-                                        contentDescription = stringResource(R.string.settings_map_light),
-                                        modifier = Modifier.size(21.dp),
-                                        tint = if (!mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
-                                    )
+                                Row(Modifier.fillMaxWidth().padding(3.dp)) {
+                                    Surface(
+                                        modifier = Modifier.weight(1f).height(36.dp).clip(CircleShape)
+                                            .clickable(role = Role.RadioButton) { onMapTheme(false) },
+                                        shape = CircleShape,
+                                        color = if (!mapIsDark) colors.primaryContainer else Color.Transparent
+                                    ) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Rounded.LightMode,
+                                                contentDescription = stringResource(R.string.settings_map_light),
+                                                modifier = Modifier.size(19.dp),
+                                                tint = if (!mapIsDark) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        modifier = Modifier.weight(1f).height(36.dp).clip(CircleShape)
+                                            .clickable(role = Role.RadioButton) { onMapTheme(true) },
+                                        shape = CircleShape,
+                                        color = if (mapIsDark) colors.primaryContainer else Color.Transparent
+                                    ) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Rounded.DarkMode,
+                                                contentDescription = stringResource(R.string.settings_map_dark),
+                                                modifier = Modifier.size(19.dp),
+                                                tint = if (mapIsDark) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            Surface(
-                                modifier = Modifier.weight(1f).height(42.dp).clip(CircleShape)
-                                    .clickable(role = Role.RadioButton) { onMapTheme(true) },
-                                shape = CircleShape,
-                                color = if (mapIsDark) colors.secondaryContainer else Color.Transparent
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Outlined.DarkMode,
-                                        contentDescription = stringResource(R.string.settings_map_dark),
-                                        modifier = Modifier.size(21.dp),
-                                        tint = if (mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
-                                    )
-                                }
-                            }
+                        } else if (selected) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = stringResource(R.string.settings_map_selected),
+                                tint = colors.onSecondaryContainer
+                            )
                         }
                     }
                 }
