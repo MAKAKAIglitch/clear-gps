@@ -3145,9 +3145,11 @@ fun ClearGpsApp(
         ) {
             if (selectedTab != AppTab.MAP && selectedTab != AppTab.HOME) {
                 Box(
-                    Modifier.align(Alignment.BottomCenter)
+                    Modifier.align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(75.dp)
+                        .height(
+                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 75.dp
+                        )
                         .background(Color.Black)
                 )
             }
@@ -3318,7 +3320,7 @@ fun ClearGpsApp(
                     visible = selectedTab != AppTab.MAP,
                     modifier = Modifier.fillMaxWidth().padding(
                         top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                            if (selectedTab == AppTab.HOME) 0.dp else 8.dp
+                            if (selectedTab == AppTab.HOME) 0.dp else 75.dp
                     ),
                     enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(190)) +
                         fadeIn(animationSpec = tween(140)),
