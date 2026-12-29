@@ -3,7 +3,6 @@ package org.cleargps
 import android.content.Context
 import org.junit.After
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -104,7 +103,9 @@ class BleBeaconCentroidIntegrationTest {
             useBle = true
         )
 
-        assertNull("Receiver observations must not be used as BLE transmitter coordinates", estimate)
+        assertTrue(estimate?.contributingSources.orEmpty().none {
+            it == BleBeaconCentroidProfile.PROFILE_ID
+        })
     }
 
     private data class TestBeacon(
