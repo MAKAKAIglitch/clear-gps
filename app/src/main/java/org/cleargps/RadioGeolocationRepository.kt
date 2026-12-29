@@ -235,13 +235,39 @@ class RadioGeolocationRepository(private val context: Context) {
         // the other from querying SQLite on its own IO worker.
         val localEvaluationTask = async(Dispatchers.IO) {
             val startedAtNanos = System.nanoTime()
-            val evaluation = if (localSourceEnabled && !preferredPositionBlocked) {
+            val preferredEvaluation = if (
+                localSourceEnabled && !preferredPositionBlocked && (useWifi || useBle)
+            ) {
                 database.evaluatePosition(
-                    snapshot.signals, useWifi, useCells, useBle,
+                    signals = snapshot.signals.filter { it.type == "wifi" || it.type == "ble" },
+                    useWifi = useWifi,
+                    useCells = false,
+                    useBle = useBle,
                     excludeCoordinate = excludeCoordinate
                 )
             } else null
-            evaluation to ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+            // Cell fingerprints are a fallback only. Unknown Wi-Fi/BLE transmitters do not
+            // make the preferred pass usable: evaluation needs mapped coordinates or a
+            // matching historical fingerprint.
+            val cellFallbackEvaluation = if (
+                localSourceEnabled && useCells && !preferredPositionBlocked &&
+                RadioSourcePriorityPolicy.shouldUseCellFallback(
+                    preferredEvaluation?.estimate != null
+                )
+            ) {
+                database.evaluatePosition(
+                    signals = snapshot.signals.filter { it.type == "cell" },
+                    useWifi = false,
+                    useCells = true,
+                    useBle = false,
+                    excludeCoordinate = excludeCoordinate
+                )
+            } else null
+            val selectedEvaluation = preferredEvaluation?.takeIf { it.estimate != null }
+                ?: cellFallbackEvaluation
+                ?: preferredEvaluation
+            Triple(preferredEvaluation, cellFallbackEvaluation, selectedEvaluation) to
+                ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         }
         val openCellIdTask = async(Dispatchers.IO) {
             val startedAtNanos = System.nanoTime()
@@ -263,7 +289,9 @@ class RadioGeolocationRepository(private val context: Context) {
                 ((System.nanoTime() - startedAtNanos) / 1_000_000L).coerceAtLeast(0L)
             )
         }
-        val (localEvaluation, localDbStageDurationMillis) = localEvaluationTask.await()
+        val (localEvaluations, localDbStageDurationMillis) = localEvaluationTask.await()
+        val (preferredLocalEvaluation, cellFallbackEvaluation, localEvaluation) = localEvaluations
+        val preferredDatabaseEstimateAvailable = preferredLocalEvaluation?.estimate != null
         if (localEvaluation == null) {
             val skipReason = when {
                 !localSourceEnabled -> "источник локальной БД выключен"
@@ -272,30 +300,21 @@ class RadioGeolocationRepository(private val context: Context) {
             }
             DiagnosticLogStore.log(context, "RADIO_DB", "Локальный поиск пропущен: " + skipReason + "; проверка условий=" + localDbStageDurationMillis + " мс")
         }
-        localEvaluation?.let { evaluation ->
+        fun logLocalPass(label: String, evaluation: RadioPositionEvaluation?) {
+            if (evaluation == null) return
             DiagnosticLogStore.log(
                 context,
                 "RADIO_DB",
-                "Локальный проход: активных сигналов=${evaluation.candidateSignalCount}, " +
+                "$label: активных сигналов=${evaluation.candidateSignalCount}, " +
                     "известно=${evaluation.matchCounts.knownRadios}, " +
                     "с координатами=${evaluation.matchCounts.usableCoordinateRadios}, " +
-                    "поиск точек SQLite=${evaluation.pointLookupDurationMillis} мс, " +
-                    "fingerprint SQL=${evaluation.fingerprintQueryDurationMillis} мс " +
-                    "(кандидаты=${evaluation.fingerprintCandidateQueryDurationMillis} мс / " +
-                    "${evaluation.fingerprintCandidateTimestampCount} времён, " +
-                    "раскрытие=${evaluation.fingerprintExpansionQueryDurationMillis} мс / " +
-                    "${evaluation.fingerprintSampleCount} образцов, " +
-                    "этапы загрузки: ${evaluation.fingerprintLoadStageTimings}, " +
-                    "ключи MAC/точные=${evaluation.fingerprintMacKeyCount}/${evaluation.fingerprintExactKeyCount}, " +
-                    "SQLite schema=${evaluation.fingerprintDatabaseVersion}, " +
-                    "fingerprint-cache=${if (evaluation.fingerprintCacheHit) "HIT" else "MISS"}, " +
-                    "compact-index=${if (evaluation.compactMacIndexAvailable) "yes" else "NO"}, " +
-                    "план использует индекс=${evaluation.candidatePlanUsesCompactMacIndex?.let { if (it) "yes" else "no" } ?: "не проверялся"}), " +
-                    "оценка fingerprint=${evaluation.fingerprintScoringDurationMillis} мс, " +
-                    "fallback=${evaluation.fallbackEstimateDurationMillis} мс, " +
-                    "весь локальный проход=${evaluation.elapsedMillis} мс"
+                    "оценка=${evaluation.estimate != null}, SQLite=${evaluation.pointLookupDurationMillis} мс, " +
+                    "fingerprint SQL=${evaluation.fingerprintQueryDurationMillis} мс, " +
+                    "fallback=${evaluation.fallbackEstimateDurationMillis} мс"
             )
         }
+        logLocalPass("Приоритетный проход Wi-Fi/BLE", preferredLocalEvaluation)
+        logLocalPass("Резервный проход Cell", cellFallbackEvaluation)
         val localEstimateWithFreshness = localEvaluation?.estimate?.let { candidate ->
             val stalePenalty = RadioFixReliability.contributingAgePenaltyMeters(
                 matchedRadioTypes = candidate.matchedRadioTypes,
@@ -350,6 +369,11 @@ class RadioGeolocationRepository(private val context: Context) {
         DiagnosticLogStore.log(context, "RADIO_DB", "Локальный каталог OpenCellID: совпавших записей=" + openCellIdMatchedRows + ", оценка=" + (openCellIdEstimate != null) + ", время=" + openCellIdDurationMillis + " мс" + if (openCellIdSourceEnabled && useCells && !safeMode && !preferredPositionBlocked) "" else "; поиск пропущен по условиям")
 
         // Avoid counting the same live cell identifiers through multiple catalogues.
+        val beaconCachedHasPreferredRadioData =
+            beaconCachedResult?.wifiAccessPoints?.isNotEmpty() == true ||
+                beaconCachedResult?.bluetoothBeacons?.isNotEmpty() == true
+        val preferredDatabaseEstimateInUse =
+            preferredDatabaseEstimateAvailable || beaconCachedHasPreferredRadioData
         val primaryEstimateAlreadyUsesCells =
             localEstimateWithFreshness?.matchedRadioTypes?.contains("cell") == true ||
                 beaconCachedResult?.cells?.isNotEmpty() == true
@@ -361,7 +385,11 @@ class RadioGeolocationRepository(private val context: Context) {
         var localCellSiteMatchCount = 0
         val localCellSiteEstimate = if (
             localSourceEnabled && useCells && !safeMode && !preferredPositionBlocked &&
-            !primaryEstimateAlreadyUsesCells
+            RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
+                preferredWifiBleEstimateAvailable = preferredDatabaseEstimateAvailable,
+                preferredBeaconDbEstimateAvailable = beaconCachedHasPreferredRadioData,
+                primaryEstimateAlreadyUsesCells = primaryEstimateAlreadyUsesCells
+            )
         ) {
             withContext(Dispatchers.IO) {
                 val cellSignals = snapshot.signals.filter { it.type == "cell" }
@@ -425,7 +453,12 @@ class RadioGeolocationRepository(private val context: Context) {
         }
 
         val sourceEstimates = buildList {
-            localEstimateWithFreshness?.let { estimate ->
+            localEstimateWithFreshness
+                ?.takeIf { estimate ->
+                    !preferredDatabaseEstimateInUse ||
+                        estimate.matchedRadioTypes.any { it == "wifi" || it == "ble" }
+                }
+                ?.let { estimate ->
                 val classification = RadioSourceTrustPolicy.classifyLocalFingerprint(
                     estimate.matchedRadioTypes
                 )
@@ -450,7 +483,15 @@ class RadioGeolocationRepository(private val context: Context) {
                     )
                 )
             }
-            beaconResultForFusion?.let { cachedResult ->
+            beaconResultForFusion
+                ?.takeIf { cachedResult ->
+                    cachedResult.wifiAccessPoints.isNotEmpty() ||
+                        cachedResult.bluetoothBeacons.isNotEmpty() ||
+                        RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(
+                            preferredDatabaseEstimateAvailable
+                        )
+                }
+                ?.let { cachedResult ->
                 cachedResult.coordinate?.let { coordinate ->
                     val cacheAgePenalty = (cachedResult.cacheAgeMillis / 60_000.0) * 10.0
                     val beaconEstimate = RadioEstimate(
@@ -533,7 +574,13 @@ class RadioGeolocationRepository(private val context: Context) {
         // Match counts come from the same local SQLite snapshot as the estimate above.
         // Do not issue a second set of point/source-trust queries for this scan.
         val matchCounts = if (localSourceEnabled && radioDataAllowed) {
-            localEvaluation?.matchCounts ?: RadioMatchCounts(0, 0)
+            RadioMatchCounts(
+                knownRadios = (preferredLocalEvaluation?.matchCounts?.knownRadios ?: 0) +
+                    (cellFallbackEvaluation?.matchCounts?.knownRadios ?: 0),
+                usableCoordinateRadios =
+                    (preferredLocalEvaluation?.matchCounts?.usableCoordinateRadios ?: 0) +
+                        (cellFallbackEvaluation?.matchCounts?.usableCoordinateRadios ?: 0)
+            )
         } else RadioMatchCounts(0, 0)
 
         // A radio scan inside a manual spoof zone or airport exclusion radius must not
