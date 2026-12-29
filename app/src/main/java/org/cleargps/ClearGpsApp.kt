@@ -3299,16 +3299,6 @@ fun ClearGpsApp(
                                 }
                             )
                         }
-                    } else if (selectedTab != AppTab.SETTINGS) {
-                        HeaderCard(
-                            tab = selectedTab,
-                            mode = positionMode,
-                            monitorEnabled = monitorEnabled,
-                            filterState = filterState,
-                            riskScore = riskScore,
-                            onCenter = { centerMapOnCurrentPosition() },
-                            onSettings = { navigateToTab(AppTab.SETTINGS) }
-                        )
                     }
                 }
 
