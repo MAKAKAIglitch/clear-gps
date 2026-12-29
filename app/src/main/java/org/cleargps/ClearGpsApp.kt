@@ -5650,9 +5650,9 @@ private fun MapLayersBottomSheet(
             Text(stringResource(R.string.map_point_limit_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 if (mapPointsLoading) {
-                    "Загружаем точки… Уже загружено: $loadedMapPointCount из $availableMapPointCount с координатами."
+                    stringResource(R.string.map_points_loading, loadedMapPointCount, availableMapPointCount)
                 } else {
-                    "Загружено: $loadedMapPointCount из $availableMapPointCount точек с координатами."
+                    stringResource(R.string.map_points_loaded, loadedMapPointCount, availableMapPointCount)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
@@ -5675,51 +5675,51 @@ private fun MapLayersBottomSheet(
                 }
             }
             Text(
-                "Лимит влияет только на отображение маркеров и не меняет объём истории наблюдений.",
+                stringResource(R.string.map_point_limit_detail),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
             HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text(stringResource(R.string.map_radio_layers_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
+            MapLayerToggleRow(stringResource(R.string.map_layer_wifi_title), stringResource(R.string.map_layer_wifi_detail), visibility.showWifiPoints) {
                 onVisibilityChange(visibility.copy(showWifiPoints = it))
             }
             MapLayerToggleRow(
-                "Сотовые наблюдения",
-                "Точки и кластеры только для записей сот, у которых уже есть координаты. Записи без координат на карте не размещаются.",
+                stringResource(R.string.map_layer_cells_title),
+                stringResource(R.string.map_layer_cells_detail),
                 visibility.showCellPoints
             ) {
                 onVisibilityChange(visibility.copy(showCellPoints = it))
             }
-            MapLayerToggleRow("Bluetooth LE", "Янтарные точки и кластеры.", visibility.showBlePoints) {
+            MapLayerToggleRow(stringResource(R.string.map_layer_ble_title), stringResource(R.string.map_layer_ble_detail), visibility.showBlePoints) {
                 onVisibilityChange(visibility.copy(showBlePoints = it))
             }
             HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Положение и справочные объекты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLayerToggleRow("Центры позиции", "GPS/mock и отдельный рассчитанный центр радио-позиции с погрешностью.", visibility.showPositionCenters) {
+            Text(stringResource(R.string.map_layer_position_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            MapLayerToggleRow(stringResource(R.string.map_layer_centers_title), stringResource(R.string.map_layer_centers_detail), visibility.showPositionCenters) {
                 onVisibilityChange(visibility.copy(showPositionCenters = it))
             }
-            MapLayerToggleRow("Ручной ориентир", "Сохранённая пользователем контрольная координата.", visibility.showManualAnchor) {
+            MapLayerToggleRow(stringResource(R.string.map_layer_anchor_title), stringResource(R.string.map_layer_anchor_detail), visibility.showManualAnchor) {
                 onVisibilityChange(visibility.copy(showManualAnchor = it))
             }
             MapLayerToggleRow(
                 "BeaconDB",
-                if (beaconDbAvailable) "Последняя оценка в этой сессии. Включение слоя не выполняет запрос."
-                else "Результата пока нет. Включение слоя не выполняет запрос.",
+                if (beaconDbAvailable) stringResource(R.string.map_layer_beacon_latest)
+                else stringResource(R.string.map_layer_beacon_empty),
                 visibility.showBeaconDbEstimate
             ) {
                 onVisibilityChange(visibility.copy(showBeaconDbEstimate = it))
             }
             MapLayerToggleRow(
                 "OpenCellID",
-                "$openCellIdCount координат ячеек из локального кэша, прошедших проверку статуса и срока. Это не координата телефона.",
+                stringResource(R.string.map_layer_opencellid_count, openCellIdCount),
                 visibility.showOpenCellIdCells
             ) {
                 onVisibilityChange(visibility.copy(showOpenCellIdCells = it))
             }
             MapLayerToggleRow(
-                "Физические площадки",
-                "$cellSiteCount сохранённых групп сот. Каждый синий маркер стоит в расчётном центре площадки, полупрозрачный круг показывает её погрешность; оранжевые точки — найденные в OSM сооружения, ещё не подтверждённые как конкретная сота. Отдельные GPS-наблюдения сотовых сетей на основной карте скрыты.",
+                stringResource(R.string.map_layer_sites_title),
+                stringResource(R.string.map_layer_sites_detail, cellSiteCount),
                 visibility.showCellSites
             ) {
                 onVisibilityChange(visibility.copy(showCellSites = it))
@@ -5730,17 +5730,17 @@ private fun MapLayersBottomSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Показать центры площадок на карте")
+                Text(stringResource(R.string.map_layer_show_sites))
             }
             MapLayerToggleRow(
-                "Направления секторов",
-                "$cellSectorCount оценок. Показываются только модели с достаточным числом точек, известным каналом и стабильным направлением.",
+                stringResource(R.string.map_layer_sectors_title),
+                stringResource(R.string.map_layer_sectors_detail, cellSectorCount),
                 visibility.showCellSectors
             ) {
                 onVisibilityChange(visibility.copy(showCellSectors = it))
             }
             Text(
-                "Клин сектора показывает только оценочное направление и ширину. Его длина 500 м условная, не означает фактический радиус покрытия или измеренный азимут антенны.",
+                stringResource(R.string.map_layer_sector_wedge_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
@@ -5750,16 +5750,16 @@ private fun MapLayersBottomSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(if (cellSiteCalculationBusy) "Расчёт площадок…" else "Пересчитать по истории LTE и кэшу каталогов")
+                Text(if (cellSiteCalculationBusy) stringResource(R.string.map_layer_calculating_sites) else stringResource(R.string.map_layer_recalculate_sites))
             }
             Text(
-                "Перерасчёт не обращается к сети и не запускает GPS. Он использует сохранённые координаты исторических измерений с синхронизированным LTE Timing Advance, а также локальные кэши OpenCellID и OSM. OpenCellID остаётся грубым источником с погрешностью от 5 км.",
+                stringResource(R.string.map_layer_recalculate_detail),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
             HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Зоны", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLayerToggleRow("Зоны спуфинга", "Сохранённые зоны; черновик рисования остаётся видимым.", visibility.showRiskZones) {
+            Text(stringResource(R.string.map_layer_zones_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            MapLayerToggleRow(stringResource(R.string.map_layer_spoof_zones), stringResource(R.string.map_layer_spoof_zones_detail), visibility.showRiskZones) {
                 onVisibilityChange(visibility.copy(showRiskZones = it))
             }
             Spacer(Modifier.height(18.dp))
