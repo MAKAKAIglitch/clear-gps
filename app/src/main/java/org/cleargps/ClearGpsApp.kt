@@ -3047,7 +3047,7 @@ fun ClearGpsApp(
         } else {
             while (true) {
                 mapController.updateInertialTrail(
-                    InertialNavigationTrailStore.snapshot().map { MapCoordinate(it.latitude, it.longitude) }
+                    InertialNavigationTrailStore.snapshot(SystemClock.elapsedRealtimeNanos()).map { MapCoordinate(it.latitude, it.longitude) }
                 )
                 delay(1_000L)
             }
