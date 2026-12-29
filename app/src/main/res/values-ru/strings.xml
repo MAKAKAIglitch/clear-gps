@@ -467,6 +467,7 @@
     <string name="settings_esri_configure">Настроить Esri</string>
     <string name="settings_basemap_close">Закрыть выбор подложки</string>
     <string name="settings_map_selected">Выбрано</string>
+    <string name="settings_map_system">Как в системе</string>
     <string name="settings_map_light">Светлая подложка</string>
     <string name="settings_map_dark">Тёмная подложка</string>
     <string name="settings_layers_close">Закрыть слои</string>
