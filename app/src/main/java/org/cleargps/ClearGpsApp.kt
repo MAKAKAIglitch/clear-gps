@@ -8572,7 +8572,11 @@ private fun SettingsScreen(
     }
 
     val settingsSubpage = selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab
-    val showCollapsedSearch = settingsScrollState.value > 72 && !settingsSubpage
+    val settingsTitleCollapse by animateFloatAsState(
+        targetValue = (settingsScrollState.value / 96f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 120),
+        label = "settingsTitleCollapse"
+    )
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -8609,23 +8613,16 @@ private fun SettingsScreen(
             } else {
                 Text(
                     stringResource(R.string.settings_title),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).graphicsLayer {
+                        alpha = settingsTitleCollapse
+                        val scale = 0.92f + (0.08f * settingsTitleCollapse)
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = (1f - settingsTitleCollapse) * 5.dp.toPx()
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                AnimatedVisibility(
-                    visible = showCollapsedSearch,
-                    enter = fadeIn(tween(160)) + androidx.compose.animation.scaleIn(initialScale = 0.8f, animationSpec = tween(180)),
-                    exit = fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.8f, animationSpec = tween(140))
-                ) {
-                    IconButton(onClick = {
-                        settingsScope.launch {
-                            settingsScrollState.animateScrollTo(0)
-                        }
-                    }) {
-                        Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.settings_search_placeholder))
-                    }
-                }
             }
         }
         Column(
@@ -8670,6 +8667,18 @@ private fun SettingsScreen(
             DeviceCapabilitiesPanel()
         } else {
 
+        Text(
+            stringResource(R.string.settings_title),
+            modifier = Modifier.fillMaxWidth().graphicsLayer {
+                alpha = 1f - settingsTitleCollapse
+                val scale = 1f - (0.08f * settingsTitleCollapse)
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+            },
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold
+        )
         OutlinedTextField(
             value = settingsSearchQuery,
             onValueChange = { settingsSearchQuery = it },
