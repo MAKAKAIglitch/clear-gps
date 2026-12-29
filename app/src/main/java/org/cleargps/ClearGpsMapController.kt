@@ -60,9 +60,7 @@ class ClearGpsMapController {
     private var selectedPointAccuracySource: GeoJsonSource? = null
     private var observationPointsSource: GeoJsonSource? = null
     private var selectedObservationSource: GeoJsonSource? = null
-    private var wifiPointsSource: GeoJsonSource? = null
-    private var cellPointsSource: GeoJsonSource? = null
-    private var blePointsSource: GeoJsonSource? = null
+    private var radioPointsSource: GeoJsonSource? = null
     private var beaconDbSource: GeoJsonSource? = null
     private var openCellIdSource: GeoJsonSource? = null
     private var cellSitesSource: GeoJsonSource? = null
@@ -191,9 +189,7 @@ class ClearGpsMapController {
                     // Clusters take priority over individual features and expand around the
                     // cluster's actual center, not around the user's finger offset.
                     val clusterLayers = listOf(
-                        wifiPointsSource to WIFI_CLUSTERS_LAYER,
-                        cellPointsSource to CELL_CLUSTERS_LAYER,
-                        blePointsSource to BLE_CLUSTERS_LAYER,
+                        radioPointsSource to RADIO_CLUSTERS_LAYER,
                         openCellIdSource to OPENCELLID_CLUSTERS_LAYER,
                         cellSitesSource to CELL_SITE_CLUSTERS_LAYER,
                         observationPointsSource to OBSERVATION_CLUSTERS_LAYER,
@@ -374,9 +370,7 @@ class ClearGpsMapController {
         selectedPointAccuracySource = null
         observationPointsSource = null
         selectedObservationSource = null
-        wifiPointsSource = null
-        cellPointsSource = null
-        blePointsSource = null
+        radioPointsSource = null
         beaconDbSource = null
         openCellIdSource = null
         cellSitesSource = null
@@ -1075,9 +1069,7 @@ class ClearGpsMapController {
             .withCluster(true)
             .withClusterMaxZoom(14)
             .withClusterRadius(48)
-        wifiPointsSource = GeoJsonSource(WIFI_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
-        cellPointsSource = GeoJsonSource(CELL_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
-        blePointsSource = GeoJsonSource(BLE_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
+        radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
         openCellIdSource = GeoJsonSource(OPENCELLID_SOURCE, emptyCollection(), pointSourceOptions)
         cellSitesSource = GeoJsonSource(CELL_SITES_SOURCE, emptyCollection(), pointSourceOptions)
@@ -1089,7 +1081,7 @@ class ClearGpsMapController {
         listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
             polygonSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
-            wifiPointsSource, cellPointsSource, blePointsSource, beaconDbSource, openCellIdSource,
+            radioPointsSource, beaconDbSource, openCellIdSource,
             cellSitesSource, cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
             .forEach { style.addSource(it!!) }
 
@@ -1142,43 +1134,35 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(9f), PropertyFactory.circleColor("#2563EB"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)
         ))
-        style.addLayer(CircleLayer(WIFI_POINTS_LAYER, WIFI_POINTS_SOURCE).withProperties(
+        // All radio technologies share one clustered source. Separate sources produced
+        // independent clusters at the same coordinates, so later layers covered earlier ones.
+        style.addLayer(CircleLayer(WIFI_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#16A34A"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
-        style.addLayer(CircleLayer(CELL_POINTS_LAYER, CELL_POINTS_SOURCE).withProperties(
+        ).withFilter(Expression.all(arrayOf(
+            Expression.neq(Expression.get("cluster"), true),
+            Expression.eq(Expression.get("type"), "wifi")
+        ))))
+        style.addLayer(CircleLayer(CELL_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#A855F7"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
-        style.addLayer(CircleLayer(BLE_POINTS_LAYER, BLE_POINTS_SOURCE).withProperties(
+        ).withFilter(Expression.all(arrayOf(
+            Expression.neq(Expression.get("cluster"), true),
+            Expression.eq(Expression.get("type"), "cell")
+        ))))
+        style.addLayer(CircleLayer(BLE_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#F59E0B"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
-
-        style.addLayer(CircleLayer(WIFI_CLUSTERS_LAYER, WIFI_POINTS_SOURCE).withProperties(
-            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#16A34A"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f), PropertyFactory.circleOpacity(0.98f)
+        ).withFilter(Expression.all(arrayOf(
+            Expression.neq(Expression.get("cluster"), true),
+            Expression.eq(Expression.get("type"), "ble")
+        ))))
+        style.addLayer(CircleLayer(RADIO_CLUSTERS_LAYER, RADIO_POINTS_SOURCE).withProperties(
+            PropertyFactory.circleRadius(17f), PropertyFactory.circleColor("#334155"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleOpacity(0.98f)
         ).withFilter(Expression.has("point_count")))
-        style.addLayer(CircleLayer(CELL_CLUSTERS_LAYER, CELL_POINTS_SOURCE).withProperties(
-            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#A855F7"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f), PropertyFactory.circleOpacity(0.98f)
-        ).withFilter(Expression.has("point_count")))
-        style.addLayer(CircleLayer(BLE_CLUSTERS_LAYER, BLE_POINTS_SOURCE).withProperties(
-            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#F59E0B"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f), PropertyFactory.circleOpacity(0.98f)
-        ).withFilter(Expression.has("point_count")))
-
-        style.addLayer(SymbolLayer(WIFI_CLUSTER_COUNT_LAYER, WIFI_POINTS_SOURCE).withProperties(
-            PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
-            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true)
-        ).withFilter(Expression.has("point_count")))
-        style.addLayer(SymbolLayer(CELL_CLUSTER_COUNT_LAYER, CELL_POINTS_SOURCE).withProperties(
-            PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
-            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true)
-        ).withFilter(Expression.has("point_count")))
-        style.addLayer(SymbolLayer(BLE_CLUSTER_COUNT_LAYER, BLE_POINTS_SOURCE).withProperties(
+        style.addLayer(SymbolLayer(RADIO_CLUSTER_COUNT_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
             PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
             PropertyFactory.textIgnorePlacement(true)
@@ -1413,25 +1397,22 @@ class ClearGpsMapController {
 
     private fun renderRadioPoints() {
         if (!mapReady) return
-        val mapMarkers = WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
-        fun pointsFor(type: String): FeatureCollection {
-            if (!showRadioPoints || !MapLayerVisibilityPolicy.isRadioTypeVisible(type, layerVisibility)) {
-                return emptyCollection()
-            }
-            val features = mapMarkers.asSequence().filter { it.type == type }
+        val features = if (showRadioPoints) {
+            WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
+                .asSequence()
+                .filter { MapLayerVisibilityPolicy.isRadioTypeVisible(it.type, layerVisibility) }
                 .map { marker ->
                     Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
+                        addStringProperty("type", marker.type)
                         addStringProperty("pointId", marker.pointIds.first().toString())
                         addStringProperty("pointIds", marker.pointIds.joinToString(","))
                     }
                 }
                 .toList()
-            return FeatureCollection.fromFeatures(features.toTypedArray())
-        }
-        wifiPointsSource?.setGeoJson(pointsFor("wifi"))
-        cellPointsSource?.setGeoJson(pointsFor("cell"))
-        blePointsSource?.setGeoJson(pointsFor("ble"))
-        // GeoJSON updates are asynchronous in MapLibre; request a frame after marker changes.
+        } else emptyList()
+        radioPointsSource?.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
+        // One source lets MapLibre cluster Wi-Fi, cell and BLE together instead of
+        // drawing three overlapping cluster bubbles at the same screen coordinate.
         map?.triggerRepaint()
     }
 
@@ -1602,12 +1583,8 @@ class ClearGpsMapController {
     private fun emptyCollection() = FeatureCollection.fromFeatures(emptyArray<Feature>())
 
     companion object {
-        private const val WIFI_CLUSTERS_LAYER = "cleargps-wifi-clusters-layer"
-        private const val CELL_CLUSTERS_LAYER = "cleargps-cell-clusters-layer"
-        private const val BLE_CLUSTERS_LAYER = "cleargps-ble-clusters-layer"
-        private const val WIFI_CLUSTER_COUNT_LAYER = "cleargps-wifi-cluster-count-layer"
-        private const val CELL_CLUSTER_COUNT_LAYER = "cleargps-cell-cluster-count-layer"
-        private const val BLE_CLUSTER_COUNT_LAYER = "cleargps-ble-cluster-count-layer"
+        private const val RADIO_CLUSTERS_LAYER = "cleargps-radio-clusters-layer"
+        private const val RADIO_CLUSTER_COUNT_LAYER = "cleargps-radio-cluster-count-layer"
         private const val OBSERVATION_CLUSTERS_LAYER = "cleargps-observation-clusters-layer"
         private const val OBSERVATION_CLUSTER_COUNT_LAYER = "cleargps-observation-cluster-count-layer"
         private const val OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER = "cleargps-osm-cell-structures-clusters-layer"
@@ -1633,9 +1610,7 @@ class ClearGpsMapController {
         private const val SELECTED_POINT_ACCURACY_SOURCE = "cleargps-selected-point-accuracy"
         private const val OBSERVATION_POINTS_SOURCE = "cleargps-observation-points"
         private const val SELECTED_OBSERVATION_SOURCE = "cleargps-selected-observation"
-        private const val WIFI_POINTS_SOURCE = "cleargps-wifi-points"
-        private const val CELL_POINTS_SOURCE = "cleargps-cell-points"
-        private const val BLE_POINTS_SOURCE = "cleargps-ble-points"
+        private const val RADIO_POINTS_SOURCE = "cleargps-radio-points"
         private const val BEACONDB_SOURCE = "cleargps-beacondb-estimate"
         private const val OPENCELLID_SOURCE = "cleargps-opencellid-cells"
         private const val CELL_SITES_SOURCE = "cleargps-cell-sites"

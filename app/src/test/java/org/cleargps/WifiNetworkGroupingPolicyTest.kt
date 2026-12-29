@@ -19,6 +19,19 @@ class WifiNetworkGroupingPolicyTest {
     }
 
     @Test
+    fun mapMarkersPreserveRadioTypesForTheSharedClusterSource() {
+        val wifi = point(1, "a8:bb:cc:00:00:01", "Home", mld = "02:11:22:33:44:55")
+        val cell = point(2, "a8:bb:cc:00:00:02", "LTE").copy(type = "cell", wifiMldMac = "02:11:22:33:44:55")
+        val ble = point(3, "a8:bb:cc:00:00:03", "Beacon").copy(type = "ble")
+
+        val markers = WifiNetworkGroupingPolicy.buildMapMarkers(listOf(wifi, cell, ble))
+
+        assertEquals(setOf("wifi", "cell", "ble"), markers.map { it.type }.toSet())
+        assertEquals(3, markers.size)
+        assertTrue(markers.all { it.pointIds.size == 1 })
+    }
+
+    @Test
     fun sameSsidAndVendorPrefixAreOnlySuggestedNotAutoGrouped() {
         val first = point(1, "a8:bb:cc:00:00:01", "Home")
         val second = point(2, "a8:bb:cc:00:00:02", "Home")
