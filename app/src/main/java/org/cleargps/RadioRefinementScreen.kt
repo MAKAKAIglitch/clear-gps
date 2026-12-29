@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
@@ -82,9 +83,9 @@ internal fun RadioRefinementScreen(
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Уточнение радиосетей", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.refinement_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Поиск координат для уже имеющихся в локальной базе Wi-Fi-точек и сотовых ячеек. Ручное уточнение запускается только по нажатию; найденные координаты сохраняются отдельными удаляемыми партиями и не становятся наблюдениями.",
+                stringResource(R.string.refinement_intro),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -92,28 +93,28 @@ internal fun RadioRefinementScreen(
 
         RefinementProviderCard(
             title = "BeaconDB · Wi-Fi",
-            subtitle = "Сначала использует свежий совместный скан; если история урезана — восстанавливает группу BSSID одного источника с одинаковым временем последнего наблюдения, а затем пробует ближайшие точки с координатами (до 500 м).",
+            subtitle = stringResource(R.string.refinement_beacon_strategy),
             icon = { Icon(Icons.Outlined.Wifi, null, tint = colors.primary) }
         ) {
             RefinementSwitchRow(
-                title = "Разрешить сетевые запросы BeaconDB",
+                title = stringResource(R.string.refinement_beacon_network),
                 checked = beaconConsentEnabled,
                 enabled = !isRunning,
                 onCheckedChange = onBeaconConsent
             )
             RefinementSwitchRow(
-                title = "Автоматически уточнять новые локальные выборки",
+                title = stringResource(R.string.refinement_beacon_auto),
                 checked = beaconAutoEnabled,
                 enabled = !isRunning,
                 onCheckedChange = onBeaconAutoEnabled
             )
             Text(
-                "При отключении фонового режима Clear GPS удаляет все сохранённые партии BeaconDB, включая ранее полученные вручную. Само сетевое согласие остаётся отдельным переключателем.",
+                stringResource(R.string.refinement_beacon_auto_detail),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
             Text(
-                "Для ручного запуска нужны явное сетевое согласие и подтверждённая Wi-Fi-сеть. Порядок подбора: общий недавний скан, затем сохранённые BSSID одного источника с одинаковой меткой последнего наблюдения, затем близкие точки с доверенными координатами (до 500 м). В запрос уходят только BSSID, RSSI, возраст и частота; SSID и GPS-координаты не отправляются. Неизвестный SSID не мешает lookup; явно известные скрытые сети и _nomap исключаются. Ответ BeaconDB — оценка области радиосреды, а не координата конкретного роутера.",
+                stringResource(R.string.refinement_beacon_manual_detail),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -124,26 +125,26 @@ internal fun RadioRefinementScreen(
             ) {
                 Icon(Icons.Outlined.Refresh, null)
                 Text(
-                    if (runningProvider == "beacondb") "Уточнение BeaconDB…" else "Запустить BeaconDB",
+                    if (runningProvider == "beacondb") stringResource(R.string.refinement_beacon_running) else stringResource(R.string.refinement_beacon_start),
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
             RefinementSlider(
-                label = "Пауза между запросами",
+                label = stringResource(R.string.refinement_interval_label),
                 value = beaconIntervalMinutes,
-                valueLabel = "$beaconIntervalMinutes мин",
+                valueLabel = stringResource(R.string.refinement_interval_value, beaconIntervalMinutes),
                 onValueChange = onBeaconInterval
             )
             RefinementSlider(
-                label = "Максимум запросов за один запуск",
+                label = stringResource(R.string.refinement_max_requests_label),
                 value = beaconMaxRequests,
-                valueLabel = "$beaconMaxRequests из ${RadioRefinementSettings.MAX_REQUESTS_PER_RUN}",
+                valueLabel = stringResource(R.string.refinement_max_requests_value, beaconMaxRequests, RadioRefinementSettings.MAX_REQUESTS_PER_RUN),
                 range = 1f..RadioRefinementSettings.MAX_REQUESTS_PER_RUN.toFloat(),
                 steps = RadioRefinementSettings.MAX_REQUESTS_PER_RUN - 2,
                 onValueChange = onBeaconMaxRequests
             )
             Text(
-                "У BeaconDB нет опубликованного фиксированного лимита API. Поэтому Clear GPS ограничивает ручную скорость минимум одной минутой между запросами и максимум десятью запросами за один запуск.",
+                stringResource(R.string.refinement_beacon_quota_detail),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
@@ -151,30 +152,30 @@ internal fun RadioRefinementScreen(
         }
 
         RefinementProviderCard(
-            title = "OpenCellID · сотовые ячейки",
-            subtitle = "Ищет координаты ячеек из локальной базы по MCC/MNC/LAC или TAC/Cell ID и типу радиосети.",
+            title = stringResource(R.string.refinement_opencellid_title),
+            subtitle = stringResource(R.string.refinement_opencellid_subtitle),
             icon = { Icon(Icons.Outlined.SignalCellularAlt, null, tint = colors.primary) }
         ) {
             RefinementSwitchRow(
-                title = "Разрешить запросы OpenCellID",
+                title = stringResource(R.string.refinement_opencellid_network),
                 checked = openCellIdEnabled,
                 enabled = !isRunning,
                 onCheckedChange = onOpenCellIdEnabled
             )
             RefinementSwitchRow(
-                title = "Автоматически уточнять локальные сотовые точки",
+                title = stringResource(R.string.refinement_opencellid_auto),
                 checked = openCellIdAutoEnabled,
                 enabled = !isRunning,
                 onCheckedChange = onOpenCellIdAutoEnabled
             )
             Text(
-                "При отключении фонового режима удаляются все сохранённые партии OpenCellID, включая полученные вручную. Сетевой переключатель и ключ управляются отдельно.",
+                stringResource(R.string.refinement_opencellid_auto_detail),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
             Text(
-                if (openCellIdKeyConfigured) "API-ключ сохранён на устройстве."
-                else "Для поиска нужен личный API-ключ OpenCellID.",
+                if (openCellIdKeyConfigured) stringResource(R.string.refinement_key_saved)
+                else stringResource(R.string.refinement_key_required),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (openCellIdKeyConfigured) colors.primary else colors.onSurfaceVariant
             )
@@ -183,7 +184,7 @@ internal fun RadioRefinementScreen(
                 onValueChange = onOpenCellIdKeyInput,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("API-ключ OpenCellID") },
+                label = { Text(stringResource(R.string.refinement_key_label)) },
                 visualTransformation = PasswordVisualTransformation()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,11 +192,11 @@ internal fun RadioRefinementScreen(
                     onClick = onSaveOpenCellIdKey,
                     enabled = openCellIdKeyInput.isNotBlank() && !isRunning,
                     modifier = Modifier.weight(1f)
-                ) { Text("Сохранить ключ") }
+                ) { Text(stringResource(R.string.refinement_save_key)) }
                 if (openCellIdKeyConfigured) {
                     OutlinedButton(onClick = onForgetOpenCellIdKey, enabled = !isRunning) {
                         Icon(Icons.Outlined.DeleteOutline, null)
-                        Text("Удалить")
+                        Text(stringResource(R.string.refinement_delete_key))
                     }
                 }
             }
@@ -207,30 +208,30 @@ internal fun RadioRefinementScreen(
             ) {
                 Icon(Icons.Outlined.Refresh, null)
                 Text(
-                    if (runningProvider == "opencellid") "Уточнение OpenCellID…" else "Запустить OpenCellID",
+                    if (runningProvider == "opencellid") stringResource(R.string.refinement_opencellid_running) else stringResource(R.string.refinement_opencellid_start),
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
             Text(
-                "Лимит Clear GPS для уточнения локальной базы — не более 10 попыток за UTC-день, включая фоновое уточнение. Официальная квота OpenCellID — 1 000 API-кредитов на пользователя в сутки; сервер может ограничить запросы раньше.",
+                stringResource(R.string.refinement_opencellid_quota),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
             Text(
-                "Использовано сегодня: $openCellIdRequestsUsedToday/10 попыток Clear GPS.",
+                stringResource(R.string.refinement_opencellid_used_today, openCellIdRequestsUsedToday),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
             RefinementSlider(
-                label = "Пауза между запросами",
+                label = stringResource(R.string.refinement_interval_label),
                 value = openCellIdIntervalMinutes,
-                valueLabel = "$openCellIdIntervalMinutes мин",
+                valueLabel = stringResource(R.string.refinement_interval_value, openCellIdIntervalMinutes),
                 onValueChange = onOpenCellIdInterval
             )
             RefinementSlider(
-                label = "Максимум запросов за один запуск",
+                label = stringResource(R.string.refinement_max_requests_label),
                 value = openCellIdMaxRequests,
-                valueLabel = "$openCellIdMaxRequests из ${RadioRefinementSettings.MAX_REQUESTS_PER_RUN}",
+                valueLabel = stringResource(R.string.refinement_max_requests_value, openCellIdMaxRequests, RadioRefinementSettings.MAX_REQUESTS_PER_RUN),
                 range = 1f..RadioRefinementSettings.MAX_REQUESTS_PER_RUN.toFloat(),
                 steps = RadioRefinementSettings.MAX_REQUESTS_PER_RUN - 2,
                 onValueChange = onOpenCellIdMaxRequests
@@ -250,12 +251,12 @@ internal fun RadioRefinementScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        "Выполняется: ${if (runningProvider == "beacondb") "BeaconDB" else "OpenCellID"}",
+                        stringResource(R.string.refinement_running_provider, if (runningProvider == "beacondb") "BeaconDB" else "OpenCellID"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSecondaryContainer,
                         fontWeight = FontWeight.SemiBold
                     )
-                    TextButton(onClick = onStop) { Text("Остановить") }
+                    TextButton(onClick = onStop) { Text(stringResource(R.string.refinement_stop)) }
                 }
             }
         }
@@ -272,23 +273,23 @@ internal fun RadioRefinementScreen(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Журнал уточнения",
+                        stringResource(R.string.refinement_log_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onClearEvents, enabled = events.isNotEmpty() && !isRunning) {
-                        Text("Очистить")
+                        Text(stringResource(R.string.refinement_clear_log))
                     }
                 }
                 Text(
-                    "Здесь отображается, что сервис нашёл, какие точки уточнил, что не нашёл и почему запрос был пропущен. Записи хранятся локально; радиоидентификаторы и API-ключи в журнал не попадают.",
+                    stringResource(R.string.refinement_log_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 if (events.isEmpty()) {
-                    Text("Пока нет событий уточнения.", color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.refinement_log_empty), color = colors.onSurfaceVariant)
                 } else {
                     events.take(80).forEach { event ->
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
