@@ -42,21 +42,21 @@ internal fun OfflineDemPanel() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !importing) {
             importing = true
-            status = "Проверяю архив…"
+            status = context.getString(R.string.offline_dem_checking)
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
                     if (input == null) {
-                        SrtmHgtTileImportResult(0, 0, "Не удалось открыть выбранный файл.")
+                        SrtmHgtTileImportResult(0, 0, context.getString(R.string.offline_dem_open_failed))
                     } else store.importZip(input)
                 }
                 inventory = withContext(Dispatchers.IO) { store.inventory() }
                 status = if (result.succeeded) {
-                    "Импортировано тайлов: ${result.importedTiles} (${formatDemBytes(result.importedBytes)}). Всего в хранилище: ${inventory.tileCount}."
+                    context.getString(R.string.offline_dem_imported, result.importedTiles, formatDemBytes(result.importedBytes), inventory.tileCount)
                 } else {
                     buildString {
-                        append(result.error ?: "Импорт не выполнен.")
-                        if (result.importedTiles > 0) append(" Уже сохранено до ошибки: ${result.importedTiles}.")
+                        append(context.getString(R.string.offline_dem_import_failed, result.error ?: context.getString(R.string.common_unknown)))
+                        if (result.importedTiles > 0) append(context.getString(R.string.offline_dem_partial_saved, result.importedTiles))
                     }
                 }
                 importing = false
@@ -70,14 +70,14 @@ internal fun OfflineDemPanel() {
         color = colors.surfaceContainer
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Офлайн-рельеф (DEM)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.offline_dem_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Локальные SRTM HGT-тайлы. Выберите ZIP с файлами .hgt; автоматическое скачивание не выполняется.",
+                stringResource(R.string.offline_dem_detail),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
             Text(
-                "Установлено: ${inventory.tileCount} тайлов · ${formatDemBytes(inventory.totalBytes)}",
+                stringResource(R.string.offline_dem_installed, inventory.tileCount, formatDemBytes(inventory.totalBytes)),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
@@ -94,11 +94,11 @@ internal fun OfflineDemPanel() {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text(if (importing) "Импортирую…" else "Импортировать ZIP с HGT-тайлами")
+                Text(if (importing) stringResource(R.string.offline_dem_importing) else stringResource(R.string.offline_dem_import_zip))
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
             Text(
-                "Проверяются географические имена и размеры тайлов. Данные копируются во внутреннее хранилище приложения и не отправляются в сеть. Перед распространением набора проверьте его лицензию и атрибуцию.",
+                stringResource(R.string.offline_dem_privacy),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )

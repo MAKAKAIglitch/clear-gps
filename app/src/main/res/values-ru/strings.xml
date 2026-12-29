@@ -806,4 +806,15 @@
     <string name="risk_feedback_event_suspected_title">Пометить подозрение как обоснованное?</string>
     <string name="risk_feedback_clear_confirm">Будут удалены все %1$d меток. Экспортированный ранее файл не затрагивается.</string>
     <string name="capability_imu_sample_received">Свежая выборка получена</string>
+    <string name="offline_dem_title">Офлайн-рельеф (DEM)</string>
+    <string name="offline_dem_detail">Локальные SRTM HGT-тайлы. Выберите ZIP с файлами .hgt; автоматическое скачивание не выполняется.</string>
+    <string name="offline_dem_installed">Установлено: %1$d тайлов · %2$s</string>
+    <string name="offline_dem_importing">Импортирую…</string>
+    <string name="offline_dem_import_zip">Импортировать ZIP с HGT-тайлами</string>
+    <string name="offline_dem_checking">Проверяю архив…</string>
+    <string name="offline_dem_open_failed">Не удалось открыть выбранный файл.</string>
+    <string name="offline_dem_import_failed">Импорт не выполнен: %1$s</string>
+    <string name="offline_dem_partial_saved"> Уже сохранено до ошибки: %1$d.</string>
+    <string name="offline_dem_imported">Импортировано тайлов: %1$d (%2$s). Всего в хранилище: %3$d.</string>
+    <string name="offline_dem_privacy">Проверяются географические имена и размеры тайлов. Данные копируются во внутреннее хранилище приложения и не отправляются в сеть. Перед распространением набора проверьте его лицензию и атрибуцию.</string>
 </resources>

@@ -806,4 +806,15 @@
     <string name="risk_feedback_event_suspected_title">Mark the suspicion as justified?</string>
     <string name="risk_feedback_clear_confirm">All %1$d labels will be deleted. Previously exported files will not be affected.</string>
     <string name="capability_imu_sample_received">Fresh sample received</string>
+    <string name="offline_dem_title">Offline terrain (DEM)</string>
+    <string name="offline_dem_detail">Local SRTM HGT tiles. Select a ZIP containing .hgt files; automatic downloading is not performed.</string>
+    <string name="offline_dem_installed">Installed: %1$d tiles · %2$s</string>
+    <string name="offline_dem_importing">Importing…</string>
+    <string name="offline_dem_import_zip">Import ZIP with HGT tiles</string>
+    <string name="offline_dem_checking">Checking archive…</string>
+    <string name="offline_dem_open_failed">Could not open the selected file.</string>
+    <string name="offline_dem_import_failed">Import failed: %1$s</string>
+    <string name="offline_dem_partial_saved"> Saved before the error: %1$d.</string>
+    <string name="offline_dem_imported">Imported tiles: %1$d (%2$s). Total in storage: %3$d.</string>
+    <string name="offline_dem_privacy">Geographic names and tile sizes are checked. Data is copied to the app\'s internal storage and is not sent over the network. Check the dataset licence and attribution before distributing it.</string>
 </resources>
