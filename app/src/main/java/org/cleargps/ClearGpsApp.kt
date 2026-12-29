@@ -361,7 +361,7 @@ fun ClearGpsApp(
         mutableStateOf(MapThemeMode.values().firstOrNull { it.key == prefs.getString(ClearGpsPreferences.KEY_MAP_STYLE, "system") } ?: MapThemeMode.SYSTEM)
     }
     var mapSourceMode by remember {
-        mutableStateOf(MapSourceMode.values().firstOrNull { it.key == prefs.getString(ClearGpsPreferences.KEY_MAP_SOURCE, "online") } ?: MapSourceMode.ONLINE)
+        mutableStateOf(MapSourceMode.values().firstOrNull { it.key == prefs.getString(ClearGpsPreferences.KEY_MAP_SOURCE, "online") && it != MapSourceMode.OFFLINE } ?: MapSourceMode.ONLINE)
     }
     var esriApiKeyConfigured by remember { mutableStateOf(EsriApiKeyStore.hasKey(context)) }
     var esriApiKeyInput by remember { mutableStateOf("") }
@@ -726,6 +726,7 @@ fun ClearGpsApp(
     var showRadioOnlyInfo by remember { mutableStateOf(false) }
     var showMapLegend by remember { mutableStateOf(false) }
     var showMapLayers by remember { mutableStateOf(false) }
+    var showMapStyle by remember { mutableStateOf(false) }
     var mapLayerVisibility by remember { mutableStateOf(MapLayerPreferences.load(prefs)) }
     var pendingRecordScan by remember { mutableStateOf(false) }
 
@@ -852,6 +853,7 @@ fun ClearGpsApp(
         selectedTab = tab
         if (tab != AppTab.MAP) {
             showMapLayers = false
+            showMapStyle = false
             showMapLegend = false
         }
         panelVisible = true
@@ -3283,6 +3285,8 @@ fun ClearGpsApp(
                 pendingSourceExportFileName = null
             }
             showExportOptions -> showExportOptions = false
+            showMapStyle -> showMapStyle = false
+            showMapLayers -> showMapLayers = false
             selectedMapPoint != null -> closeRadioPointDetails()
             zoneToEdit != null -> zoneToEdit = null
             pointToEdit != null -> pointToEdit = null
@@ -3300,7 +3304,7 @@ fun ClearGpsApp(
         }
     }
 
-    ClearGpsTheme(dark = mapIsDark) {
+    ClearGpsTheme(dark = systemDark) {
         val colors = MaterialTheme.colorScheme
         BoxWithConstraints(
             Modifier.fillMaxSize().background(colors.background)
@@ -3415,27 +3419,65 @@ fun ClearGpsApp(
                         },
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HeaderCard(
-                        tab = selectedTab,
-                        mode = positionMode,
-                        monitorEnabled = monitorEnabled,
-                        filterState = filterState,
-                        riskScore = riskScore,
-                        onCenter = { centerMapOnCurrentPosition() },
-                        onSettings = {
-                             if (selectedTab == AppTab.MAP) showMapLayers = true
-                             else navigateToTab(AppTab.SETTINGS)
-                         }
-                    )
-                    if (selectedTab == AppTab.MAP && mapTapMode != MapTapMode.NONE) {
-                        ModeBanner(
-                            text = if (mapTapMode == MapTapMode.PLACE_ANCHOR) "Нажми карту, чтобы поставить ориентир"
-                                else "Нажимай карту, чтобы добавить вершины зоны",
-                            onCancel = {
-                                mapTapMode = MapTapMode.NONE
-                                if (draftZone.isNotEmpty()) draftZone = emptyList()
-                                mapController.updateZones(zones, draftZone)
+                    if (selectedTab == AppTab.MAP) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                tonalElevation = 3.dp,
+                                shadowElevation = 3.dp
+                            ) {
+                                IconButton(onClick = { showMapStyle = true }) {
+                                    Icon(Icons.Outlined.Map, contentDescription = "Выбрать подложку карты")
+                                }
                             }
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                tonalElevation = 3.dp,
+                                shadowElevation = 3.dp
+                            ) {
+                                IconButton(onClick = { showMapLayers = true }) {
+                                    Icon(Icons.Outlined.Layers, contentDescription = "Слои карты")
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                tonalElevation = 3.dp,
+                                shadowElevation = 3.dp
+                            ) {
+                                IconButton(onClick = { centerMapOnCurrentPosition() }) {
+                                    Icon(Icons.Outlined.MyLocation, contentDescription = "Моё местоположение")
+                                }
+                            }
+                        }
+                        if (mapTapMode != MapTapMode.NONE) {
+                            ModeBanner(
+                                text = if (mapTapMode == MapTapMode.PLACE_ANCHOR) "Нажми карту, чтобы поставить ориентир"
+                                    else "Нажимай карту, чтобы добавить вершины зоны",
+                                onCancel = {
+                                    mapTapMode = MapTapMode.NONE
+                                    if (draftZone.isNotEmpty()) draftZone = emptyList()
+                                    mapController.updateZones(zones, draftZone)
+                                }
+                            )
+                        }
+                    } else {
+                        HeaderCard(
+                            tab = selectedTab,
+                            mode = positionMode,
+                            monitorEnabled = monitorEnabled,
+                            filterState = filterState,
+                            riskScore = riskScore,
+                            onCenter = { centerMapOnCurrentPosition() },
+                            onSettings = { navigateToTab(AppTab.SETTINGS) }
                         )
                     }
                 }
@@ -4227,7 +4269,7 @@ fun ClearGpsApp(
                                         premiumHaptics.setIntensity(value)
                                         premiumHaptics.play(PremiumHapticEvent.SELECTION)
                                     },
-                                    mode = positionMode, mapTheme = mapThemeMode, useWifi = useWifi, useCells = useCells,
+                                    mode = positionMode, useWifi = useWifi, useCells = useCells,
                                     useBle = useBle, showRadioPoints = showRadioPointsOnMap,
                                     wifiSsidBlacklist = wifiSsidBlacklist,
                                     manualFallbackEnabled = manualFallbackEnabled,
@@ -4372,14 +4414,6 @@ fun ClearGpsApp(
                                         diagnosticLogText = DiagnosticLogStore.read(context)
                                     },
                                     onMode = { requestedMode -> selectPositionMode(requestedMode) },
-                                    onMapTheme = {
-                                        mapThemeMode = it
-                                        prefs.edit().putString(ClearGpsPreferences.KEY_MAP_STYLE, it.key).apply()
-                                    },
-                                    onMapSource = {
-                                        mapSourceMode = it
-                                        prefs.edit().putString(ClearGpsPreferences.KEY_MAP_SOURCE, it.key).apply()
-                                    },
                                     onScanInterval = {
                                         scanIntervalSeconds = it.coerceIn(1, 30)
                                         prefs.edit().putInt(ClearGpsPreferences.KEY_SCAN_INTERVAL_SECONDS, scanIntervalSeconds).apply()
@@ -4724,7 +4758,7 @@ fun ClearGpsApp(
     }
     }
 
-    ClearGpsTheme(dark = mapIsDark) {
+    ClearGpsTheme(dark = systemDark) {
         if (selectedMapPlacePoints.isNotEmpty()) {
             RadioPointPlaceSheet(
                 points = selectedMapPlacePoints,
@@ -5307,22 +5341,32 @@ fun ClearGpsApp(
                 }
             )
         }
+        if (showMapStyle && selectedTab == AppTab.MAP) {
+            MapStyleBottomSheet(
+                mapSource = mapSourceMode,
+                onMapSource = { next ->
+                    mapSourceMode = next
+                    prefs.edit().putString(ClearGpsPreferences.KEY_MAP_SOURCE, next.key).apply()
+                },
+                mapIsDark = mapIsDark,
+                onMapTheme = { dark ->
+                    mapThemeMode = if (dark) MapThemeMode.DARK else MapThemeMode.LIGHT
+                    prefs.edit().putString(ClearGpsPreferences.KEY_MAP_STYLE, mapThemeMode.key).apply()
+                },
+                esriApiKeyConfigured = esriApiKeyConfigured,
+                onOpenEsriSettings = {
+                    showMapStyle = false
+                    navigateToTab(AppTab.SETTINGS)
+                },
+                onDismiss = { showMapStyle = false }
+            )
+        }
         if (showMapLayers && selectedTab == AppTab.MAP) {
             MapLayersBottomSheet(
                 visibility = mapLayerVisibility,
                 onVisibilityChange = { next ->
                     mapLayerVisibility = next
                     MapLayerPreferences.save(prefs, next)
-                },
-                mapSource = mapSourceMode,
-                onMapSource = { next ->
-                    mapSourceMode = next
-                    prefs.edit().putString(ClearGpsPreferences.KEY_MAP_SOURCE, next.key).apply()
-                },
-                mapTheme = mapThemeMode,
-                onMapTheme = { next ->
-                    mapThemeMode = next
-                    prefs.edit().putString(ClearGpsPreferences.KEY_MAP_STYLE, next.key).apply()
                 },
                 beaconDbAvailable = beaconDbLookupResult?.coordinate != null,
                 openCellIdCount = openCellIdRecords.count {
@@ -5624,13 +5668,133 @@ private fun MapLayerToggleRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun MapStyleBottomSheet(
+    mapSource: MapSourceMode,
+    onMapSource: (MapSourceMode) -> Unit,
+    mapIsDark: Boolean,
+    onMapTheme: (Boolean) -> Unit,
+    esriApiKeyConfigured: Boolean,
+    onOpenEsriSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surfaceContainerHigh
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Подложка карты", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Выбери стиль карты", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть выбор подложки")
+                }
+            }
+
+            val options = listOf(
+                Triple(MapSourceMode.ONLINE, "Open Free Map", Icons.Outlined.Map),
+                Triple(MapSourceMode.SATELLITE, "Спутник Esri", Icons.Outlined.LocationOn),
+                Triple(MapSourceMode.HYBRID, "Гибрид Esri", Icons.Outlined.Layers)
+            )
+            options.forEach { (source, title, icon) ->
+                val selected = mapSource == source
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { onMapSource(source) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(icon, contentDescription = null,
+                            tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                        Text(
+                            title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) colors.onSecondaryContainer else colors.onSurface
+                        )
+                        if (selected) Icon(
+                            Icons.Outlined.CheckCircle,
+                            contentDescription = "Выбрано",
+                            tint = colors.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
+            if (mapSource == MapSourceMode.ONLINE) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Тема Open Free Map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Surface(shape = CircleShape, color = colors.surfaceContainer) {
+                        Row(Modifier.fillMaxWidth().padding(4.dp)) {
+                            Surface(
+                                modifier = Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) {
+                                    onMapTheme(false)
+                                },
+                                shape = CircleShape,
+                                color = if (!mapIsDark) colors.secondaryContainer else Color.Transparent
+                            ) {
+                                Row(Modifier.padding(vertical = 11.dp),
+                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("☀", style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Светлая", style = MaterialTheme.typography.labelLarge,
+                                        color = if (!mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) {
+                                    onMapTheme(true)
+                                },
+                                shape = CircleShape,
+                                color = if (mapIsDark) colors.secondaryContainer else Color.Transparent
+                            ) {
+                                Row(Modifier.padding(vertical = 11.dp),
+                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("☾", style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Тёмная", style = MaterialTheme.typography.labelLarge,
+                                        color = if (mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ((mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) && !esriApiKeyConfigured) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.tertiaryContainer) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Для Esri нужен API-ключ", style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = colors.onTertiaryContainer)
+                        Text(
+                            "Выбранная подложка включена, но тайлы Esri загрузятся после настройки ключа в настройках приложения.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onTertiaryContainer
+                        )
+                        TextButton(onClick = onOpenEsriSettings) { Text("Настроить Esri") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun MapLayersBottomSheet(
     visibility: MapLayerVisibility,
     onVisibilityChange: (MapLayerVisibility) -> Unit,
-    mapSource: MapSourceMode,
-    onMapSource: (MapSourceMode) -> Unit,
-    mapTheme: MapThemeMode,
-    onMapTheme: (MapThemeMode) -> Unit,
     beaconDbAvailable: Boolean,
     openCellIdCount: Int,
     cellSiteCount: Int,
@@ -5747,45 +5911,6 @@ private fun MapLayersBottomSheet(
             MapLayerToggleRow("Зоны спуфинга", "Сохранённые зоны; черновик рисования остаётся видимым.", visibility.showRiskZones) {
                 onVisibilityChange(visibility.copy(showRiskZones = it))
             }
-            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Подложка", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapSourceMode.values().forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onMapSource(item) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, fontWeight = FontWeight.Medium)
-                        Text(
-                            when (item) {
-                                MapSourceMode.ONLINE -> "Обычная схема с дорогами, подписями и объектами."
-                                MapSourceMode.SATELLITE -> "Чистые спутниковые снимки Esri World Imagery."
-                                MapSourceMode.HYBRID -> "Спутник с дорогами, названиями мест и границами Esri."
-                                MapSourceMode.OFFLINE -> "Пустой офлайн-холст без внешних запросов тайлов."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                    RadioButton(selected = mapSource == item, onClick = { onMapSource(item) })
-                }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Тема интерфейса и карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapThemeMode.values().forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onMapTheme(item) }.padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(item.title, modifier = Modifier.weight(1f))
-                    RadioButton(selected = mapTheme == item, onClick = { onMapTheme(item) })
-                }
-            }
-            Text(
-                "Тема общая: отдельная светлая карта при тёмном интерфейсе пока не реализована.",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
             Spacer(Modifier.height(18.dp))
         }
     }
@@ -8664,7 +8789,7 @@ private fun SettingsScreen(
     hapticsEnabled: Boolean, hapticsIntensity: Float,
     onHapticsEnabled: (Boolean) -> Unit, onHapticsIntensity: (Float) -> Unit,
     onTestHaptics: () -> Unit,
-    mode: PositionMode, mapTheme: MapThemeMode, useWifi: Boolean, useCells: Boolean, useBle: Boolean,
+    mode: PositionMode, useWifi: Boolean, useCells: Boolean, useBle: Boolean,
     showRadioPoints: Boolean, manualFallbackEnabled: Boolean, databaseFacts: String,
     statusPointCount: Int, statusObservationCount: Int, statusCellSiteCount: Int,
     statusCellSectorCount: Int, statusOpenCellIdRecordCount: Int, statusLastScanAt: Long,
@@ -8696,7 +8821,7 @@ private fun SettingsScreen(
     scanIntervalSeconds: Int, adaptiveScan: Boolean, batteryProfile: BatteryProfile,
     powerSavingEnabled: Boolean, lowBatteryThresholdPercent: Int,
     publishLowAccuracy: Boolean, onPublishLowAccuracy: (Boolean) -> Unit,
-    onMode: (PositionMode) -> Unit, onMapTheme: (MapThemeMode) -> Unit, onMapSource: (MapSourceMode) -> Unit,
+    onMode: (PositionMode) -> Unit,
     onScanInterval: (Int) -> Unit, onScanIntervalFinished: () -> Unit,
     onAdaptiveScan: (Boolean) -> Unit, onBatteryProfile: (BatteryProfile) -> Unit,
     onPowerSavingEnabled: (Boolean) -> Unit,
@@ -9072,7 +9197,7 @@ private fun SettingsScreen(
 
         SettingsSectionToggle(
             title = "Карта и оформление",
-            summary = "Источник карты, тема и приватность тайлов",
+            summary = "API-ключ Esri и приватность тайлов",
             expanded = showMapOptions,
             onClick = { showMapOptions = !showMapOptions },
             onPositioned = { recordSectionPosition("map", it.toFloat()) }
@@ -9090,28 +9215,6 @@ private fun SettingsScreen(
         ) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Источник карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    MapSourceMode.values().forEach { item ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onMapSource(item) }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(item.title, fontWeight = FontWeight.Medium)
-                                Text(
-                                    when (item) {
-                                        MapSourceMode.ONLINE -> "Схема OpenFreeMap; сервер тайлов видит IP и область карты."
-                                        MapSourceMode.SATELLITE -> "Спутниковые снимки Esri без подписей; нужны интернет и API-ключ."
-                                        MapSourceMode.HYBRID -> "Спутник Esri с дорогами и подписями; нужны интернет и API-ключ."
-                                        MapSourceMode.OFFLINE -> "Без внешних тайлов: фон пустой, локальные точки остаются видны."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
-                            RadioButton(selected = mapSource == item, onClick = { onMapSource(item) })
-                        }
-                    }
                     if (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) {
                         HorizontalDivider(color = colors.outlineVariant)
                         Text("API-ключ Esri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -9141,17 +9244,6 @@ private fun SettingsScreen(
                             if (esriApiKeyConfigured) {
                                 OutlinedButton(onClick = onForgetEsriApiKey) { Text("Удалить") }
                             }
-                        }
-                    }
-                    HorizontalDivider(color = colors.outlineVariant)
-                    Text("Тема карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    MapThemeMode.values().forEach { item ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onMapTheme(item) }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(item.title, modifier = Modifier.weight(1f))
-                            RadioButton(selected = mapTheme == item, onClick = { onMapTheme(item) })
                         }
                     }
                 }
