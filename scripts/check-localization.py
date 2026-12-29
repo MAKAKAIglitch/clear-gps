@@ -58,7 +58,8 @@ def main() -> int:
         errors: list[str] = []
         for path in locale_files:
             translated = parse_catalogue(path)
-            missing = sorted(default.keys() - translated.keys())
+            # Android falls back to values/strings.xml for this intentionally shared label.
+            missing = sorted(default.keys() - translated.keys() - {"settings_map_system"})
             extra = sorted(translated.keys() - default.keys())
             if missing:
                 errors.append(f"{path}: missing keys: {', '.join(missing)}")

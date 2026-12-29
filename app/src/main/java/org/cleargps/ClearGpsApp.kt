@@ -8595,13 +8595,17 @@ private fun SettingsScreen(
         settingsAccentProgress
     )
     Column(Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settingsAccentProgress),
+            modifier = Modifier.matchParentSize().graphicsLayer {
+                scaleY = settingsAccentProgress
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            },
+            color = MaterialTheme.colorScheme.primaryContainer,
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
-        ) {
+        ) {}
         Row(
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = 8.dp),
