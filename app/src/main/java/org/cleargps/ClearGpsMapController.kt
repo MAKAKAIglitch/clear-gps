@@ -1065,7 +1065,7 @@ class ClearGpsMapController {
         selectedObservationSource = GeoJsonSource(SELECTED_OBSERVATION_SOURCE, emptyCollection())
         val pointSourceOptions = GeoJsonOptions()
             .withCluster(true)
-            .withClusterMaxZoom(14)
+            .withClusterMaxZoom(17)
             .withClusterRadius(48)
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
