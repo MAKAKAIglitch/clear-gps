@@ -39,33 +39,33 @@ internal fun GnssSatelliteDiagnosticsPanel(
             Text(stringResource(R.string.gnss_sat_title), style = MaterialTheme.typography.titleSmall)
             when {
                 radioOnly -> Text(
-                    "В режиме «Только радио» приложение не запрашивает GNSS, поэтому спутниковые данные не собираются.",
+                    stringResource(R.string.gnss_sat_radio_mode),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
                 !monitorEnabled -> Text(
-                    "Включи мониторинг в режиме GPS или Авто, чтобы получать данные от GNSS-приёмника.",
+                    stringResource(R.string.gnss_sat_enable_hint),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
                 snapshot == null -> Text(
-                    "Нет свежего снимка от GNSS-приёмника. Ожидание данных; предыдущие спутники не показываются как текущие.",
+                    stringResource(R.string.gnss_sat_waiting),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
                 else -> {
                     val satellites = snapshot.satellites
                     Text(
-                        "Видно: ${satellites.size} · используется в фиксе: ${snapshot.usedInFixCount}",
+                        stringResource(R.string.gnss_sat_summary, satellites.size, snapshot.usedInFixCount),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                     val meanCn0 = snapshot.meanCn0DbHz
                     Text(
-                        if (meanCn0 != null && meanCn0.isFinite()) "Средний C/N₀: " + String.format(Locale.US, "%.1f dB-Hz", meanCn0)
-                        else "C/N₀ не предоставлен приёмником",
+                        if (meanCn0 != null && meanCn0.isFinite()) stringResource(R.string.gnss_sat_cn0_mean, String.format(Locale.US, "%.1f dB-Hz", meanCn0))
+                        else stringResource(R.string.gnss_sat_cn0_missing),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                     if (satellites.isNotEmpty()) {
                         GnssSkyPlot(satellites)
                         Text(
-                            "Сверху — север. Кольца соответствуют высоте 0°, 30°, 60°; центр — 90° над горизонтом.",
+                            stringResource(R.string.gnss_sat_sky_legend),
                             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,11 +86,11 @@ internal fun GnssSatelliteDiagnosticsPanel(
                         )
                         ordered.take(48).forEach { SatelliteReadingRow(it) }
                         if (ordered.size > 48) Text(
-                            "Показаны 48 из ${ordered.size} спутников.",
+                            stringResource(R.string.gnss_sat_showing, ordered.size),
                             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                         )
                     } else Text(
-                        "Приёмник сообщил, что видимых спутников сейчас нет. Причина по этому факту неизвестна.",
+                        stringResource(R.string.gnss_sat_none_visible),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                     val satelliteAgcCount = satellites.count { it.agcDb != null }
@@ -99,23 +99,23 @@ internal fun GnssSatelliteDiagnosticsPanel(
                             Text(stringResource(R.string.gnss_sat_agc_title), style = MaterialTheme.typography.labelLarge)
                             snapshot.agcBands.forEach { band ->
                                 Text(
-                                    "${constellationName(band.constellationType)} · ${formatFrequency(band.carrierFrequencyHz)} · AGC " +
+                                    "${constellationName(band.constellationType, stringResource(R.string.common_unknown))} · ${formatFrequency(band.carrierFrequencyHz)} · AGC " +
                                         String.format(Locale.US, "%.1f dB", band.levelDb),
                                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                                 )
                             }
                         }
                         satelliteAgcCount > 0 -> Text(
-                            "AGC доступен для ${satelliteAgcCount} спутниковых измерений.",
+                            stringResource(R.string.gnss_sat_agc_available, satelliteAgcCount),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                         )
                         else -> Text(
-                            "AGC в текущем снимке недоступен. Это ограничение устройства/API, а не признак помех.",
+                            stringResource(R.string.gnss_sat_agc_unavailable),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                         )
                     }
                     Text(
-                        "Данные живые, хранятся только в памяти и автоматически исчезают после потери свежести. Значения AGC зависят от аппаратуры и сами по себе не подтверждают спуфинг или глушение.",
+                        stringResource(R.string.gnss_sat_privacy_note),
                         style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                     )
                 }
@@ -134,20 +134,20 @@ private fun SatelliteReadingRow(satellite: GnssSatelliteReading) {
         Surface(Modifier.size(9.dp), shape = CircleShape, color = if (satellite.usedInFix) colors.primary else colors.tertiary) {}
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                "${constellationName(satellite.constellationType)} · SVID ${satellite.svid}",
+                "${constellationName(satellite.constellationType, stringResource(R.string.common_unknown))} · SVID ${satellite.svid}",
                 style = MaterialTheme.typography.bodySmall
             )
-            val cn0 = satellite.cn0DbHz?.let { String.format(Locale.US, "%.1f dB-Hz", it) } ?: "C/N₀ —"
-            val elevation = satellite.elevationDegrees?.takeIf { it >= 0.0 }?.let { "${it.roundToInt()}°" } ?: "высота —"
-            val azimuth = satellite.azimuthDegrees?.let { "${it.roundToInt()}° аз." } ?: "азимут —"
+            val cn0 = satellite.cn0DbHz?.let { String.format(Locale.US, "%.1f dB-Hz", it) } ?: stringResource(R.string.gnss_sat_cn0_missing_short)
+            val elevation = satellite.elevationDegrees?.takeIf { it >= 0.0 }?.let { "${it.roundToInt()}°" } ?: stringResource(R.string.gnss_sat_elevation_missing)
+            val azimuth = satellite.azimuthDegrees?.let { "${it.roundToInt()}° аз." } ?: stringResource(R.string.gnss_sat_azimuth_missing)
             val frequency = (satellite.reportedCarrierFrequencyHz ?: satellite.measurementCarrierFrequencyHz)
-                ?.let(::formatFrequency) ?: "частота —"
+                ?.let(::formatFrequency) ?: stringResource(R.string.gnss_sat_frequency_missing)
             Text(listOf(cn0, elevation, azimuth, frequency).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             satellite.basebandCn0DbHz?.let {
-                Text("Baseband C/N₀: " + String.format(Locale.US, "%.1f dB-Hz", it), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.gnss_sat_baseband_cn0, String.format(Locale.US, "%.1f dB-Hz", it)), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             satellite.agcDb?.let {
-                Text("AGC: " + String.format(Locale.US, "%.1f dB", it), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.gnss_sat_agc_value, String.format(Locale.US, "%.1f dB", it)), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }
         Text(if (satellite.usedInFix) "В фиксе" else "Видим", style = MaterialTheme.typography.labelSmall, color = if (satellite.usedInFix) colors.primary else colors.onSurfaceVariant)
@@ -181,7 +181,7 @@ private fun GnssSkyPlot(satellites: List<GnssSatelliteReading>) {
     }
 }
 
-private fun constellationName(type: Int): String = when (type) {
+private fun constellationName(type: Int, unknownLabel: String): String = when (type) {
     GnssStatus.CONSTELLATION_GPS -> "GPS"
     GnssStatus.CONSTELLATION_SBAS -> "SBAS"
     GnssStatus.CONSTELLATION_GLONASS -> "GLONASS"
@@ -189,7 +189,7 @@ private fun constellationName(type: Int): String = when (type) {
     GnssStatus.CONSTELLATION_BEIDOU -> "BeiDou"
     GnssStatus.CONSTELLATION_GALILEO -> "Galileo"
     GnssStatus.CONSTELLATION_IRNSS -> "IRNSS"
-    else -> "Неизвестно"
+    else -> unknownLabel
 }
 
 private fun formatFrequency(frequencyHz: Double): String =

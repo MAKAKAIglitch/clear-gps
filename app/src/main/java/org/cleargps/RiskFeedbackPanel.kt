@@ -51,11 +51,19 @@ internal fun RiskFeedbackPanel(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.risk_feedback_title), style = MaterialTheme.typography.titleSmall)
             Text(
-                "Твоя метка помогает собрать набор для последующей калибровки, но сама по себе не доказывает атаку и не меняет текущий алгоритм.",
+                stringResource(R.string.risk_feedback_explainer),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (activeEvent && submittedSignature != signature) {
-                Text("Текущее событие: $filterState · риск $riskScore/100", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.risk_feedback_current_event, when (filterState) {
+                    "WAITING" -> stringResource(R.string.home_filter_waiting)
+                    "NORMAL" -> stringResource(R.string.home_filter_normal)
+                    "SUSPECT" -> stringResource(R.string.home_filter_suspect)
+                    "ZONE_RISK" -> stringResource(R.string.home_filter_zone_risk)
+                    "CORRECTING" -> stringResource(R.string.home_filter_correcting)
+                    "NO_FALLBACK" -> stringResource(R.string.home_filter_no_fallback)
+                    else -> filterState
+                }, riskScore), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pendingLabel = RiskFeedbackLabel.FALSE_ALARM }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.risk_feedback_false_alarm))
@@ -66,16 +74,16 @@ internal fun RiskFeedbackPanel(
                 }
             } else if (activeEvent && submittedSignature == signature) {
                 Text(
-                    "Для этого снимка уже сохранена метка. Она относится к твоей оценке, а не к объективно подтверждённому событию.",
+                    stringResource(R.string.risk_feedback_already_saved),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
             } else {
                 Text(stringResource(R.string.risk_feedback_available),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Text("Сохранено меток: $savedCount / 200", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.risk_feedback_saved_count, savedCount), style = MaterialTheme.typography.bodySmall)
             Text(
-                "Локально хранятся только состояние, баллы и фиксированные коды причин. Экспорт не содержит координат, радиоидентификаторов, сырых измерений или абсолютного времени.",
+                stringResource(R.string.risk_feedback_privacy),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,7 +98,7 @@ internal fun RiskFeedbackPanel(
     pendingLabel?.let { label ->
         AlertDialog(
             onDismissRequest = { pendingLabel = null },
-            title = { Text(if (label == RiskFeedbackLabel.FALSE_ALARM) "Пометить как ложную тревогу?" else "Пометить подозрение как обоснованное?") },
+            title = { Text(if (label == RiskFeedbackLabel.FALSE_ALARM) stringResource(R.string.risk_feedback_event_false_title) else stringResource(R.string.risk_feedback_event_suspected_title)) },
             text = { Text(stringResource(R.string.risk_feedback_confirm_body)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -106,7 +114,7 @@ internal fun RiskFeedbackPanel(
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.risk_feedback_clear_title)) },
-            text = { Text("Будут удалены все $savedCount меток. Экспортированный ранее файл не затрагивается.") },
+            text = { Text(stringResource(R.string.risk_feedback_clear_confirm, savedCount)) },
             confirmButton = {
                 TextButton(onClick = {
                     onClear()
@@ -114,7 +122,7 @@ internal fun RiskFeedbackPanel(
                     submittedSignature = null
                 }) { Text(stringResource(R.string.common_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) } }
         )
     }
 }

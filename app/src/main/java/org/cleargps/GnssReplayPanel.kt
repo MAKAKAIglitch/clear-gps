@@ -37,30 +37,30 @@ internal fun GnssReplayPanel(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.gnss_replay_title), style = MaterialTheme.typography.titleSmall)
             Text(
-                "Запись выключена по умолчанию. После явного подтверждения сохраняются спутниковые GNSS-поля, GPS/network-трек в относительных координатах East/North и доступные показания акселерометра, гироскопа, магнитометра и ориентации (до 5 образцов/с на тип). Абсолютные координаты и календарное время не записываются.",
+                stringResource(R.string.replay_recording_disabled_detail),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             Text(
                 if (radioCaptureAvailable) {
-                    "В режиме «Авто» во время записи дополнительно собираются доступные Wi‑Fi, сотовые и BLE-наблюдения. Сканирование выполняется не чаще раза в 15 секунд (или реже по интервалу в настройках); Android может ограничить его. В режиме GPS дополнительного радио-сканирования нет."
+                    stringResource(R.string.replay_radio_auto_detail)
                 } else {
-                    "В текущем режиме дополнительные радиосканирования для replay не запускаются. Трек и IMU могут раскрывать характер движения и положение/поворот телефона. Файл хранится только в закрытом хранилище приложения; экспортируй его вручную. Лимит — 2 МиБ."
+                    stringResource(R.string.replay_radio_other_detail)
                 },
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             Text(
-                "Можно открыть Clear GPS replay v1/v2 или CSV Google GnssLogger. В v2 записываются анонимные радионаблюдения с временным порядковым ID на одну сессию; BSSID, SSID, ID сот и BLE-адреса не экспортируются. CSV поддерживает Raw, Fix, Status, Agc и доступные Accel/Gyro/Mag/Orientation. IMU и радио пока не влияют на оценку риска.",
+                stringResource(R.string.replay_import_detail),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
             )
             val sizeKiB = "%.1f".format(java.util.Locale.ROOT, sizeBytes / 1024.0)
             Text(
                 when {
-                    recording -> "Запись активна · $sizeKiB КиБ из 2048 КиБ"
-                    hasSavedLog -> "Локальная запись готова · $sizeKiB КиБ"
-                    stopReason == "SIZE_LIMIT" -> "Запись остановлена при достижении лимита файла."
-                    stopReason == "INTERRUPTED" -> "Запись прервана перезапуском приложения; доступен неполный файл."
-                    stopReason == "SERVICE_STOP" -> "Запись остановлена вместе с мониторингом."
-                    else -> "Запись не активна."
+                    recording -> stringResource(R.string.replay_recording_size, sizeKiB)
+                    hasSavedLog -> stringResource(R.string.replay_saved_size, sizeKiB)
+                    stopReason == "SIZE_LIMIT" -> stringResource(R.string.replay_stopped_size)
+                    stopReason == "INTERRUPTED" -> stringResource(R.string.replay_interrupted)
+                    stopReason == "SERVICE_STOP" -> stringResource(R.string.replay_service_stopped)
+                    else -> stringResource(R.string.replay_not_active)
                 },
                 style = MaterialTheme.typography.bodySmall
             )
@@ -86,7 +86,7 @@ internal fun GnssReplayPanel(
                 }
             }
             if (!monitorEnabled || radioOnly) Text(
-                "Для записи включи мониторинг в режиме GPS или Авто; режим «Только радио» GNSS не считывает.",
+                stringResource(R.string.replay_gps_mode_hint),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
             )
             if (replayResult.isNotBlank()) Text(replayResult, style = MaterialTheme.typography.bodySmall, color = colors.primary)
@@ -96,11 +96,9 @@ internal fun GnssReplayPanel(
         onDismissRequest = { showConsent = false },
         title = { Text(stringResource(R.string.gnss_replay_consent_title)) },
         text = { Text(
-            "Будут сохранены доступные спутниковые поля, относительный GPS/network-трек, сводка фильтра и доступная IMU до 5 образцов/с на тип. " +
-                (if (radioCaptureAvailable) "В режиме «Авто» при записи дополнительно собираются радионаблюдения с интервалом не чаще раза в 15 секунд. " else "В текущем режиме дополнительный сбор радио не запускается. ") +
-                "Реальные BSSID, SSID, ID сотовых ячеек и BLE-адреса в файл не входят; вместо них используются временные порядковые ID только внутри записи. Трек, датчики и состав радио-наблюдений могут раскрывать контекст движения. Экспорт только вручную; IMU и радио пока не влияют на оценку риска. Автостоп — 2 МиБ или остановка мониторинга."
+            stringResource(if (radioCaptureAvailable) R.string.replay_consent_body_auto else R.string.replay_consent_body_no_radio)
         ) },
-        confirmButton = { TextButton(onClick = { showConsent = false; onStart() }) { Text("Начать запись") } },
+        confirmButton = { TextButton(onClick = { showConsent = false; onStart() }) { Text(stringResource(R.string.gnss_replay_start)) } },
         dismissButton = { TextButton(onClick = { showConsent = false }) { Text(stringResource(R.string.common_cancel)) } }
     )
     if (showDeleteConfirm) AlertDialog(
@@ -108,6 +106,6 @@ internal fun GnssReplayPanel(
         title = { Text(stringResource(R.string.gnss_replay_delete_title)) },
         text = { Text(stringResource(R.string.gnss_replay_delete_body)) },
         confirmButton = { TextButton(onClick = { onDelete(); showDeleteConfirm = false }) { Text(stringResource(R.string.common_delete)) } },
-        dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.common_cancel)) } }
     )
 }

@@ -28,62 +28,62 @@ internal fun RiskBreakdownPanel(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainer) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Из чего сложился уровень риска", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.risk_breakdown_title), style = MaterialTheme.typography.titleSmall)
             Text(
-                "Баллы компонентов — внутренние веса эвристики, не проценты вероятности. Детектор объединяет их по правилам; значения нельзя просто сложить.",
+                stringResource(R.string.risk_breakdown_explainer),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
-            BreakdownRow("Траектория и скорость", breakdown.motionEvaluated, breakdown.motionScore,
-                breakdown.motionReason, "Недостаточно свежих последовательных GPS-фиксов или корректных данных скорости.")
-            BreakdownRow("GPS ↔ независимая сетевая позиция", breakdown.crossSourceEvaluated, breakdown.crossSourceScore,
-                breakdown.crossSourceReason, "Сетевая позиция отсутствует, устарела или её точности недостаточно для сравнения.")
-            BreakdownRow("GPS ↔ локальная радио-оценка", breakdown.radioPositionEvaluated, breakdown.radioPositionScore,
-                breakdown.radioPositionReason, "Нет достаточно свежей радио-оценки с приемлемой точностью для сравнения.")
-            BreakdownRow("Физический GNSS ↔ скорость OBD-II", breakdown.obdSpeedEvaluated, breakdown.obdSpeedScore,
-                breakdown.obdSpeedReason, "Нет свежей скорости OBD-II либо качество/время пары GNSS–OBD недостаточно.")
-            BreakdownRow("Сырые GNSS/RF-признаки", breakdown.gnssSignalEvaluated, breakdown.gnssSignalScore,
-                breakdown.gnssSignalReason, "Нет свежих пригодных сигнальных метрик GNSS.")
-            BreakdownRow("Близость к аэропорту", breakdown.airportProximityEvaluated, breakdown.airportProximityScore,
-                breakdown.airportProximityReason, "Нет подтверждённого попадания в радиус аэропорта.", maxScore = 10)
+            BreakdownRow(stringResource(R.string.risk_motion), breakdown.motionEvaluated, breakdown.motionScore,
+                breakdown.motionReason, stringResource(R.string.risk_not_eval_motion))
+            BreakdownRow(stringResource(R.string.risk_cross_source), breakdown.crossSourceEvaluated, breakdown.crossSourceScore,
+                breakdown.crossSourceReason, stringResource(R.string.risk_not_eval_cross))
+            BreakdownRow(stringResource(R.string.risk_radio), breakdown.radioPositionEvaluated, breakdown.radioPositionScore,
+                breakdown.radioPositionReason, stringResource(R.string.risk_not_eval_radio))
+            BreakdownRow(stringResource(R.string.risk_obd), breakdown.obdSpeedEvaluated, breakdown.obdSpeedScore,
+                breakdown.obdSpeedReason, stringResource(R.string.risk_not_eval_obd))
+            BreakdownRow(stringResource(R.string.risk_rf), breakdown.gnssSignalEvaluated, breakdown.gnssSignalScore,
+                breakdown.gnssSignalReason, stringResource(R.string.risk_not_eval_gnss))
+            BreakdownRow(stringResource(R.string.risk_airport), breakdown.airportProximityEvaluated, breakdown.airportProximityScore,
+                breakdown.airportProximityReason, stringResource(R.string.risk_not_eval_airport), maxScore = 10)
 
             if (breakdown.motionCrossSourceBonus > 0) Text(
-                "Подтверждение независимым источником: +${breakdown.motionCrossSourceBonus} внутренних баллов за совместное срабатывание траектории и расхождения источников.",
+                stringResource(R.string.risk_bonus_motion, breakdown.motionCrossSourceBonus),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.radioCorroborationBonus > 0) Text(
-                "Поддержка локальной радио-оценки: +${breakdown.radioCorroborationBonus} внутренних баллов; радио не подтверждает подмену самостоятельно.",
+                stringResource(R.string.risk_bonus_radio, breakdown.radioCorroborationBonus),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.obdSpeedCorroborationBonus > 0) Text(
-                "Поддержка расхождения OBD-II/GNSS: +${breakdown.obdSpeedCorroborationBonus} внутренних баллов; OBD-II не подтверждает подмену самостоятельно.",
+                stringResource(R.string.risk_bonus_obd, breakdown.obdSpeedCorroborationBonus),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.gnssCorroborationBonus > 0) Text(
-                "Поддержка GNSS/RF: +${breakdown.gnssCorroborationBonus} внутренних баллов к другим сработавшим группам (ограничено 15).",
+                stringResource(R.string.risk_bonus_gnss, breakdown.gnssCorroborationBonus),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.zoneFloorActive) Text(
                 if (breakdown.zoneRaisedScore) {
-                    "Зона риска установила нижний порог 75: без порога было ${breakdown.combinedBeforeZone} внутренних баллов."
+                    stringResource(R.string.risk_zone_floor_raised, breakdown.combinedBeforeZone)
                 } else {
-                    "Зона риска учтена с нижним порогом 75; до применения порога уже было ${breakdown.combinedBeforeZone} внутренних баллов."
+                    stringResource(R.string.risk_zone_floor_applied, breakdown.combinedBeforeZone)
                 },
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.clampedAtHundred) Text(
-                "Совокупный балл превысил шкалу; значение ограничено максимумом 100.",
+                stringResource(R.string.risk_clamped),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             if (breakdown.temporalHoldFloorApplied) Text(
-                "Тревога удерживается по гистерезису: пока не накоплены последовательные спокойные фиксы, отображаемый балл не ниже 60.",
+                stringResource(R.string.risk_hysteresis),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Объединённый балл", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.risk_combined), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Text("${breakdown.rawCombinedScore}/100", style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Отображаемый уровень риска", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.risk_displayed), style = MaterialTheme.typography.titleSmall)
                 Text("${breakdown.finalScore}/100", style = MaterialTheme.typography.titleSmall)
             }
             LinearProgressIndicator(
@@ -115,7 +115,7 @@ private fun BreakdownRow(
                 progress = { score.coerceIn(0, maxScore) / maxScore.toFloat() }, modifier = Modifier.fillMaxWidth()
             )
             Text(
-                reason ?: "В этой группе пороговый тревожный признак не сработал.",
+                reason ?: stringResource(R.string.risk_not_triggered),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (score >= 60) colors.error else colors.onSurfaceVariant
             )

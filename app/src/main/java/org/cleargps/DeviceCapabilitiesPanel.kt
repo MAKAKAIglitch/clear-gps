@@ -49,7 +49,7 @@ internal fun DeviceCapabilitiesPanel() {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Возможности устройства",
+            stringResource(R.string.capability_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
@@ -59,7 +59,7 @@ internal fun DeviceCapabilitiesPanel() {
             color = colors.onSurfaceVariant
         )
         Text(
-            "Проверка локальная: сеть и радиосканирование не запускаются. Статические свойства показывают заявленные возможности; для GNSS используются только свежие данные, уже полученные работающим сервисом.",
+            stringResource(R.string.capability_local_check),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant
         )
@@ -100,7 +100,7 @@ internal fun DeviceCapabilitiesPanel() {
             }
         }
         Text(
-            "Неподтверждённая возможность отображается как неизвестная, а не как неисправность. Наличие датчика не означает, что его данные уже участвуют в live-слиянии позиции.",
+            stringResource(R.string.capability_unknown_note),
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant
         )
@@ -146,21 +146,21 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
 
     val rawGnssItem = when {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.N -> DeviceCapabilityItem(
-            "Сырые GNSS-измерения",
-            "API недоступен",
-            "На этой версии Android нет API raw GNSS, используемого детектором.",
+            context.getString(R.string.capability_raw_gnss),
+            context.getString(R.string.capability_api_unavailable),
+            context.getString(R.string.capability_raw_api_missing),
             false
         )
         rawMeasurementsFresh -> DeviceCapabilityItem(
-            "Сырые GNSS-измерения",
-            "Измерения получены недавно",
-            "Сервис уже получил свежие измерения приёмника. Для текущего статуса обнови отчёт после включения GPS/Авто.",
+            context.getString(R.string.capability_raw_gnss),
+            context.getString(R.string.capability_measurements_recent),
+            context.getString(R.string.capability_raw_fresh_detail),
             true
         )
         else -> DeviceCapabilityItem(
-            "Сырые GNSS-измерения",
-            "Пока не подтверждено",
-            "API Android доступен, но свежий поток измерений не наблюдался. Включи мониторинг в GPS/Авто и обнови отчёт; отсутствие данных само по себе не доказывает отсутствие поддержки.",
+            context.getString(R.string.capability_raw_gnss),
+            context.getString(R.string.capability_not_confirmed),
+            context.getString(R.string.capability_raw_not_seen),
             null
         )
     }
@@ -168,62 +168,62 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
     val agcItem = when {
         agcSatelliteCount > 0 || agcBandCount > 0 -> DeviceCapabilityItem(
             "AGC",
-            "Данные доступны",
-            "Текущий GNSS-снимок содержит AGC для ${agcSatelliteCount} спутников и ${agcBandCount} диапазонов. Детектор может использовать только фактически предоставленные значения.",
+            context.getString(R.string.capability_data_available),
+            context.getString(R.string.capability_agc_available_detail, agcSatelliteCount, agcBandCount),
             true
         )
         rawMeasurementsFresh -> DeviceCapabilityItem(
             "AGC",
-            "В свежих измерениях не сообщается",
-            "Приёмник не передал пригодные значения AGC в текущем снимке. Это отсутствие измерения, а не доказательство глушения или спуфинга.",
+            context.getString(R.string.capability_agc_not_reported),
+            context.getString(R.string.capability_agc_missing_detail),
             null
         )
         else -> DeviceCapabilityItem(
             "AGC",
-            "Пока неизвестно",
-            "Проверь снова при активном GNSS-мониторинге. Некоторые устройства и API не предоставляют AGC.",
+            context.getString(R.string.capability_check_again),
+            context.getString(R.string.capability_agc_unknown_detail),
             null
         )
     }
 
     val multiFrequencyItem = when {
         GnssFrequencyBandPolicy.indicatesMultiFrequency(observedBands) -> DeviceCapabilityItem(
-            "Несколько GNSS-частотных диапазонов",
-            "Наблюдались: ${observedBands.map { it.label }.sorted().joinToString()}",
-            "Это подтверждает приём сигналов в нескольких диапазонах в текущем снимке, но не доказывает двухчастотную поддержку каждого созвездия.",
+            context.getString(R.string.capability_multiband_title),
+            context.getString(R.string.capability_bands_observed, observedBands.map { it.label }.sorted().joinToString()),
+            context.getString(R.string.capability_multiband_detail),
             true
         )
         observedBands.size == 1 -> DeviceCapabilityItem(
-            "Несколько GNSS-частотных диапазонов",
-            "Наблюдался только один диапазон: ${observedBands.first().label}",
-            "Второй диапазон пока не подтверждён. Старый чипсет, условия приёма и состав видимых созвездий могут влиять на данные; это не признак атаки.",
+            context.getString(R.string.capability_multiband_title),
+            context.getString(R.string.capability_one_band_observed, observedBands.first().label),
+            context.getString(R.string.capability_second_band_missing),
             null
         )
         else -> DeviceCapabilityItem(
-            "Несколько GNSS-частотных диапазонов",
-            "Пока неизвестно",
-            "Приёмник не сообщил свежие частоты, достаточные для проверки. Отсутствие L5/E5 не считается признаком спуфинга.",
+            context.getString(R.string.capability_multiband_title),
+            context.getString(R.string.capability_check_again),
+            context.getString(R.string.capability_bands_not_reported),
             null
         )
     }
 
     val rttItem = when {
         !wifiRttSupported -> DeviceCapabilityItem(
-            "Wi-Fi RTT",
-            "Система не заявляет поддержку",
-            "RTT-измерения на этом устройстве не доступны по объявленным возможностям Android. Обычный Wi-Fi fingerprint не зависит от RTT.",
+            context.getString(R.string.capability_wifi_rtt),
+            context.getString(R.string.capability_system_no_rtt),
+            context.getString(R.string.capability_rtt_unsupported),
             false
         )
         wifiRttAvailable == true -> DeviceCapabilityItem(
-            "Wi-Fi RTT",
-            "Оборудование заявлено, сервис сейчас доступен",
-            "В текущей ветке RTT-измерения ещё не используются для определения позиции; наличие функции не означает, что RTT уже включён в алгоритм.",
+            context.getString(R.string.capability_wifi_rtt),
+            context.getString(R.string.capability_rtt_available),
+            context.getString(R.string.capability_rtt_not_used),
             true
         )
         else -> DeviceCapabilityItem(
-            "Wi-Fi RTT",
-            "Оборудование заявлено, но сервис сейчас недоступен",
-            "Доступность может зависеть от состояния Wi-Fi и системы. Фактический RTT-запрос не запускался.",
+            context.getString(R.string.capability_wifi_rtt),
+            context.getString(R.string.capability_rtt_service_unavailable),
+            context.getString(R.string.capability_rtt_unavailable_detail),
             null
         )
     }
@@ -233,24 +233,21 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
     val demSample = SrtmElevationDiagnosticsLiveStore.snapshot(nowElapsedRealtimeNanos)
     val demItem = when {
         demSample == null -> DeviceCapabilityItem(
-            "Офлайн-рельеф (SRTM)",
-            "Нет свежей выборки",
-            "Импортируйте нужный SRTM HGT-тайл, включите мониторинг и дождитесь доверенного GPS-фикса. Чтение выполняется не чаще раза в 15 секунд; высота не влияет на уровень риска.",
+            context.getString(R.string.capability_dem_title),
+            context.getString(R.string.capability_no_fresh_sample),
+            context.getString(R.string.capability_dem_no_sample_detail),
             null
         )
         demSample.elevationMeters == null || demSample.verticalDatum == null -> DeviceCapabilityItem(
-            "Офлайн-рельеф (SRTM)",
-            "Высота не извлечена",
-            "Для последнего доверенного GPS-фикса нет пригодной высоты: нужный тайл может отсутствовать, быть повреждённым или содержать void. Это не считается ошибкой GNSS и не повышает риск.",
+            context.getString(R.string.capability_dem_title),
+            context.getString(R.string.capability_elevation_missing),
+            context.getString(R.string.capability_dem_missing_detail),
             null
         )
         else -> DeviceCapabilityItem(
-            "Офлайн-рельеф (SRTM)",
-            "Выборка доступна",
-            "Рельеф: " + String.format(java.util.Locale.ROOT, "%.1f", demSample.elevationMeters) +
-                " м над геоидом EGM96 · возраст " +
-                ((nowElapsedRealtimeNanos - demSample.sampledAtElapsedRealtimeNanos) / 1_000_000_000L) +
-                " с. Это отдельная DEM-выборка: высота GNSS/барометра не сравнивается с ней, и TrustEngine её пока не использует.",
+            context.getString(R.string.capability_dem_title),
+            context.getString(R.string.capability_sample_available),
+            context.getString(R.string.capability_dem_value, String.format(java.util.Locale.ROOT, "%.1f", demSample.elevationMeters), (nowElapsedRealtimeNanos - demSample.sampledAtElapsedRealtimeNanos) / 1_000_000_000L),
             true
         )
     }
@@ -262,60 +259,53 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
     val imuSample = ImuMotionLiveStore.snapshot(nowElapsedRealtimeNanos)
     val imuMotionItem = when {
         !linearAcceleration || !rotationVector -> DeviceCapabilityItem(
-            "Горизонтальное ускорение IMU",
-            "Не хватает датчиков для ориентации",
-            "Для перевода линейного ускорения телефона в горизонтальные оси нужны TYPE_LINEAR_ACCELERATION и TYPE_ROTATION_VECTOR. Отсутствие любого из них нейтрально и не повышает риск GNSS.",
+            context.getString(R.string.capability_imu_horizontal),
+            context.getString(R.string.capability_imu_sensors_missing),
+            context.getString(R.string.capability_imu_sensors_missing_detail),
             false
         )
         imuSample == null -> DeviceCapabilityItem(
-            "Горизонтальное ускорение IMU",
-            "Нет свежих измерений",
-            "Включите мониторинг: данные считываются с частотой до 10 Гц, только пока служба активна. Выборка старше 500 мс считается устаревшей; позиция и уровень риска этими значениями пока не изменяются.",
+            context.getString(R.string.capability_imu_horizontal),
+            context.getString(R.string.capability_no_fresh_measurements),
+            context.getString(R.string.capability_imu_no_fresh_detail),
             null
         )
         else -> DeviceCapabilityItem(
-            "Горизонтальное ускорение IMU",
+            context.getString(R.string.capability_imu_horizontal),
             "Свежая выборка получена",
-            "Восток " + String.format(java.util.Locale.ROOT, "%.2f", imuSample.eastMetersPerSecondSquared) +
-                " м/с², север " + String.format(java.util.Locale.ROOT, "%.2f", imuSample.northMetersPerSecondSquared) +
-                " м/с² · возраст " + ((nowElapsedRealtimeNanos - imuSample.elapsedRealtimeNanos) / 1_000_000L) +
-                " мс. Это диагностический вход; live fusion и TrustEngine его пока не используют.",
+            context.getString(R.string.capability_imu_sample_detail, String.format(java.util.Locale.ROOT, "%.2f", imuSample.eastMetersPerSecondSquared), String.format(java.util.Locale.ROOT, "%.2f", imuSample.northMetersPerSecondSquared), (nowElapsedRealtimeNanos - imuSample.elapsedRealtimeNanos) / 1_000_000L),
             true
         )
     }
 
     return DeviceCapabilityReport(
-        androidVersion = Build.VERSION.RELEASE ?: "неизвестно",
+        androidVersion = Build.VERSION.RELEASE ?: context.getString(R.string.common_unknown),
         apiLevel = Build.VERSION.SDK_INT,
         items = listOf(
             DeviceCapabilityItem(
-                "GPS-провайдер",
+                context.getString(R.string.capability_gps_provider),
                 when (gpsEnabled) {
-                    true -> "Доступен и включён"
-                    false -> if (hasGpsProvider) "Есть, но выключен в системных настройках" else "Не обнаружен"
-                    null -> "Состояние неизвестно"
+                    true -> context.getString(R.string.capability_available_enabled)
+                    false -> if (hasGpsProvider) context.getString(R.string.capability_present_disabled) else context.getString(R.string.capability_not_detected)
+                    null -> context.getString(R.string.capability_state_unknown)
                 },
-                "Отчёт проверяет системный провайдер, но не запускает запрос геолокации и не начинает мониторинг.",
+                context.getString(R.string.capability_gps_provider_detail),
                 gpsEnabled
             ),
             rawGnssItem,
             agcItem,
             multiFrequencyItem,
             DeviceCapabilityItem(
-                "Барометр",
+                context.getString(R.string.capability_barometer),
                 when {
-                    !barometer -> "Датчик не обнаружен"
-                    pressureSample != null -> "Датчик обнаружен; показания свежие"
-                    else -> "Датчик обнаружен; свежих показаний сейчас нет"
+                    !barometer -> context.getString(R.string.capability_sensor_not_detected)
+                    pressureSample != null -> context.getString(R.string.capability_sensor_fresh)
+                    else -> context.getString(R.string.capability_sensor_no_fresh)
                 },
                 when {
-                    !barometer -> "Барометрическая часть оценки высоты недоступна; отсутствие датчика не повышает риск GNSS."
-                    pressureSample != null -> "Последнее показание " +
-                        String.format(java.util.Locale.ROOT, "%.2f", pressureSample.pressurePascals / 100.0) +
-                        " hPa, возраст " +
-                        ((nowElapsedRealtimeNanos - pressureSample.elapsedRealtimeNanos) / 1_000_000_000L) +
-                        " с. Считывание запускается только во время мониторинга; высота пока не входит в live TrustEngine."
-                    else -> "Датчик доступен, но свежих измерений нет. Запустите мониторинг, чтобы временно читать давление; данные остаются только в памяти и очищаются при остановке."
+                    !barometer -> context.getString(R.string.capability_barometer_unavailable)
+                    pressureSample != null -> context.getString(R.string.capability_pressure_value, String.format(java.util.Locale.ROOT, "%.2f", pressureSample.pressurePascals / 100.0), (nowElapsedRealtimeNanos - pressureSample.elapsedRealtimeNanos) / 1_000_000_000L)
+                    else -> context.getString(R.string.capability_pressure_not_fresh)
                 },
                 when {
                     !barometer -> false
@@ -327,24 +317,24 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
             imuMotionItem,
             rttItem,
             DeviceCapabilityItem(
-                "Акселерометр",
-                if (accelerometer) "Датчик обнаружен" else "Датчик не обнаружен",
-                if (accelerometer) "Наличие подтверждено; live fusion IMU с позицией пока не реализован."
-                else "Счисление движения по акселерометру недоступно.",
+                context.getString(R.string.capability_accelerometer),
+                if (accelerometer) context.getString(R.string.capability_sensor_present) else context.getString(R.string.capability_sensor_not_detected),
+                if (accelerometer) context.getString(R.string.capability_imu_fusion_not_used)
+                else context.getString(R.string.capability_accel_unavailable),
                 accelerometer
             ),
             DeviceCapabilityItem(
-                "Гироскоп",
-                if (gyroscope) "Датчик обнаружен" else "Датчик не обнаружен",
-                if (gyroscope) "Наличие подтверждено; live fusion IMU с позицией пока не реализован."
-                else "Измерение вращения по гироскопу недоступно.",
+                context.getString(R.string.capability_gyroscope),
+                if (gyroscope) context.getString(R.string.capability_sensor_present) else context.getString(R.string.capability_sensor_not_detected),
+                if (gyroscope) context.getString(R.string.capability_imu_fusion_not_used)
+                else context.getString(R.string.capability_gyro_unavailable),
                 gyroscope
             ),
             DeviceCapabilityItem(
-                "Магнитометр",
-                if (magnetometer) "Датчик обнаружен" else "Датчик не обнаружен",
-                if (magnetometer) "Датчик есть; курс GNSS с магнитным курсом в текущем алгоритме не объединяется."
-                else "Магнитный курс недоступен.",
+                context.getString(R.string.capability_magnetometer),
+                if (magnetometer) context.getString(R.string.capability_sensor_present) else context.getString(R.string.capability_sensor_not_detected),
+                if (magnetometer) context.getString(R.string.capability_magnetometer_not_fused)
+                else context.getString(R.string.capability_magnetic_heading_unavailable),
                 magnetometer
             )
         )
