@@ -1112,7 +1112,7 @@ class ClearGpsMapController {
         style.addLayer(CircleLayer(OBSERVATION_POINTS_LAYER, OBSERVATION_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(5.5f), PropertyFactory.circleColor("#0D9488"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        ).withFilter(Expression.not(Expression.has("point_count"))))
         style.addLayer(CircleLayer(OBSERVATION_CLUSTERS_LAYER, OBSERVATION_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#0D9488"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
@@ -1137,21 +1137,21 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#16A34A"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.all(
-            Expression.neq(Expression.get("cluster"), true),
+            Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "wifi")
         )))
         style.addLayer(CircleLayer(CELL_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#A855F7"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.all(
-            Expression.neq(Expression.get("cluster"), true),
+            Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell")
         )))
         style.addLayer(CircleLayer(BLE_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#F59E0B"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
         ).withFilter(Expression.all(
-            Expression.neq(Expression.get("cluster"), true),
+            Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "ble")
         )))
         style.addLayer(CircleLayer(RADIO_CLUSTERS_LAYER, RADIO_POINTS_SOURCE).withProperties(
@@ -1168,7 +1168,7 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#F97316"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        ).withFilter(Expression.not(Expression.has("point_count"))))
         style.addLayer(CircleLayer(OPENCELLID_CLUSTERS_LAYER, OPENCELLID_SOURCE).withProperties(
             PropertyFactory.circleRadius(13f), PropertyFactory.circleColor("#F97316"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
@@ -1183,7 +1183,7 @@ class ClearGpsMapController {
             PropertyFactory.circleRadius(5.5f), PropertyFactory.circleColor("#F97316"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
             PropertyFactory.circleOpacity(0.82f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
+        ).withFilter(Expression.not(Expression.has("point_count"))))
         style.addLayer(CircleLayer(OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER, OPENSTREETMAP_STRUCTURES_SOURCE).withProperties(
             PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#F97316"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
@@ -1212,7 +1212,7 @@ class ClearGpsMapController {
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleOpacity(0.98f)
         ).withFilter(Expression.all(
-            Expression.neq(Expression.get("cluster"), true),
+            Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell_site")
         )))
         style.addLayer(SymbolLayer(CELL_SITE_ICONS_LAYER, RADIO_POINTS_SOURCE).withProperties(
@@ -1223,7 +1223,7 @@ class ClearGpsMapController {
             PropertyFactory.iconAnchor("center"),
             PropertyFactory.iconOpacity(1.0f)
         ).withFilter(Expression.all(
-            Expression.neq(Expression.get("cluster"), true),
+            Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell_site")
         )))
         style.addLayer(CircleLayer(BEACONDB_LAYER, BEACONDB_SOURCE).withProperties(
