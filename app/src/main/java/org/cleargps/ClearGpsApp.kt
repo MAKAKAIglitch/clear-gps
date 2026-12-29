@@ -7793,6 +7793,9 @@ private fun PointEditDialog(
     var lon by remember(point.id) { mutableStateOf(point.longitude?.toString().orEmpty()) }
     var accuracy by remember(point.id) { mutableStateOf(point.accuracyMeters?.toString().orEmpty()) }
     var error by remember(point.id) { mutableStateOf("") }
+    val bothCoordinatesMessage = stringResource(R.string.point_edit_both_coordinates)
+    val coordinateRangeMessage = stringResource(R.string.point_edit_range_error)
+    val accuracyMessage = stringResource(R.string.point_edit_accuracy_error)
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.point_edit_title)) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -7817,10 +7820,10 @@ private fun PointEditDialog(
                 val latitude = lat.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
                 val longitude = lon.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
                 val acc = accuracy.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
-                if ((latitude == null) != (longitude == null)) error = stringResource(R.string.point_edit_both_coordinates)
+                if ((latitude == null) != (longitude == null)) error = bothCoordinatesMessage
                 else if (latitude != null && (!latitude.isFinite() || latitude !in -90.0..90.0 ||
-                        longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0)) error = stringResource(R.string.point_edit_range_error)
-                else if (acc != null && (!acc.isFinite() || acc <= 0.0)) error = stringResource(R.string.point_edit_accuracy_error)
+                        longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0)) error = coordinateRangeMessage
+                else if (acc != null && (!acc.isFinite() || acc <= 0.0)) error = accuracyMessage
                 else onSave(label, ssid, notes, latitude, longitude, acc)
             }) { Text(stringResource(R.string.common_save)) }
         },
@@ -8442,13 +8445,15 @@ private fun SpoofZoneEditorDialog(
                 val lon = longitude.trim().replace(',', '.').toDoubleOrNull()
                 val meters = radius.toDoubleOrNull()
                 val zoneName = name.trim()
-                try {
-                    require(zoneName.isNotBlank()) { stringResource(R.string.zone_editor_name_required) }
-                    require(lat != null && lon != null && meters != null) { stringResource(R.string.zone_editor_coordinates_invalid) }
-                    val points = SpoofZoneEditorPolicy.circlePoints(lat, lon, meters)
-                    onSave(zone.copy(name = zoneName, points = points, enabled = enabled))
-                } catch (validation: IllegalArgumentException) {
-                    error = validation.message ?: stringResource(R.string.zone_editor_parameters_invalid)
+                when {
+                    zoneName.isBlank() -> error = nameRequiredMessage
+                    lat == null || lon == null || meters == null -> error = coordinatesInvalidMessage
+                    else -> try {
+                        val points = SpoofZoneEditorPolicy.circlePoints(lat, lon, meters)
+                        onSave(zone.copy(name = zoneName, points = points, enabled = enabled))
+                    } catch (validation: IllegalArgumentException) {
+                        error = validation.message ?: parametersInvalidMessage
+                    }
                 }
             }) { Text(stringResource(R.string.common_save)) }
         },
