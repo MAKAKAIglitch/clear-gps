@@ -8388,6 +8388,9 @@ private fun SpoofZoneEditorDialog(
     }
     var enabled by remember(zone.id) { mutableStateOf(zone.enabled) }
     var error by remember(zone.id) { mutableStateOf<String?>(null) }
+    val nameRequiredMessage = stringResource(R.string.zone_editor_name_required)
+    val coordinatesInvalidMessage = stringResource(R.string.zone_editor_coordinates_invalid)
+    val parametersInvalidMessage = stringResource(R.string.zone_editor_parameters_invalid)
 
     AlertDialog(
         onDismissRequest = onDismiss,
