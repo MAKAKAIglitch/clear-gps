@@ -8311,36 +8311,128 @@ private fun ZonesScreen(
             onRefreshAirportCatalog()
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
-        Text(stringResource(R.string.zones_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.zones_description),
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = ClearGpsUiTokens.ScreenHorizontalPadding,
+                vertical = ClearGpsUiTokens.ScreenVerticalPadding
+            ),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                stringResource(R.string.zones_title),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                stringResource(R.string.zones_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomEnd = 18.dp, bottomStart = 18.dp),
+            color = colors.primaryContainer
+        ) {
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.primary.copy(alpha = 0.12f)
+                ) {
+                    Icon(
+                        Icons.Outlined.Shield,
+                        contentDescription = null,
+                        modifier = Modifier.padding(13.dp).size(28.dp),
+                        tint = colors.onPrimaryContainer
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        zones.size.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onPrimaryContainer
+                    )
+                    Text(
+                        stringResource(R.string.zones_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.onPrimaryContainer
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        zones.count { it.enabled }.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onPrimaryContainer
+                    )
+                    Text(
+                        stringResource(R.string.zones_vertices_enabled, 0).substringBeforeLast(" "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.78f)
+                    )
+                }
+            }
+        }
+
+        Surface(
+            Modifier.fillMaxWidth().animateContentSize(),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
+            color = colors.surfaceContainerLow
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.zones_airports), fontWeight = FontWeight.SemiBold)
+                    Surface(shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer) {
+                        Icon(
+                            Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.padding(10.dp).size(23.dp),
+                            tint = colors.onSecondaryContainer
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.zones_airports), style = MaterialTheme.typography.titleMedium)
                         Text(
                             stringResource(R.string.zones_airport_detail),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
                     }
-                    Switch(
-                        checked = airportAvoidanceEnabled,
-                        onCheckedChange = onAirportAvoidanceEnabled
-                    )
+                    Switch(checked = airportAvoidanceEnabled, onCheckedChange = onAirportAvoidanceEnabled)
                 }
-                Text(stringResource(R.string.zones_airport_radius, airportRadiusMeters), fontWeight = FontWeight.Medium)
-                Slider(
-                    value = airportRadiusMeters.toFloat(),
-                    onValueChange = { onAirportRadiusMeters(it.toInt()) },
-                    valueRange = SpoofZoneService.MIN_AIRPORT_RADIUS_METERS.toFloat()..
-                        SpoofZoneService.MAX_AIRPORT_RADIUS_METERS.toFloat(),
-                    steps = 19,
-                    enabled = airportAvoidanceEnabled
-                )
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (airportAvoidanceEnabled) colors.secondaryContainer.copy(alpha = 0.55f)
+                    else colors.surfaceContainerHighest
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            stringResource(R.string.zones_airport_radius, airportRadiusMeters),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Slider(
+                            value = airportRadiusMeters.toFloat(),
+                            onValueChange = { onAirportRadiusMeters(it.toInt()) },
+                            valueRange = SpoofZoneService.MIN_AIRPORT_RADIUS_METERS.toFloat()..
+                                SpoofZoneService.MAX_AIRPORT_RADIUS_METERS.toFloat(),
+                            steps = 19,
+                            enabled = airportAvoidanceEnabled
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = airportExclusions,
                     onValueChange = onAirportExclusions,
@@ -8351,12 +8443,15 @@ private fun ZonesScreen(
                     singleLine = false,
                     minLines = 1,
                     maxLines = 3,
-                    enabled = airportAvoidanceEnabled
+                    enabled = airportAvoidanceEnabled,
+                    shape = RoundedCornerShape(18.dp)
                 )
+
                 HorizontalDivider(color = colors.outlineVariant)
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.zones_catalog_consent), fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.zones_catalog_consent), style = MaterialTheme.typography.titleSmall)
                         Text(
                             stringResource(R.string.zones_catalog_consent_detail),
                             style = MaterialTheme.typography.bodySmall,
@@ -8368,72 +8463,216 @@ private fun ZonesScreen(
                         onCheckedChange = onAirportCatalogOnlineEnabled
                     )
                 }
-                Text(
-                    when {
-                        !airportCatalogAvailable -> stringResource(R.string.zones_catalog_missing)
-                        airportCatalogStale -> stringResource(R.string.zones_catalog_stale, airportCatalogCount, airportCatalogSource)
-                        else -> stringResource(R.string.zones_catalog_available, airportCatalogCount, dateTime(airportCatalogUpdatedAt))
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant
-                )
+
+                val catalogStatus = when {
+                    !airportCatalogAvailable -> stringResource(R.string.zones_catalog_missing)
+                    airportCatalogStale -> stringResource(
+                        R.string.zones_catalog_stale, airportCatalogCount, airportCatalogSource
+                    )
+                    else -> stringResource(
+                        R.string.zones_catalog_available, airportCatalogCount, dateTime(airportCatalogUpdatedAt)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceContainerHighest
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant)
+                        Spacer(Modifier.width(9.dp))
+                        Text(
+                            catalogStatus,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
                 FilledTonalButton(
                     onClick = onRefreshAirportCatalog,
                     enabled = airportCatalogOnlineEnabled && !airportCatalogRefreshing,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(ClearGpsUiTokens.ControlCornerRadius)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Text(if (airportCatalogRefreshing) stringResource(R.string.zones_catalog_loading) else stringResource(R.string.zones_catalog_refresh))
+                    Icon(Icons.Outlined.Refresh, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (airportCatalogRefreshing) stringResource(R.string.zones_catalog_loading)
+                        else stringResource(R.string.zones_catalog_refresh)
+                    )
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(onClick = onStartDraw, modifier = Modifier.weight(1f), shape = RoundedCornerShape(ClearGpsUiTokens.ControlCornerRadius)) {
-                Icon(Icons.Outlined.EditLocationAlt, null); Spacer(Modifier.width(6.dp))
-                Text(if (mapTapMode == MapTapMode.DRAW_ZONE) stringResource(R.string.zones_draw_enabled) else stringResource(R.string.zones_draw_start))
-            }
-            OutlinedButton(onClick = onSaveDraft, enabled = draftZone.size >= 3, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
-                Text(stringResource(R.string.zones_save_draft, draftZone.size))
-            }
-        }
-        if (mapTapMode == MapTapMode.DRAW_ZONE) {
-            Text(stringResource(R.string.zones_draft_points, draftZone.size),
-                style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            TextButton(onClick = onCancelDraw) { Text(stringResource(R.string.zones_cancel_drawing)) }
-        }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
-            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.zones_exchange_title), fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.zones_exchange_detail),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilledTonalButton(onClick = onExportJson, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.zones_export_json)) }
-                    FilledTonalButton(onClick = onExportGeoJson, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.zones_export_geojson)) }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.zones_draw_start), style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = onStartDraw,
+                    modifier = Modifier.weight(1.15f).heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+                ) {
+                    Icon(Icons.Outlined.EditLocationAlt, contentDescription = null)
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        if (mapTapMode == MapTapMode.DRAW_ZONE) stringResource(R.string.zones_draw_enabled)
+                        else stringResource(R.string.zones_draw_start)
+                    )
                 }
-                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = onSaveDraft,
+                    enabled = draftZone.size >= 3,
+                    modifier = Modifier.weight(0.85f).heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(topStart = 12.dp, topEnd = 22.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
+                ) {
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.zones_save_draft, draftZone.size))
+                }
+            }
+            AnimatedVisibility(visible = mapTapMode == MapTapMode.DRAW_ZONE) {
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.tertiaryContainer
+                ) {
+                    Row(
+                        Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.zones_draft_points, draftZone.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.onTertiaryContainer
+                            )
+                            Text(
+                                stringResource(R.string.zones_cancel_drawing),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onTertiaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                        TextButton(onClick = onCancelDraw) {
+                            Text(stringResource(R.string.common_cancel), color = colors.onTertiaryContainer)
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = colors.surfaceContainerLow
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.ImportExport, contentDescription = null, tint = colors.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.zones_exchange_title), style = MaterialTheme.typography.titleMedium)
+                }
+                Text(
+                    stringResource(R.string.zones_exchange_detail),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilledTonalButton(
+                        onClick = onExportJson,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text(stringResource(R.string.zones_export_json)) }
+                    FilledTonalButton(
+                        onClick = onExportGeoJson,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text(stringResource(R.string.zones_export_geojson)) }
+                }
+                OutlinedButton(
+                    onClick = onImport,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Outlined.Storage, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.zones_import_geojson))
                 }
             }
         }
-        if (zones.isEmpty()) EmptyState(stringResource(R.string.zones_empty_title), stringResource(R.string.zones_empty_detail))
-        zones.forEach { zone ->
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), color = colors.surfaceContainerHigh) {
-                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Shield, null, tint = colors.primary); Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(zone.name, fontWeight = FontWeight.SemiBold)
-                            Text(if (zone.enabled) stringResource(R.string.zones_vertices_enabled, zone.points.size) else stringResource(R.string.zones_vertices_disabled, zone.points.size),
-                                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.zones_title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                zones.size.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant
+            )
+        }
+
+        if (zones.isEmpty()) {
+            EmptyState(stringResource(R.string.zones_empty_title), stringResource(R.string.zones_empty_detail))
+        } else {
+            zones.forEachIndexed { index, zone ->
+                Surface(
+                    Modifier.fillMaxWidth().animateContentSize(),
+                    shape = when (index) {
+                        0 -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
+                        zones.lastIndex -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
+                        else -> RoundedCornerShape(18.dp)
+                    },
+                    color = if (zone.enabled) colors.surfaceContainer else colors.surfaceContainerLow
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = RoundedCornerShape(15.dp),
+                                color = if (zone.enabled) colors.primaryContainer else colors.surfaceContainerHighest
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(10.dp).size(22.dp),
+                                    tint = if (zone.enabled) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(zone.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (zone.enabled) stringResource(R.string.zones_vertices_enabled, zone.points.size)
+                                    else stringResource(R.string.zones_vertices_disabled, zone.points.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = zone.enabled, onCheckedChange = { onToggle(zone, it) })
                         }
-                        Switch(checked = zone.enabled, onCheckedChange = { onToggle(zone, it) })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { onEdit(zone) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.zones_edit))
-                        }
-                        OutlinedButton(onClick = { onDelete(zone) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.zones_delete))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { onEdit(zone) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Icon(Icons.Outlined.Edit, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.zones_edit))
+                            }
+                            OutlinedButton(
+                                onClick = { onDelete(zone) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.zones_delete))
+                            }
                         }
                     }
                 }
