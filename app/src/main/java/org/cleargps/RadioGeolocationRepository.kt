@@ -720,7 +720,7 @@ class RadioGeolocationRepository(private val context: Context) {
         val totalScanDurationMillis = ((System.nanoTime() - scanStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticLogStore.log(
             context, "RADIO",
-            "Сканирование завершено за " + totalScanDurationMillis + " мс: сбор=" + snapshotDurationMillis + " мс, локальная БД=" + localDbStageDurationMillis + " мс, OpenCellID=" + openCellIdDurationMillis + " мс, база вышек=" + localCellSiteDurationMillis + " мс, fusion=" + fusionDurationMillis + " мс, запись SQLite=" + recordDurationMillis + " мс; " +
+            "Сканирование завершено за " + totalScanDurationMillis + " мс: сбор=" + snapshotDurationMillis + " мс, локальная БД=" + localDbStageDurationMillis + " мс, база вышек=" + localCellSiteDurationMillis + " мс, fusion=" + fusionDurationMillis + " мс, запись SQLite=" + recordDurationMillis + " мс; " +
             "Wi-Fi=${snapshot.wifiCount}, соты=${snapshot.cellCount}, BLE=${snapshot.bleCount}, " +
                 "Wi-Fi RTT responders=${snapshot.wifiRttResponderCount}, координат=${snapshot.wifiRttLocatedResponderCount}, " +
                 "Wi-Fi age=${snapshot.wifiAgeMillis?.div(1_000) ?: "unknown"}s, cell age=${snapshot.cellAgeMillis?.div(1_000) ?: "unknown"}s, " +
