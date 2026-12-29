@@ -8384,6 +8384,7 @@ private fun SpoofZoneEditorDialog(
     onDismiss: () -> Unit,
     onSave: (SavedRiskZone) -> Unit
 ) {
+    val context = LocalContext.current
     val initial = remember(zone.id) {
         SpoofZoneEditorPolicy.parameters(zone)
             ?: SpoofZoneEditorPolicy.parameters(
@@ -8406,7 +8407,7 @@ private fun SpoofZoneEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Редактор зоны") },
+        title = { Text(stringResource(R.string.zone_editor_title)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -8416,36 +8417,36 @@ private fun SpoofZoneEditorDialog(
                     value = name,
                     onValueChange = { name = it.take(80) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Название") },
+                    label = { Text(stringResource(R.string.zone_editor_name)) },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = latitude,
                     onValueChange = { latitude = it.take(24) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Широта центра") },
+                    label = { Text(stringResource(R.string.zone_editor_latitude)) },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = longitude,
                     onValueChange = { longitude = it.take(24) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Долгота центра") },
+                    label = { Text(stringResource(R.string.zone_editor_longitude)) },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = radius,
                     onValueChange = { radius = it.filter { char -> char.isDigit() }.take(6) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Радиус, м") },
+                    label = { Text(stringResource(R.string.zone_editor_radius)) },
                     singleLine = true
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Зона активна", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.zone_editor_active), modifier = Modifier.weight(1f))
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
                 }
                 Text(
-                    "При сохранении зона будет построена как окружность с указанным центром и радиусом. Текущий полигон преобразуется в ближайшую описывающую окружность.",
+                    stringResource(R.string.zone_editor_shape_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -8460,16 +8461,16 @@ private fun SpoofZoneEditorDialog(
                 val meters = radius.toDoubleOrNull()
                 val zoneName = name.trim()
                 try {
-                    require(zoneName.isNotBlank()) { "Укажи название зоны." }
-                    require(lat != null && lon != null && meters != null) { "Проверь координаты и радиус." }
+                    require(zoneName.isNotBlank()) { stringResource(R.string.zone_editor_name_required) }
+                    require(lat != null && lon != null && meters != null) { stringResource(R.string.zone_editor_coordinates_invalid) }
                     val points = SpoofZoneEditorPolicy.circlePoints(lat, lon, meters)
                     onSave(zone.copy(name = zoneName, points = points, enabled = enabled))
                 } catch (validation: IllegalArgumentException) {
-                    error = validation.message ?: "Некорректные параметры зоны."
+                    error = validation.message ?: stringResource(R.string.zone_editor_parameters_invalid)
                 }
-            }) { Text("Сохранить") }
+            }) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
 }
 
@@ -8497,16 +8498,16 @@ private fun ZonesScreen(
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
-        Text("Зоны спуфинга", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text("Отмечай участки, где телефон показывает ложное или скачкообразное местоположение. Каждая зона хранится локально и может отдельно включаться в фильтре.",
+        Text(stringResource(R.string.zones_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.zones_description),
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Аэропорты", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.zones_airports), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "В радиусе аэропорта радио-точки не записываются и не участвуют в оценке. Близость к аэропорту добавляет только слабый контекстный сигнал риска — это не жёсткое состояние ZONE_RISK.",
+                            stringResource(R.string.zones_airport_detail),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -8516,7 +8517,7 @@ private fun ZonesScreen(
                         onCheckedChange = onAirportAvoidanceEnabled
                     )
                 }
-                Text("Радиус исключения: ${airportRadiusMeters} м", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.zones_airport_radius, airportRadiusMeters), fontWeight = FontWeight.Medium)
                 Slider(
                     value = airportRadiusMeters.toFloat(),
                     onValueChange = { onAirportRadiusMeters(it.toInt()) },
@@ -8529,9 +8530,9 @@ private fun ZonesScreen(
                     value = airportExclusions,
                     onValueChange = onAirportExclusions,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Исключения ICAO/IATA") },
-                    placeholder = { Text("LSGG, GVA") },
-                    supportingText = { Text("Коды через запятую. Исключённые аэропорты не создают буфер.") },
+                    label = { Text(stringResource(R.string.zones_icao_label)) },
+                    placeholder = { Text(stringResource(R.string.zones_icao_placeholder)) },
+                    supportingText = { Text(stringResource(R.string.zones_icao_support)) },
                     singleLine = false,
                     minLines = 1,
                     maxLines = 3,
@@ -8540,9 +8541,9 @@ private fun ZonesScreen(
                 HorizontalDivider(color = colors.outlineVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Разрешить загрузку каталога", fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.zones_catalog_consent), fontWeight = FontWeight.Medium)
                         Text(
-                            "Отдельное согласие на один HTTPS GET публичного списка аэропортов. Координаты устройства и радиоданные не отправляются.",
+                            stringResource(R.string.zones_catalog_consent_detail),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -8554,9 +8555,9 @@ private fun ZonesScreen(
                 }
                 Text(
                     when {
-                        !airportCatalogAvailable -> "Офлайн-каталог пока отсутствует. После загрузки он сохранится локально."
-                        airportCatalogStale -> "Локальный кэш устарел: ${airportCatalogCount} аэропортов · ${airportCatalogSource}."
-                        else -> "Локально доступно: ${airportCatalogCount} аэропортов · обновлён ${dateTime(airportCatalogUpdatedAt)}."
+                        !airportCatalogAvailable -> stringResource(R.string.zones_catalog_missing)
+                        airportCatalogStale -> stringResource(R.string.zones_catalog_stale, airportCatalogCount, airportCatalogSource)
+                        else -> stringResource(R.string.zones_catalog_available, airportCatalogCount, dateTime(airportCatalogUpdatedAt))
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
@@ -8567,39 +8568,39 @@ private fun ZonesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(if (airportCatalogRefreshing) "Загружаю каталог…" else "Загрузить / обновить офлайн-каталог")
+                    Text(if (airportCatalogRefreshing) stringResource(R.string.zones_catalog_loading) else stringResource(R.string.zones_catalog_refresh))
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             FilledTonalButton(onClick = onStartDraw, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                 Icon(Icons.Outlined.EditLocationAlt, null); Spacer(Modifier.width(6.dp))
-                Text(if (mapTapMode == MapTapMode.DRAW_ZONE) "Рисование включено" else "Нарисовать зону")
+                Text(if (mapTapMode == MapTapMode.DRAW_ZONE) stringResource(R.string.zones_draw_enabled) else stringResource(R.string.zones_draw_start))
             }
             OutlinedButton(onClick = onSaveDraft, enabled = draftZone.size >= 3, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
-                Text("Сохранить (" + draftZone.size + ")")
+                Text(stringResource(R.string.zones_save_draft, draftZone.size))
             }
         }
         if (mapTapMode == MapTapMode.DRAW_ZONE) {
             Text("Точек в черновике: " + draftZone.size + " · минимум 3. Нажимай на карту выше.",
                 style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            TextButton(onClick = onCancelDraw) { Text("Отменить рисунок") }
+            TextButton(onClick = onCancelDraw) { Text(stringResource(R.string.zones_cancel_drawing)) }
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Обмен зонами (локальные файлы)", fontWeight = FontWeight.SemiBold)
-                Text("Отдельный экспорт и импорт JSON / GeoJSON. Импорт добавляет зоны к существующим, совпадения пропускаются.",
+                Text(stringResource(R.string.zones_exchange_title), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.zones_exchange_detail),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilledTonalButton(onClick = onExportJson, modifier = Modifier.weight(1f)) { Text("Экспорт JSON") }
-                    FilledTonalButton(onClick = onExportGeoJson, modifier = Modifier.weight(1f)) { Text("Экспорт GeoJSON") }
+                    FilledTonalButton(onClick = onExportJson, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.zones_export_json)) }
+                    FilledTonalButton(onClick = onExportGeoJson, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.zones_export_geojson)) }
                 }
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-                    Text("Импорт JSON / GeoJSON")
+                    Text(stringResource(R.string.zones_import_geojson))
                 }
             }
         }
-        if (zones.isEmpty()) EmptyState("Зон ещё нет", "Создай полигон вокруг места, где GNSS ведёт себя подозрительно.")
+        if (zones.isEmpty()) EmptyState(stringResource(R.string.zones_empty_title), stringResource(R.string.zones_empty_detail))
         zones.forEach { zone ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), color = colors.surfaceContainerHigh) {
                 Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -8607,17 +8608,17 @@ private fun ZonesScreen(
                         Icon(Icons.Outlined.Shield, null, tint = colors.primary); Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(zone.name, fontWeight = FontWeight.SemiBold)
-                            Text(zone.points.size.toString() + " вершин · " + if (zone.enabled) "участвует в фильтре" else "выключена",
+                            Text(if (zone.enabled) stringResource(R.string.zones_vertices_enabled, zone.points.size) else stringResource(R.string.zones_vertices_disabled, zone.points.size),
                                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
                         Switch(checked = zone.enabled, onCheckedChange = { onToggle(zone, it) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { onEdit(zone) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(4.dp)); Text("Редактировать")
+                            Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.zones_edit))
                         }
                         OutlinedButton(onClick = { onDelete(zone) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(4.dp)); Text("Удалить")
+                            Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.zones_delete))
                         }
                     }
                 }
@@ -9554,7 +9555,7 @@ private fun SettingsSectionToggle(
             }
             Icon(
                 Icons.Outlined.ExpandMore,
-                contentDescription = if (expanded) "Свернуть раздел" else "Развернуть раздел",
+                contentDescription = if (expanded) stringResource(R.string.settings_section_collapse) else stringResource(R.string.settings_section_expand),
                 modifier = Modifier.rotate(chevronRotation)
             )
         }
