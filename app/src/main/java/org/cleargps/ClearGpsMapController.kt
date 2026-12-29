@@ -1065,7 +1065,8 @@ class ClearGpsMapController {
             Expression.stop(16, 1.16f)
         )
         val clusterBubbleRadius = Expression.product(
-            arrayOf(clusterBubbleBaseRadius, clusterBubbleZoomScale)
+            clusterBubbleBaseRadius,
+            clusterBubbleZoomScale
         )
         val clusterBubbleOpacity = Expression.interpolate(
             Expression.linear(),
