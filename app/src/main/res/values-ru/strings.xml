@@ -25,4 +25,25 @@
     <string name="service_recovery_location_permission_required">После сбоя мониторинг остановлен: нет разрешения геолокации. Восстанови разрешение и запусти мониторинг снова.</string>
     <string name="service_recovery_starting">Проверяю, нужно ли восстанавливать мониторинг геолокации…</string>
     <string name="service_recovery_failed">Android не разрешил восстановление в фоне. Открой Clear GPS и нажми «Включить фикс».</string>
+    <string name="language_setting_title">Язык приложения</string>
+    <string name="language_setting_summary">По умолчанию Clear GPS использует язык системы. Здесь можно выбрать язык вручную.</string>
+    <string name="language_system_default">Как в системе</string>
+    <string name="language_russian">Русский</string>
+    <string name="language_english">English</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_map">Карта</string>
+    <string name="nav_database">База</string>
+    <string name="nav_zones">Зоны</string>
+    <string name="nav_car">Автомобиль</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="settings_title">Настройки</string>
+    <string name="map_style_title">Подложка карты</string>
+    <string name="map_style_subtitle">Выбери стиль карты</string>
+    <string name="map_theme_openfreemap">Тема Open Free Map</string>
+    <string name="map_source_satellite">Спутник Esri</string>
+    <string name="map_source_hybrid">Гибрид Esri</string>
+    <string name="map_layers_title">Слои карты</string>
+    <string name="map_layers_subtitle">Локальные данные и уже полученные справочные результаты</string>
+    <string name="map_point_limit_title">Количество радиоточек на карте</string>
+    <string name="map_radio_layers_title">Наблюдения Wi-Fi, сотовых сетей и BLE</string>
 </resources>

@@ -25,4 +25,25 @@
     <string name="service_recovery_location_permission_required">Monitoring was stopped after a service interruption because location permission is unavailable. Open Clear GPS, restore permission, and start monitoring again.</string>
     <string name="service_recovery_starting">Checking whether location monitoring needs to be restored…</string>
     <string name="service_recovery_failed">Android did not allow background recovery. Open Clear GPS and tap Enable fix to restart monitoring.</string>
+    <string name="language_setting_title">App language</string>
+    <string name="language_setting_summary">By default, Clear GPS follows your device language. You can choose a language here.</string>
+    <string name="language_system_default">System default</string>
+    <string name="language_russian">Русский</string>
+    <string name="language_english">English</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_database">Database</string>
+    <string name="nav_zones">Zones</string>
+    <string name="nav_car">Car</string>
+    <string name="nav_settings">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="map_style_title">Map style</string>
+    <string name="map_style_subtitle">Choose a map style</string>
+    <string name="map_theme_openfreemap">OpenFreeMap theme</string>
+    <string name="map_source_satellite">Esri Satellite</string>
+    <string name="map_source_hybrid">Esri Hybrid</string>
+    <string name="map_layers_title">Map layers</string>
+    <string name="map_layers_subtitle">Local data and already available lookup results</string>
+    <string name="map_point_limit_title">Radio points on map</string>
+    <string name="map_radio_layers_title">Wi-Fi, cellular and BLE observations</string>
 </resources>

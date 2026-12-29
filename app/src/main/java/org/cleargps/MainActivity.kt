@@ -3,13 +3,13 @@ package org.cleargps
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var mapView: MapView? = null
     private var mapStarted = false
     private var mapResumed = false

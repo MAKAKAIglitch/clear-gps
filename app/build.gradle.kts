@@ -63,6 +63,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation(project(":core-detect"))
     implementation(project(":core-fusion"))
     implementation(project(":core-cell"))

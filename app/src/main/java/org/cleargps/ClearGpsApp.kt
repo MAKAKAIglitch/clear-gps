@@ -158,6 +158,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
@@ -4479,17 +4480,17 @@ fun ClearGpsApp(
                             containerColor = colors.surfaceContainerHigh, tonalElevation = 3.dp
                         ) {
                             NavigationBarItem(selected = selectedTab == AppTab.HOME, onClick = { navigateToTab(AppTab.HOME) },
-                                icon = { Icon(Icons.Outlined.Home, null) }, label = { Text("Главная", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.Home, null) }, label = { Text(stringResource(R.string.nav_home), maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.MAP, onClick = { navigateToTab(AppTab.MAP) },
-                                icon = { Icon(Icons.Outlined.Map, null) }, label = { Text("Карта", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.Map, null) }, label = { Text(stringResource(R.string.nav_map), maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.POINTS, onClick = { navigateToTab(AppTab.POINTS) },
-                                icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text("База", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text(stringResource(R.string.nav_database), maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
-                                icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text("Зоны", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text(stringResource(R.string.nav_zones), maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
-                                icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("Автомобиль", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text(stringResource(R.string.nav_car), maxLines = 1) })
                             NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
-                                icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Настройки", maxLines = 1) })
+                                icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text(stringResource(R.string.nav_settings), maxLines = 1) })
                         }
                     }
                 }
@@ -4505,17 +4506,17 @@ fun ClearGpsApp(
                     tonalElevation = 3.dp
                 ) {
                     NavigationBarItem(selected = selectedTab == AppTab.HOME, onClick = { navigateToTab(AppTab.HOME) },
-                        icon = { Icon(Icons.Outlined.Home, null) }, label = { Text("Главная", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.Home, null) }, label = { Text(stringResource(R.string.nav_home), maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.MAP, onClick = { navigateToTab(AppTab.MAP) },
-                        icon = { Icon(Icons.Outlined.Map, null) }, label = { Text("Карта", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.Map, null) }, label = { Text(stringResource(R.string.nav_map), maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.POINTS, onClick = { navigateToTab(AppTab.POINTS) },
-                        icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text("База", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.Storage, null) }, label = { Text(stringResource(R.string.nav_database), maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.ZONES, onClick = { navigateToTab(AppTab.ZONES) },
-                        icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text("Зоны", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.Shield, null) }, label = { Text(stringResource(R.string.nav_zones), maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.CAR, onClick = { navigateToTab(AppTab.CAR) },
-                        icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text("Автомобиль", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.DirectionsCar, null) }, label = { Text(stringResource(R.string.nav_car), maxLines = 1) })
                     NavigationBarItem(selected = selectedTab == AppTab.SETTINGS, onClick = { navigateToTab(AppTab.SETTINGS) },
-                        icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Настройки", maxLines = 1) })
+                        icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text(stringResource(R.string.nav_settings), maxLines = 1) })
                 }
             }
             if (selectedTab == AppTab.MAP) {
@@ -5488,8 +5489,8 @@ private fun MapStyleBottomSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Подложка карты", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Выбери стиль карты", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.map_style_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.map_style_subtitle), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "Закрыть выбор подложки")
@@ -5498,8 +5499,8 @@ private fun MapStyleBottomSheet(
 
             val options = listOf(
                 Triple(MapSourceMode.ONLINE, "Open Free Map", Icons.Outlined.Map),
-                Triple(MapSourceMode.SATELLITE, "Спутник Esri", Icons.Outlined.LocationOn),
-                Triple(MapSourceMode.HYBRID, "Гибрид Esri", Icons.Outlined.Layers)
+                Triple(MapSourceMode.SATELLITE, stringResource(R.string.map_source_satellite), Icons.Outlined.LocationOn),
+                Triple(MapSourceMode.HYBRID, stringResource(R.string.map_source_hybrid), Icons.Outlined.Layers)
             )
             options.forEach { (source, title, icon) ->
                 val selected = mapSource == source
@@ -5533,7 +5534,7 @@ private fun MapStyleBottomSheet(
 
             if (mapSource == MapSourceMode.ONLINE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Тема Open Free Map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.map_theme_openfreemap), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Surface(
                         modifier = Modifier.width(112.dp).align(Alignment.CenterHorizontally),
                         shape = CircleShape,
@@ -5625,9 +5626,9 @@ private fun MapLayersBottomSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Слои карты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.map_layers_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "Локальные данные и уже полученные справочные результаты",
+                        stringResource(R.string.map_layers_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -5636,7 +5637,7 @@ private fun MapLayersBottomSheet(
                     Icon(Icons.Outlined.Close, contentDescription = "Закрыть слои")
                 }
             }
-            Text("Количество радиоточек на карте", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.map_point_limit_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 if (mapPointsLoading) {
                     "Загружаем точки… Уже загружено: $loadedMapPointCount из $availableMapPointCount с координатами."
@@ -5669,7 +5670,7 @@ private fun MapLayersBottomSheet(
                 color = colors.onSurfaceVariant
             )
             HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Наблюдения Wi-Fi, сотовых сетей и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.map_radio_layers_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
                 onVisibilityChange(visibility.copy(showWifiPoints = it))
             }
@@ -8777,7 +8778,8 @@ private fun SettingsScreen(
             .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Normal)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Normal)
+    AppLanguageSetting()
         Row(
             modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer, RoundedCornerShape(18.dp)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
