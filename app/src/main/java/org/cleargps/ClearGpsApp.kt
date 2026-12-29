@@ -73,6 +73,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditLocationAlt
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -724,7 +726,6 @@ fun ClearGpsApp(
     var zoneName by remember { mutableStateOf("") }
     var zoneToEdit by remember { mutableStateOf<SavedRiskZone?>(null) }
     var showRadioOnlyInfo by remember { mutableStateOf(false) }
-    var showMapLegend by remember { mutableStateOf(false) }
     var showMapLayers by remember { mutableStateOf(false) }
     var showMapStyle by remember { mutableStateOf(false) }
     var mapLayerVisibility by remember { mutableStateOf(MapLayerPreferences.load(prefs)) }
@@ -854,7 +855,6 @@ fun ClearGpsApp(
         if (tab != AppTab.MAP) {
             showMapLayers = false
             showMapStyle = false
-            showMapLegend = false
         }
         panelVisible = true
         scope.launch { panelFraction.animateTo(0.82f, animationSpec = tween(220)) }
@@ -3446,17 +3446,6 @@ fun ClearGpsApp(
                                     Icon(Icons.Outlined.Layers, contentDescription = "Слои карты")
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                                tonalElevation = 3.dp,
-                                shadowElevation = 3.dp
-                            ) {
-                                IconButton(onClick = { centerMapOnCurrentPosition() }) {
-                                    Icon(Icons.Outlined.MyLocation, contentDescription = "Моё местоположение")
-                                }
-                            }
                         }
                         if (mapTapMode != MapTapMode.NONE) {
                             ModeBanner(
@@ -4508,32 +4497,6 @@ fun ClearGpsApp(
             }
 
             if (selectedTab == AppTab.MAP) {
-                MapFloatingControls(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(
-                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                            (if (mapTapMode == MapTapMode.NONE) 132.dp else 178.dp),
-                        end = 12.dp
-                    ),
-                    anchorActive = mapTapMode == MapTapMode.PLACE_ANCHOR,
-                    zoneActive = mapTapMode == MapTapMode.DRAW_ZONE,
-                    onLegend = { showMapLegend = true },
-                    onPlaceAnchor = {
-                        mapTapMode = if (mapTapMode == MapTapMode.PLACE_ANCHOR) MapTapMode.NONE else MapTapMode.PLACE_ANCHOR
-                    },
-                    onDrawZone = {
-                        if (mapTapMode == MapTapMode.DRAW_ZONE) {
-                            mapTapMode = MapTapMode.NONE
-                            draftZone = emptyList()
-                        } else {
-                            draftZone = emptyList()
-                            mapTapMode = MapTapMode.DRAW_ZONE
-                        }
-                        mapController.updateZones(zones, draftZone)
-                    }
-                )
-            }
-
-            if (selectedTab == AppTab.MAP) {
                 NavigationBar(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .padding(horizontal = 10.dp, vertical = 5.dp).clip(RoundedCornerShape(28.dp)),
@@ -5372,6 +5335,11 @@ fun ClearGpsApp(
                 openCellIdCount = openCellIdRecords.count {
                     OpenCellIdLookupPolicy.shouldUseForPosition(it, System.currentTimeMillis())
                 },
+                mapPointLimit = mapPointLimit,
+                loadedMapPointCount = mapPoints.size,
+                availableMapPointCount = geolocatedMapPointCount,
+                mapPointsLoading = mapPointsLoading,
+                onMapPointLimit = ::changeMapPointLimit,
                 cellSiteCount = cellSiteRecords.size,
                 cellSectorCount = cellSiteSectorRecords.size,
                 onFocusCellSites = {
@@ -5435,21 +5403,6 @@ fun ClearGpsApp(
                 onSignalSelected = { signal -> handleRadioSignalSelected(signal) }
             )
         }
-        if (showMapLegend && selectedTab == AppTab.MAP) {
-            MapLegendBottomSheet(
-                onDismiss = { showMapLegend = false },
-                mode = positionMode,
-                mapSourceMode = mapSourceMode,
-                monitorEnabled = monitorEnabled,
-                mockEnabled = mockEnabled,
-                mockOutputActive = mockOutputActive,
-                mapPointLimit = mapPointLimit,
-                loadedMapPointCount = mapPoints.size,
-                availableMapPointCount = geolocatedMapPointCount,
-                mapPointsLoading = mapPointsLoading,
-                onMapPointLimit = ::changeMapPointLimit
-            )
-        }
     }
 }
 
@@ -5489,160 +5442,6 @@ private fun gpsFixStatusHint(status: String): String? = when {
         "Координата подготовлена, но Android не разрешил mock-публикацию. Проверь выбор Clear GPS в настройках разработчика."
     status.isBlank() || status == "Monitoring" || status == "Мониторинг запущен" -> null
     else -> status.take(240)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MapScreenPanel(
-    layerVisibility: MapLayerVisibility,
-    beaconDbAvailable: Boolean,
-    openCellIdCount: Int,
-    mapTapMode: MapTapMode,
-    onOpenLayers: () -> Unit,
-    onOpenLegend: () -> Unit,
-    onPlaceAnchor: () -> Unit,
-    onDrawZone: () -> Unit,
-    onCancelMapAction: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val visibleRadioLayers = listOf(
-        layerVisibility.showWifiPoints,
-        layerVisibility.showBlePoints
-    ).count { it }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
-        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
-    ) {
-        Text("Карта и объекты", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(
-            "$visibleRadioLayers из 2 слоёв наблюдений включено · " +
-                (if (layerVisibility.showRiskZones) "зоны видимы" else "зоны скрыты") +
-                " · " + (if (layerVisibility.showPositionCenters) "центры видимы" else "центры скрыты"),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant
-        )
-        Text(
-            "BeaconDB: " + (if (beaconDbAvailable) "есть результат поиска" else "результата пока нет") +
-                " · OpenCellID: $openCellIdCount координат из локального кэша",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant
-        )
-        FilledTonalButton(
-            onClick = onOpenLayers,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Icon(Icons.Outlined.Layers, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Слои и подложка")
-        }
-        OutlinedButton(
-            onClick = onOpenLegend,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Icon(Icons.Outlined.Info, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Легенда и лимит точек")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(
-                onClick = onPlaceAnchor,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Outlined.LocationOn, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text("Ориентир")
-            }
-            OutlinedButton(
-                onClick = onDrawZone,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Outlined.EditLocationAlt, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text("Рисовать зону")
-            }
-        }
-        if (mapTapMode != MapTapMode.NONE) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (mapTapMode == MapTapMode.PLACE_ANCHOR) "Коснись карты, чтобы поставить ориентир."
-                    else "Коснись карты, чтобы добавить вершины зоны.",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.primary
-                )
-                TextButton(onClick = onCancelMapAction) { Text("Отмена") }
-            }
-        }
-        Text(
-            "Переключатели меняют только видимость. Они не включают запись и не запускают BeaconDB/OpenCellID.",
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun MapFloatingControls(
-    modifier: Modifier = Modifier,
-    anchorActive: Boolean,
-    zoneActive: Boolean,
-    onLegend: () -> Unit,
-    onPlaceAnchor: () -> Unit,
-    onDrawZone: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Surface(
-            modifier = Modifier.size(48.dp).clickable(onClick = onLegend),
-            shape = CircleShape,
-            color = colors.surface.copy(alpha = 0.97f),
-            tonalElevation = 2.dp,
-            shadowElevation = 5.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Info, contentDescription = "Легенда", tint = colors.onSurface)
-            }
-        }
-        Surface(
-            modifier = Modifier.size(48.dp).clickable(onClick = onPlaceAnchor),
-            shape = CircleShape,
-            color = if (anchorActive) colors.secondaryContainer else colors.surface.copy(alpha = 0.97f),
-            tonalElevation = 2.dp,
-            shadowElevation = 5.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.LocationOn,
-                    contentDescription = if (anchorActive) "Отменить установку ориентира" else "Установить ориентир",
-                    tint = if (anchorActive) colors.onSecondaryContainer else colors.onSurface
-                )
-            }
-        }
-        Surface(
-            modifier = Modifier.size(48.dp).clickable(onClick = onDrawZone),
-            shape = CircleShape,
-            color = if (zoneActive) colors.secondaryContainer else colors.surface.copy(alpha = 0.97f),
-            tonalElevation = 2.dp,
-            shadowElevation = 5.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.EditLocationAlt,
-                    contentDescription = if (zoneActive) "Завершить рисование зоны" else "Рисовать зону",
-                    tint = if (zoneActive) colors.onSecondaryContainer else colors.onSurface
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -5735,36 +5534,40 @@ private fun MapStyleBottomSheet(
             if (mapSource == MapSourceMode.ONLINE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Тема Open Free Map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Surface(shape = CircleShape, color = colors.surfaceContainer) {
+                    Surface(
+                        modifier = Modifier.width(112.dp).align(Alignment.CenterHorizontally),
+                        shape = CircleShape,
+                        color = colors.surfaceContainer
+                    ) {
                         Row(Modifier.fillMaxWidth().padding(4.dp)) {
                             Surface(
-                                modifier = Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) {
-                                    onMapTheme(false)
-                                },
+                                modifier = Modifier.weight(1f).height(42.dp).clip(CircleShape)
+                                    .clickable(role = Role.RadioButton) { onMapTheme(false) },
                                 shape = CircleShape,
                                 color = if (!mapIsDark) colors.secondaryContainer else Color.Transparent
                             ) {
-                                Row(Modifier.padding(vertical = 11.dp),
-                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("☀", style = MaterialTheme.typography.titleMedium)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Светлая", style = MaterialTheme.typography.labelLarge,
-                                        color = if (!mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.LightMode,
+                                        contentDescription = "Светлая подложка",
+                                        modifier = Modifier.size(21.dp),
+                                        tint = if (!mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
+                                    )
                                 }
                             }
                             Surface(
-                                modifier = Modifier.weight(1f).clip(CircleShape).clickable(role = Role.RadioButton) {
-                                    onMapTheme(true)
-                                },
+                                modifier = Modifier.weight(1f).height(42.dp).clip(CircleShape)
+                                    .clickable(role = Role.RadioButton) { onMapTheme(true) },
                                 shape = CircleShape,
                                 color = if (mapIsDark) colors.secondaryContainer else Color.Transparent
                             ) {
-                                Row(Modifier.padding(vertical = 11.dp),
-                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("☾", style = MaterialTheme.typography.titleMedium)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Тёмная", style = MaterialTheme.typography.labelLarge,
-                                        color = if (mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.DarkMode,
+                                        contentDescription = "Тёмная подложка",
+                                        modifier = Modifier.size(21.dp),
+                                        tint = if (mapIsDark) colors.onSecondaryContainer else colors.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -5797,6 +5600,11 @@ private fun MapLayersBottomSheet(
     onVisibilityChange: (MapLayerVisibility) -> Unit,
     beaconDbAvailable: Boolean,
     openCellIdCount: Int,
+    mapPointLimit: Int,
+    loadedMapPointCount: Int,
+    availableMapPointCount: Int,
+    mapPointsLoading: Boolean,
+    onMapPointLimit: (Int) -> Unit,
     cellSiteCount: Int,
     cellSectorCount: Int,
     cellSiteCalculationBusy: Boolean,
@@ -5828,6 +5636,38 @@ private fun MapLayersBottomSheet(
                     Icon(Icons.Outlined.Close, contentDescription = "Закрыть слои")
                 }
             }
+            Text("Количество радиоточек на карте", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (mapPointsLoading) {
+                    "Загружаем точки… Уже загружено: $loadedMapPointCount из $availableMapPointCount с координатами."
+                } else {
+                    "Загружено: $loadedMapPointCount из $availableMapPointCount точек с координатами."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RadioMapPointLimitPolicy.LIMIT_OPTIONS.forEach { limit ->
+                    val selected = mapPointLimit == limit
+                    AssistChip(
+                        onClick = { onMapPointLimit(limit) },
+                        enabled = !mapPointsLoading,
+                        label = { Text(RadioMapPointLimitPolicy.label(limit)) },
+                        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                            containerColor = if (selected) colors.secondaryContainer else colors.surfaceVariant,
+                            labelColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
+                        )
+                    )
+                }
+            }
+            Text(
+                "Лимит влияет только на отображение маркеров и не меняет объём истории наблюдений.",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant
+            )
             HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
             Text("Наблюдения Wi-Fi, сотовых сетей и BLE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             MapLayerToggleRow("Wi‑Fi", "Зелёные точки и кластеры.", visibility.showWifiPoints) {
@@ -10029,252 +9869,6 @@ private fun MapAttribution(
         color = (if (dark) Color(0xFF222631) else Color.White).copy(alpha = 0.92f), shadowElevation = 2.dp, onClick = onClick) {
         Text(attribution, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
             color = if (dark) Color.White else Color(0xFF253044), style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MapLegendBottomSheet(
-    onDismiss: () -> Unit,
-    mode: PositionMode,
-    mapSourceMode: MapSourceMode,
-    monitorEnabled: Boolean,
-    mockEnabled: Boolean,
-    mockOutputActive: Boolean,
-    mapPointLimit: Int,
-    loadedMapPointCount: Int,
-    availableMapPointCount: Int,
-    mapPointsLoading: Boolean,
-    onMapPointLimit: (Int) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val mockStatus = when {
-        mockOutputActive -> "Публикация координаты активна"
-        monitorEnabled && mockEnabled -> "Фикс включён, пригодная координата ещё не опубликована"
-        mockEnabled -> "Mock включён в настройках, мониторинг не запущен"
-        else -> "Выключен"
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surfaceContainerHigh
-    ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .heightIn(max = 620.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Легенда и настройки карты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Значения маркеров и количество отображаемых радиоточек", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть легенду")
-                }
-            }
-
-            Text("Положение и точность", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLegendEntry(
-                title = "Основная позиция · GPS / mock",
-                description = "Синяя метка показывает текущую основную координату. Если активна публикация mock, отображается опубликованная позиция.",
-                markerColor = Color(0xFF1A73E8)
-            )
-            MapLegendEntry(
-                title = "Погрешность позиции",
-                description = "Полупрозрачный синий круг — горизонтальная точность, а не граница достоверности.",
-                markerColor = Color(0xFF4285F4),
-                ring = true
-            )
-            MapLegendEntry(
-                title = "Оценка по радиобазе",
-                description = "Красная метка и красноватая область показывают отдельный расчёт по локальным радиоданным.",
-                markerColor = Color(0xFFDC2626),
-                ring = true
-            )
-            MapLegendEntry(
-                title = "Ручной ориентир",
-                description = "Янтарная метка — ориентир, поставленный пользователем; это не измерение датчика и не эталонная координата.",
-                markerColor = Color(0xFFF9AB00)
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Радиоточки в базе", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLegendEntry(
-                title = "Wi‑Fi",
-                description = "Зелёные точки.",
-                markerColor = Color(0xFF16A34A)
-            )
-            MapLegendEntry(
-                title = "Сотовые сети",
-                description = "Фиолетовые точки.",
-                markerColor = Color(0xFFA855F7)
-            )
-            MapLegendEntry(
-                title = "Bluetooth LE",
-                description = "Янтарные точки.",
-                markerColor = Color(0xFFF59E0B)
-            )
-
-            Text("Количество радиоточек на карте", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (mapPointsLoading) {
-                    "Загружаем точки… Уже загружено: $loadedMapPointCount из $availableMapPointCount с координатами."
-                } else {
-                    "Загружено: $loadedMapPointCount из $availableMapPointCount точек с координатами. Выбери максимальное количество маркеров, которое будет передаваться карте."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                RadioMapPointLimitPolicy.LIMIT_OPTIONS.forEach { limit ->
-                    val selected = mapPointLimit == limit
-                    AssistChip(
-                        onClick = { onMapPointLimit(limit) },
-                        enabled = !mapPointsLoading,
-                        label = { Text(RadioMapPointLimitPolicy.label(limit)) },
-                        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                            containerColor = if (selected) colors.secondaryContainer else colors.surfaceVariant,
-                            labelColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
-                        )
-                    )
-                }
-            }
-            Text(
-                "Настройка независима от лимита истории наблюдений. Максимум — 500 тыс. точек; большие значения увеличивают расход памяти и могут замедлять карту. Записи без координат на карту не выводятся.",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
-
-            Text(
-                if (mode.gpsOnly) {
-                    "Сейчас выбран режим GPS: радио-точки скрыты на карте и не участвуют в отображении основной позиции."
-                } else {
-                    "В режиме «Авто» радио-точки могут отображаться вместе с GPS; в режиме «Только радио» координата рассчитывается по совпадениям с локальной базой."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
-            )
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceContainer
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Происхождение данных", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Цвет точки показывает тип радио, а не происхождение. Локальные, WiGLE и другие импортированные записи используют те же цвета по типу; управление источниками и их доверием находится в «База → Источники».",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-
-            HorizontalDivider(Modifier.padding(vertical = 5.dp), color = colors.outlineVariant)
-            Text("Зоны и состояние", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            MapLegendEntry(
-                title = "Зона риска",
-                description = "Розово-красная область и контур — сохранённая пользовательская зона риска.",
-                markerColor = Color(0xFFD94B68),
-                area = true
-            )
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceContainer
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Mock GPS", fontWeight = FontWeight.SemiBold)
-                    Text(mockStatus, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    Text(
-                        "Рабочее состояние публикации показывается отдельно от наличия координаты на карте.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceContainer
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Высотные зоны и DEM", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Высотные зоны пока не отображаются отдельным слоем карты. Доступная высотная диагностика не означает, что DEM или hillshade уже нарисованы на карте.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceContainer
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Источник карты", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (mapSourceMode == MapSourceMode.OFFLINE) {
-                            "Офлайн-холст: внешние тайлы не загружаются."
-                        } else {
-                            "Онлайн-стиль OpenFreeMap: просмотр карты отправляет обычные запросы тайлов и раскрывает провайдеру IP и область карты."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun MapLegendEntry(
-    title: String,
-    description: String,
-    markerColor: Color,
-    ring: Boolean = false,
-    area: Boolean = false
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-            when {
-                area -> Surface(
-                    modifier = Modifier.size(width = 25.dp, height = 15.dp),
-                    shape = RoundedCornerShape(4.dp),
-                    color = markerColor.copy(alpha = 0.18f),
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, markerColor)
-                ) {}
-                ring -> Surface(
-                    modifier = Modifier.size(22.dp),
-                    shape = CircleShape,
-                    color = markerColor.copy(alpha = 0.16f),
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, markerColor)
-                ) {}
-                else -> Surface(
-                    modifier = Modifier.size(13.dp),
-                    shape = CircleShape,
-                    color = markerColor,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline.copy(alpha = 0.4f))
-                ) {}
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
     }
 }
 
