@@ -80,16 +80,6 @@ internal class RadioRepository(
     fun loadMapPoints(limit: Int): List<RadioPointRecord> =
         database.listMapPoints(limit)
 
-    fun loadOpenCellIdCellSiteEvidence(
-        identities: Collection<CellIdentity>,
-        nowMillis: Long = System.currentTimeMillis()
-    ): List<CellSiteEvidenceBundle> =
-        OpenCellIdCellSiteEvidenceAdapter.toEvidenceBundles(
-            identities = identities,
-            records = database.listOpenCellIdCells(limit = 1_000),
-            nowMillis = nowMillis
-        )
-
     fun loadOpenStreetMapCellSiteEvidence(
         groups: Collection<CellSiteGroup>,
         nowMillis: Long = System.currentTimeMillis()
@@ -133,8 +123,8 @@ internal class RadioRepository(
      * Recalculates candidates from original synchronized LTE TA history and local catalogue caches.
      * This method performs no network calls and does not request or start GPS.
      *
-     * OpenCellID positions keep their 5 km uncertainty floor; synchronized LTE TA can add an
-     * independent range-based estimate when the saved GPS and modem timestamps are close enough.
+     * Only local synchronized LTE Timing Advance and cached OpenStreetMap evidence are used.
+     * Legacy OpenCellID catalogue rows remain stored but are deliberately ignored.
      */
     fun calculateAndSaveCachedOpenCellIdCellSites(
         nowMillis: Long = System.currentTimeMillis(),
@@ -150,9 +140,7 @@ internal class RadioRepository(
         val identities = measureCellStage("identity-query", onStageTiming) {
             database.listCellIdentitiesWithObservationHistory()
         }
-        val openCellIdEvidence = measureCellStage("opencellid-evidence", onStageTiming) {
-            loadOpenCellIdCellSiteEvidence(identities, nowMillis)
-        }
+        val baseEvidence = emptyList<CellSiteEvidenceBundle>()
         val timingAdvanceSamples = measureCellStage("timing-advance-query", onStageTiming) {
             database.listCellTimingAdvanceSamples()
         }
@@ -168,12 +156,12 @@ internal class RadioRepository(
                 }
         }
         val preliminary = measureCellStage("preliminary-fusion", onStageTiming) {
-            calculateCellSites(openCellIdEvidence, estimatorConfig, groupingConfig, timingAdvanceCandidates)
+            calculateCellSites(baseEvidence, estimatorConfig, groupingConfig, timingAdvanceCandidates)
         }
         val osmEvidence = measureCellStage("osm-evidence", onStageTiming) {
             loadOpenStreetMapCellSiteEvidence(preliminary.groups, nowMillis)
         }
-        val combinedEvidence = (openCellIdEvidence + osmEvidence)
+        val combinedEvidence = (baseEvidence + osmEvidence)
             .groupBy { it.identity.stableKey }
             .values
             .map { bundles ->
