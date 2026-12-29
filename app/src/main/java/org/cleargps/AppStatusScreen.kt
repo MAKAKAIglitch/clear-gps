@@ -157,7 +157,6 @@ internal fun AppStatusScreen(
                 if (cellSiteCount > 0) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(stringResource(R.string.status_sectors), cellSectorCount.toString(), stringResource(R.string.status_sectors_detail), StatusKind.INFO)
-            StatusLine(stringResource(R.string.status_opencellid_catalog), openCellIdRecordCount.toString(), stringResource(R.string.status_opencellid_catalog_detail), StatusKind.INFO)
         }
 
         StatusGroup(title = stringResource(R.string.status_group_radio_scan)) {
@@ -192,18 +191,6 @@ internal fun AppStatusScreen(
                 else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(lastBeaconFallbackAt)) +
                     (lastBeaconFallbackMessage.takeIf { it.isNotBlank() }?.let { context.getString(R.string.status_message_suffix, it) } ?: ""),
                 if (lastBeaconFallbackSuccess) StatusKind.OK else if (lastBeaconFallbackAt > 0L) StatusKind.WARNING else StatusKind.INFO
-            )
-            val openCellState = when {
-                !openCellIdEnabled -> stringResource(R.string.status_open_cell_disabled)
-                !openCellIdKeyConfigured -> stringResource(R.string.status_api_key_missing)
-                !internetAvailable -> stringResource(R.string.status_unavailable_no_internet)
-                else -> stringResource(R.string.status_permitted)
-            }
-            StatusLine(
-                "OpenCellID", openCellState,
-                if (openCellIdAutoEnabled) stringResource(R.string.status_opencellid_auto_detail)
-                else stringResource(R.string.status_opencellid_auto_off_detail),
-                if (openCellIdEnabled && openCellIdKeyConfigured && internetAvailable) StatusKind.OK else StatusKind.WARNING
             )
             StatusLine(
                 "OpenStreetMap / Overpass",
