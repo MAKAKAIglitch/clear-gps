@@ -8504,7 +8504,6 @@ private fun SettingsScreen(
     var sectionOffsets by remember { mutableStateOf(emptyMap<String, Int>()) }
     val settingsScrollState = rememberScrollState()
     val searchEntries = listOf(
-            Triple(stringResource(R.string.settings_search_status), "состояние доступность диагностика система источники база", "status"),
             Triple(stringResource(R.string.settings_search_group_vibration), "тактильная отдача haptics вибромотор интенсивность", "vibration"),
             Triple(stringResource(R.string.settings_search_beacon_consent), "сеть интернет приватность отправка радиоданных согласие", "privacy"),
             Triple(stringResource(R.string.settings_search_beacon_wifi), "wifi вайфай точки сети автоматическое обновление", "privacy"),
@@ -8654,29 +8653,6 @@ private fun SettingsScreen(
         } else if (showCapabilitiesTab) {
             DeviceCapabilitiesPanel()
         } else {
-
-        if (selectedSettingsCategory == null) {
-            SettingsSectionToggle(
-                title = stringResource(R.string.settings_tab_status),
-                summary = stringResource(R.string.settings_status_card_summary),
-                icon = Icons.Outlined.Info,
-                expanded = false,
-                onClick = {
-                    showStatusTab = true
-                    showCapabilitiesTab = false
-                }
-            )
-            SettingsSectionToggle(
-                title = stringResource(R.string.settings_tab_capabilities),
-                summary = stringResource(R.string.settings_capabilities_card_summary),
-                icon = Icons.Outlined.GpsFixed,
-                expanded = false,
-                onClick = {
-                    showCapabilitiesTab = true
-                    showStatusTab = false
-                }
-            )
-        }
 
         OutlinedTextField(
             value = settingsSearchQuery,
