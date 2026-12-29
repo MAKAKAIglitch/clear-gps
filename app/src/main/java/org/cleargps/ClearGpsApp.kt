@@ -8506,6 +8506,7 @@ private fun SettingsScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     var showStatusTab by remember { mutableStateOf(false) }
+    var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
     var showCapabilitiesTab by remember { mutableStateOf(false) }
     var showVibrationOptions by remember { mutableStateOf(false) }
     var showSettingsZoneBackupImportConfirm by remember { mutableStateOf(false) }
@@ -8578,25 +8579,18 @@ private fun SettingsScreen(
     }
     fun openSearchTarget(target: String) {
         when (target) {
-            "status" -> { showStatusTab = true; showCapabilitiesTab = false }
-            "device" -> { showStatusTab = false; showCapabilitiesTab = true }
-            "privacy" -> { showStatusTab = false; showCapabilitiesTab = false; showPrivacyOptions = true }
-            "map" -> { showStatusTab = false; showCapabilitiesTab = false; showMapOptions = true }
-            "radio" -> { showStatusTab = false; showCapabilitiesTab = false; showRadioOptions = true }
-            "advanced" -> { showStatusTab = false; showCapabilitiesTab = false; showAdvancedOptions = true }
-            "diagnostics" -> { showStatusTab = false; showCapabilitiesTab = false; showDiagnosticOptions = true }
-            "vibration" -> { showStatusTab = false; showCapabilitiesTab = false; showVibrationOptions = true }
+            "status" -> { showStatusTab = true; showCapabilitiesTab = false; selectedSettingsCategory = null }
+            "device" -> { showStatusTab = false; showCapabilitiesTab = true; selectedSettingsCategory = null }
+            else -> {
+                showStatusTab = false
+                showCapabilitiesTab = false
+                selectedSettingsCategory = target
+            }
         }
-        pendingSearchTarget = target
         settingsSearchQuery = ""
     }
-    LaunchedEffect(pendingSearchTarget, settingsSearchQuery) {
-        val target = pendingSearchTarget
-        if (target != null && settingsSearchQuery.isBlank()) {
-            delay(260)
-            settingsScrollState.animateScrollTo((sectionOffsets[target] ?: 0).coerceIn(0, settingsScrollState.maxValue))
-            pendingSearchTarget = null
-        }
+    BackHandler(enabled = selectedSettingsCategory != null) {
+        selectedSettingsCategory = null
     }
 
     Column(
@@ -8613,7 +8607,7 @@ private fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = true; showStatusTab = false },
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = true; showStatusTab = false; selectedSettingsCategory = null },
                 shape = RoundedCornerShape(14.dp),
                 color = if (showCapabilitiesTab) colors.secondaryContainer else Color.Transparent
             ) {
@@ -8623,7 +8617,7 @@ private fun SettingsScreen(
                 }
             }
             Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = true },
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = true; selectedSettingsCategory = null },
                 shape = RoundedCornerShape(14.dp),
                 color = if (showStatusTab) colors.secondaryContainer else Color.Transparent
             ) {
@@ -8633,7 +8627,7 @@ private fun SettingsScreen(
                 }
             }
             Surface(
-                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = false },
+                modifier = Modifier.weight(1f).clickable { showCapabilitiesTab = false; showStatusTab = false; selectedSettingsCategory = null },
                 shape = RoundedCornerShape(14.dp),
                 color = if (!showCapabilitiesTab && !showStatusTab) colors.secondaryContainer else Color.Transparent
             ) {
@@ -8641,6 +8635,26 @@ private fun SettingsScreen(
                     Text(stringResource(R.string.settings_tab_parameters), style = MaterialTheme.typography.labelLarge,
                         color = if (!showCapabilitiesTab && !showStatusTab) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
+            }
+        }
+        if (selectedSettingsCategory != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { selectedSettingsCategory = null }) {
+                    Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.rotate(90f))
+                }
+                Text(
+                    when (selectedSettingsCategory) {
+                        "position" -> stringResource(R.string.settings_search_group_position)
+                        "privacy" -> stringResource(R.string.settings_search_group_privacy)
+                        "map" -> stringResource(R.string.settings_search_group_map)
+                        "radio" -> stringResource(R.string.settings_search_group_radio)
+                        "advanced" -> stringResource(R.string.settings_search_group_advanced)
+                        "vibration" -> stringResource(R.string.settings_search_group_vibration)
+                        else -> stringResource(R.string.settings_search_group_other)
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
         if (showStatusTab) {
@@ -8762,8 +8776,22 @@ private fun SettingsScreen(
             enter = fadeIn(tween(220)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(240)),
             exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(180))
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(colors.primaryContainer.copy(alpha = 0.16f))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_position),
+                summary = stringResource(R.string.position_desc_auto),
+                expanded = false,
+                onClick = { selectedSettingsCategory = "position" }
+            )
+        }
+        if (selectedSettingsCategory == "position") Surface(
             Modifier.fillMaxWidth().onGloballyPositioned { recordSectionPosition("position", it.positionInRoot().y) },
             shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow
         ) {
@@ -8798,15 +8826,17 @@ private fun SettingsScreen(
             }
         }
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_privacy),
-            summary = stringResource(R.string.settings_network_privacy_summary),
-            expanded = showPrivacyOptions,
-            onClick = { showPrivacyOptions = !showPrivacyOptions },
-            onPositioned = { recordSectionPosition("privacy", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_privacy),
+                summary = stringResource(R.string.settings_network_privacy_summary),
+                expanded = selectedSettingsCategory == "privacy",
+                onClick = { selectedSettingsCategory = "privacy" },
+                onPositioned = { recordSectionPosition("privacy", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showPrivacyOptions,
+            visible = selectedSettingsCategory == "privacy",
             enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(220)),
             exit = fadeOut(tween(120)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(180))
         ) {
@@ -8851,15 +8881,17 @@ private fun SettingsScreen(
         }
 
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_map),
-            summary = stringResource(R.string.settings_map_summary),
-            expanded = showMapOptions,
-            onClick = { showMapOptions = !showMapOptions },
-            onPositioned = { recordSectionPosition("map", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_map),
+                summary = stringResource(R.string.settings_map_summary),
+                expanded = selectedSettingsCategory == "map",
+                onClick = { selectedSettingsCategory = "map" },
+                onPositioned = { recordSectionPosition("map", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showMapOptions,
+            visible = selectedSettingsCategory == "map",
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
                 expandFrom = Alignment.Top,
                 animationSpec = tween(220)
@@ -8907,15 +8939,17 @@ private fun SettingsScreen(
         
         }
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_radio),
-            summary = stringResource(R.string.settings_radio_summary),
-            expanded = showRadioOptions,
-            onClick = { showRadioOptions = !showRadioOptions },
-            onPositioned = { recordSectionPosition("radio", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_radio),
+                summary = stringResource(R.string.settings_radio_summary),
+                expanded = selectedSettingsCategory == "radio",
+                onClick = { selectedSettingsCategory = "radio" },
+                onPositioned = { recordSectionPosition("radio", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showRadioOptions,
+            visible = selectedSettingsCategory == "radio",
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
                 expandFrom = Alignment.Top,
                 animationSpec = tween(220)
@@ -9078,15 +9112,17 @@ private fun SettingsScreen(
         
         }
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_advanced),
-            summary = stringResource(R.string.settings_advanced_summary),
-            expanded = showAdvancedOptions,
-            onClick = { showAdvancedOptions = !showAdvancedOptions },
-            onPositioned = { recordSectionPosition("advanced", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_advanced),
+                summary = stringResource(R.string.settings_advanced_summary),
+                expanded = selectedSettingsCategory == "advanced",
+                onClick = { selectedSettingsCategory = "advanced" },
+                onPositioned = { recordSectionPosition("advanced", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showAdvancedOptions,
+            visible = selectedSettingsCategory == "advanced",
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
                 expandFrom = Alignment.Top,
                 animationSpec = tween(220)
@@ -9176,15 +9212,17 @@ private fun SettingsScreen(
         
         }
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_vibration),
-            summary = stringResource(R.string.settings_vibration_summary),
-            expanded = showVibrationOptions,
-            onClick = { showVibrationOptions = !showVibrationOptions },
-            onPositioned = { recordSectionPosition("vibration", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_vibration),
+                summary = stringResource(R.string.settings_vibration_summary),
+                expanded = selectedSettingsCategory == "vibration",
+                onClick = { selectedSettingsCategory = "vibration" },
+                onPositioned = { recordSectionPosition("vibration", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showVibrationOptions,
+            visible = selectedSettingsCategory == "vibration",
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
                 expandFrom = Alignment.Top,
                 animationSpec = tween(220)
@@ -9236,15 +9274,17 @@ private fun SettingsScreen(
             }
         }
 
-        SettingsSectionToggle(
-            title = stringResource(R.string.settings_search_group_other),
-            summary = stringResource(R.string.settings_diagnostics_summary),
-            expanded = showDiagnosticOptions,
-            onClick = { showDiagnosticOptions = !showDiagnosticOptions },
-            onPositioned = { recordSectionPosition("diagnostics", it.toFloat()) }
-        )
+        if (selectedSettingsCategory == null) {
+            SettingsSectionToggle(
+                title = stringResource(R.string.settings_search_group_other),
+                summary = stringResource(R.string.settings_diagnostics_summary),
+                expanded = selectedSettingsCategory == "diagnostics",
+                onClick = { selectedSettingsCategory = "diagnostics" },
+                onPositioned = { recordSectionPosition("diagnostics", it.toFloat()) }
+            )
+        }
         AnimatedVisibility(
-            visible = showDiagnosticOptions,
+            visible = selectedSettingsCategory == "diagnostics",
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
                 expandFrom = Alignment.Top,
                 animationSpec = tween(220)
@@ -9355,11 +9395,11 @@ private fun SettingsSectionToggle(
                 haptics.play(PremiumHapticEvent.TAP)
                 onClick()
             },
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surfaceContainerLow
+        shape = RoundedCornerShape(26.dp),
+        color = colors.secondaryContainer.copy(alpha = 0.42f)
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
