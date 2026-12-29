@@ -8588,7 +8588,7 @@ private fun SettingsScreen(
         animationSpec = tween(durationMillis = 120),
         label = "settingsTitleCollapse"
     )
-    val settingsAccentProgress = ((settingsTitleCollapse - 0.58f) / 0.42f).coerceIn(0f, 1f)
+    val settingsAccentProgress = if (settingsSubpage) 0f else ((settingsTitleCollapse - 0.58f) / 0.42f).coerceIn(0f, 1f)
     val settingsBarContentColor = androidx.compose.ui.graphics.lerp(
         MaterialTheme.colorScheme.onSurface,
         MaterialTheme.colorScheme.onPrimaryContainer,
