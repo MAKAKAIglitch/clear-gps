@@ -75,11 +75,11 @@ internal fun RadioRefinementScreen(
     val screenModifier = if (embeddedInDatabase) {
         Modifier.fillMaxWidth().padding(vertical = 8.dp)
     } else {
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding)
     }
     Column(
         screenModifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Уточнение радиосетей", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
