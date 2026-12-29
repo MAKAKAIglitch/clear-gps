@@ -73,7 +73,7 @@ def main() -> int:
                 if format_signature(base_value) != format_signature(translated_value):
                     errors.append(f"{path}: format arguments mismatch for {key}")
         if errors:
-            print("\\n".join(errors), file=sys.stderr)
+            print("\n".join(errors), file=sys.stderr)
             return 1
         print(f"Localization resources OK: {len(default)} keys across {len(locale_files)} locale(s).")
         return 0

@@ -98,7 +98,7 @@
     <string name="car_location_accuracy">Vehicle accuracy: ±%1$d m</string>
     <string name="car_location_accuracy_unknown">Vehicle did not provide an accuracy estimate</string>
     <string name="car_location_open_hint">Open Clear GPS on the Android Auto screen. If the vehicle supports Car Hardware Location, its coordinates will appear here and as a separate white dot on the map.</string>
-    <string name="car_location_availability_note">Coordinate availability and accuracy depend on the vehicle and the manufacturer's Android Auto implementation.</string>
+    <string name="car_location_availability_note">Coordinate availability and accuracy depend on the vehicle and the manufacturer\\'s Android Auto implementation.</string>
     <string name="status_refresh">Refresh status</string>
     <string name="status_refresh_count">Refresh status · %1$d</string>
     <string name="status_not_run_yet">Not run yet</string>
@@ -113,7 +113,7 @@
     <string name="status_system_location">System location</string>
     <string name="status_enabled">Enabled</string>
     <string name="status_disabled">Disabled</string>
-    <string name="status_system_location_detail">This is the state of Android's system location service, not proof of a GPS fix.</string>
+    <string name="status_system_location_detail">This is the state of Android\\'s system location service, not proof of a GPS fix.</string>
     <string name="status_internet">Internet</string>
     <string name="status_available">Available</string>
     <string name="status_no_validated_connection">No validated connection</string>
@@ -204,14 +204,14 @@
     <string name="obd_status_connecting">Connecting</string>
     <string name="obd_status_disconnected">Disconnected</string>
     <string name="obd_adapters_title">OBD-II adapters</string>
-    <string name="obd_adapter_help">Classic SPP uses paired devices only. BLE discovery starts only when requested. For Wi-Fi OBD, enter the local address and port after connecting to the adapter's access point in Android settings.</string>
+    <string name="obd_adapter_help">Classic SPP uses paired devices only. BLE discovery starts only when requested. For Wi-Fi OBD, enter the local address and port after connecting to the adapter\\'s access point in Android settings.</string>
     <string name="obd_auto_connect">Automatically connect to the last adapter</string>
-    <string name="obd_auto_connect_help">Retries after the adapter is powered on and when the app starts. The delay increases up to 60 seconds. The phone's network is never switched automatically.</string>
+    <string name="obd_auto_connect_help">Retries after the adapter is powered on and when the app starts. The delay increases up to 60 seconds. The phone\\'s network is never switched automatically.</string>
     <string name="obd_empty_adapters">The list is empty. Pair a Classic SPP adapter, search for BLE OBD, or add Wi-Fi OBD manually below.</string>
     <string name="obd_ble_searching">Searching for BLE OBD…</string>
     <string name="obd_ble_find">Find BLE OBD (8 seconds)</string>
     <string name="obd_wifi_manual_title">Wi-Fi OBD · manual connection</string>
-    <string name="obd_wifi_manual_help">First connect to the adapter's Wi-Fi network in Android settings. Clear GPS does not switch networks automatically; the adapter network may not provide internet. Only a private IPv4 address and TCP port are accepted.</string>
+    <string name="obd_wifi_manual_help">First connect to the adapter\\'s Wi-Fi network in Android settings. Clear GPS does not switch networks automatically; the adapter network may not provide internet. Only a private IPv4 address and TCP port are accepted.</string>
     <string name="obd_local_ipv4">Local IPv4</string>
     <string name="obd_tcp_port">TCP port</string>
     <string name="obd_add_wifi">Add Wi-Fi OBD</string>
@@ -289,7 +289,7 @@
     <string name="obd_read_only_guarantees">Read-only mode guarantees</string>
     <string name="obd_read_only_protocol_detail">SAE J1979 support bitmaps (00/20/40/60/80/A0/C0) are read first, followed only by standard PIDs declared by the ECU: 04, 05, 0B, 0C, 0D, 11, and 33. If the capability bitmap is unavailable, the app safely limits itself to checking speed PID 0D. VIN is requested only after Mode 09 support is confirmed; arbitrary commands are not allowed.</string>
     <string name="obd_read_only_behavior_detail">Speed is used only as a supporting signal. GPS prediction is limited to 30 seconds and 300 m, requires a trusted GPS course, accuracy within 100 m, and speed no older than 5 seconds. On error or staleness, the value is excluded immediately. In the background service, prediction is sent to other apps only when mock output is explicitly enabled, the GNSS filter is NORMAL, and the device is outside risk zones. ATAT1 / ATSP0 configure the adapter only; no write, coding, fault-reset, or adaptation commands are used.</string>
-    <string name="obd_supported_adapters_detail">Bluetooth Classic SPP and BLE candidates found through explicit scanning are supported; BLE GATT compatibility depends on the adapter's characteristic layout. USB is not yet supported. Three consecutive completed but invalid responses disable only the affected PID until reconnect. A timeout or Bluetooth disconnect ends the current session to avoid using a potentially desynchronized stream. Additional parameters appear only on this screen and are not saved to history; only fresh speed PID 0D is used for coordinate prediction. Old speed data is cleared, while the selected GPS/radio source continues independently of OBD-II.</string>
+    <string name="obd_supported_adapters_detail">Bluetooth Classic SPP and BLE candidates found through explicit scanning are supported; BLE GATT compatibility depends on the adapter\\'s characteristic layout. USB is not yet supported. Three consecutive completed but invalid responses disable only the affected PID until reconnect. A timeout or Bluetooth disconnect ends the current session to avoid using a potentially desynchronized stream. Additional parameters appear only on this screen and are not saved to history; only fresh speed PID 0D is used for coordinate prediction. Old speed data is cleared, while the selected GPS/radio source continues independently of OBD-II.</string>
     <string name="unit_speed_kmh">km/h</string>
     <string name="unit_rpm">RPM</string>
     <string name="unit_kpa">kPa</string>
