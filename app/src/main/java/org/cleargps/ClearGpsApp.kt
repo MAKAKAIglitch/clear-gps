@@ -6974,7 +6974,7 @@ private fun DatabaseScreen(
                     }) { Text(stringResource(R.string.common_delete)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDeleteSource = null }) { Text("Отмена") }
+                    TextButton(onClick = { pendingDeleteSource = null }) { Text(stringResource(R.string.common_cancel)) }
                 }
             )
         }
@@ -7516,9 +7516,7 @@ private fun OpenCellIdDatabaseContent(
             }
         }
         Text(
-            "Attribution: расчётные координаты сотовых ячеек OpenCellID, CC BY-SA 4.0. " +
-                "Радиус — оценка базы, а не гарантированная зона покрытия. Официальная квота сервиса — до 1 000 кредитов в сутки на пользователя; " +
-                "Clear GPS ограничивает себя 100 попытками в UTC-день. Данные не добавляются в локальные fingerprints и не публикуются в Mock GPS.",
+            stringResource(R.string.opencellid_attribution),
             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -7633,8 +7631,7 @@ private fun BeaconDbDatabaseContent(
                                 Text(stringResource(R.string.beacondb_publish_mock))
                             }
                             Text(
-                                "Это отдельное действие: приложения получат mock-координату через GPS и Network. " +
-                                    "Позиция не обновляется запросами автоматически; погрешность увеличивается, затем исходный режим возобновляется.",
+                                stringResource(R.string.beacondb_publish_detail),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -7675,7 +7672,7 @@ private fun BeaconDbDatabaseContent(
                                         Column(Modifier.weight(1f)) {
                                             Text(point.macAddress, fontWeight = FontWeight.SemiBold)
                                             Text((point.frequencyMhz?.let { "${it} MHz · " } ?: "") +
-                                                (point.ageMillis?.let { "возраст ${it / 1_000} с" } ?: stringResource(R.string.beacondb_signal_age_unknown)),
+                                                (point.ageMillis?.let { stringResource(R.string.beacondb_signal_age, it / 1_000) } ?: stringResource(R.string.beacondb_signal_age_unknown)),
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                         }
                                         Text(stringResource(R.string.beacondb_signal_strength, point.signalStrength),
@@ -7740,7 +7737,7 @@ private fun RadioPointRow(
     val colors = MaterialTheme.colorScheme
     val hasAutoRefinement = point.positionSource == "beacondb-auto-refined" ||
         point.positionSource == "opencellid-auto-refined"
-    val typeLabel = when (point.type) { "wifi" -> "Wi‑Fi"; "cell" -> "Сотовая"; else -> "Bluetooth LE" }
+    val typeLabel = when (point.type) { "wifi" -> "Wi‑Fi"; "cell" -> stringResource(R.string.radio_point_cell_type); else -> "Bluetooth LE" }
     Surface(onClick = onEdit, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp), color = colors.surfaceContainerHigh) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -7763,22 +7760,22 @@ private fun RadioPointRow(
                     Text("SSID: " + point.ssid, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(typeLabel + " · " + point.identifier + " · RSSI " + point.rssi + " dBm · " + point.sightings + " наблюдений",
+                Text(stringResource(R.string.radio_point_count_line, typeLabel + " · " + point.identifier, point.rssi, point.sightings),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 Text(if (point.latitude != null && point.longitude != null)
                     String.format(Locale.US, "%.5f, %.5f", point.latitude, point.longitude)
-                else "Координаты не заданы", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                else stringResource(R.string.radio_point_no_coordinates), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 if (point.notes.isNotBlank()) Text(point.notes, style = MaterialTheme.typography.labelSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
             }
             Column {
-                IconButton(onClick = onEdit, modifier = Modifier.size(38.dp)) { Icon(Icons.Outlined.Edit, "Подробности и наблюдения точки") }
+                IconButton(onClick = onEdit, modifier = Modifier.size(38.dp)) { Icon(Icons.Outlined.Edit, stringResource(R.string.radio_point_details_cd)) }
                 if (hasAutoRefinement) {
                     IconButton(onClick = onDeleteAutoRefinement, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Outlined.DeleteOutline, "Удалить только автоуточнение")
+                        Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.radio_point_delete_refinement_cd))
                     }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) { Icon(Icons.Outlined.DeleteOutline, "Удалить точку") }
+                IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.radio_point_delete_cd)) }
             }
         }
     }
@@ -7797,7 +7794,7 @@ private fun PointEditDialog(
     var accuracy by remember(point.id) { mutableStateOf(point.accuracyMeters?.toString().orEmpty()) }
     var error by remember(point.id) { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Редактировать радиоточку") },
+        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.point_edit_title)) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         textContentColor = MaterialTheme.colorScheme.onSurface,
         text = {
@@ -7807,11 +7804,11 @@ private fun PointEditDialog(
                     OutlinedTextField(value = ssid, onValueChange = { ssid = it.take(100) },
                         label = { Text("SSID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedTextField(value = label, onValueChange = { label = it.take(100) }, label = { Text("Имя / заметка") }, singleLine = true)
-                OutlinedTextField(value = notes, onValueChange = { notes = it.take(1_000) }, label = { Text("Заметки") }, minLines = 2)
-                OutlinedTextField(value = lat, onValueChange = { lat = it }, label = { Text("Широта") }, singleLine = true)
-                OutlinedTextField(value = lon, onValueChange = { lon = it }, label = { Text("Долгота") }, singleLine = true)
-                OutlinedTextField(value = accuracy, onValueChange = { accuracy = it }, label = { Text("Точность, м") }, singleLine = true)
+                OutlinedTextField(value = label, onValueChange = { label = it.take(100) }, label = { Text(stringResource(R.string.point_edit_label)) }, singleLine = true)
+                OutlinedTextField(value = notes, onValueChange = { notes = it.take(1_000) }, label = { Text(stringResource(R.string.point_edit_notes)) }, minLines = 2)
+                OutlinedTextField(value = lat, onValueChange = { lat = it }, label = { Text(stringResource(R.string.point_edit_latitude)) }, singleLine = true)
+                OutlinedTextField(value = lon, onValueChange = { lon = it }, label = { Text(stringResource(R.string.point_edit_longitude)) }, singleLine = true)
+                OutlinedTextField(value = accuracy, onValueChange = { accuracy = it }, label = { Text(stringResource(R.string.point_edit_accuracy)) }, singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -7820,14 +7817,14 @@ private fun PointEditDialog(
                 val latitude = lat.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
                 val longitude = lon.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
                 val acc = accuracy.trim().takeIf { it.isNotBlank() }?.replace(',', '.')?.toDoubleOrNull()
-                if ((latitude == null) != (longitude == null)) error = "Укажи обе координаты или оставь обе пустыми."
+                if ((latitude == null) != (longitude == null)) error = stringResource(R.string.point_edit_both_coordinates)
                 else if (latitude != null && (!latitude.isFinite() || latitude !in -90.0..90.0 ||
-                        longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0)) error = "Координаты вне допустимого диапазона."
-                else if (acc != null && (!acc.isFinite() || acc <= 0.0)) error = "Точность должна быть положительным числом."
+                        longitude == null || !longitude.isFinite() || longitude !in -180.0..180.0)) error = stringResource(R.string.point_edit_range_error)
+                else if (acc != null && (!acc.isFinite() || acc <= 0.0)) error = stringResource(R.string.point_edit_accuracy_error)
                 else onSave(label, ssid, notes, latitude, longitude, acc)
             }) { Text("Сохранить") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
 }
 
@@ -7849,23 +7846,23 @@ private fun RadioPointPlaceSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Что здесь", style = MaterialTheme.typography.titleLarge,
+                    Text(stringResource(R.string.radio_place_title), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                     val sharedMldMac = points.mapNotNull { it.wifiMldMac?.lowercase() }.distinct()
                     val oneWifi7Device = points.size > 1 && points.all { it.type == "wifi" } &&
                         sharedMldMac.size == 1 && points.all { it.wifiMldMac?.equals(sharedMldMac.single(), true) == true }
                     Text(
                         if (oneWifi7Device) {
-                            "Android подтвердил одну Wi-Fi 7 точку доступа с несколькими MLO-ссылками. BSSID оставлены отдельными."
+                            stringResource(R.string.radio_place_mlo_detail)
                         } else {
-                            "В одном месте найдено объектов: ${points.size}. Выбери нужную запись."
+                            stringResource(R.string.radio_place_choose_count, points.size)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть список объектов")
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.radio_place_close))
                 }
             }
             LazyColumn(
@@ -7914,7 +7911,7 @@ private fun RadioPointPlaceSheet(
                                 )
                             }
                             Text(
-                                "${point.sightings} наблюд.",
+                                stringResource(R.string.radio_point_sightings, point.sightings),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -7927,9 +7924,9 @@ private fun RadioPointPlaceSheet(
 }
 
 private fun wifiFrequencyBandLabel(frequencyMHz: Int): String? = when (frequencyMHz) {
-    in 2_400..2_500 -> "2,4 ГГц"
-    in 4_900..5_900 -> "5 ГГц"
-    in 5_925..7_125 -> "6 ГГц"
+    in 2_400..2_500 -> stringResource(R.string.wifi_band_2_4)
+    in 4_900..5_900 -> stringResource(R.string.wifi_band_5)
+    in 5_925..7_125 -> stringResource(R.string.wifi_band_6)
     else -> null
 }
 
@@ -8041,7 +8038,7 @@ private fun RadioPointDetailsSheet(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть подробности")
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.radio_details_close))
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
@@ -8058,7 +8055,7 @@ private fun RadioPointDetailsSheet(
                     ) {
                         Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Указать физическое место передатчика")
+                        Text(stringResource(R.string.radio_details_set_physical))
                     }
                 }
                 item(key = "summary") {
@@ -8072,24 +8069,24 @@ private fun RadioPointDetailsSheet(
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
-                                "Сведения о сети",
+                                stringResource(R.string.radio_details_network_info),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text("MAC / ID: " + point.identifier, style = MaterialTheme.typography.bodySmall)
                             if (point.type == "wifi") {
-                                Text("SSID: " + point.ssid.ifBlank { "неизвестен" })
+                                Text("SSID: " + point.ssid.ifBlank { stringResource(R.string.radio_details_ssid_unknown) })
                             }
-                            Text("Последний сигнал в базе: ${point.rssi} dBm · максимум: ${point.peakRssi} dBm")
-                            if (point.frequency > 0) Text("Последняя частота: ${point.frequency} MHz")
+                            Text(stringResource(R.string.radio_details_last_rssi, point.rssi, point.peakRssi))
+                            if (point.frequency > 0) Text(stringResource(R.string.radio_details_last_frequency, point.frequency))
                             val frequencies = observations.map { it.frequency }.filter { it > 0 }.distinct().sorted()
                             if (point.type == "wifi" && frequencies.isNotEmpty()) {
                                 Text(
-                                    "Частоты в сохранённой истории: " + frequencies.joinToString(" / ") { "$it MHz" },
+                                    stringResource(R.string.radio_details_frequencies, frequencies.joinToString(" / ") { "$it MHz" }),
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "Диапазоны: " + frequencies.mapNotNull(::wifiFrequencyBandLabel).distinct().joinToString(", "),
+                                    stringResource(R.string.radio_details_bands, frequencies.mapNotNull(::wifiFrequencyBandLabel).distinct().joinToString(", ")),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -8097,26 +8094,26 @@ private fun RadioPointDetailsSheet(
                             if (point.type == "wifi" && !point.wifiMldMac.isNullOrBlank()) {
                                 Text("MLD MAC (Wi-Fi 7): " + point.wifiMldMac, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Android подтвердил, что эта точка доступа относится к Multi-Link Device. Совпадающие MLD MAC объединяются на карте автоматически.",
+                                    stringResource(R.string.radio_details_mlo),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             }
                             if (groundTruth != null) {
-                                Text("Эталонное место передатчика", fontWeight = FontWeight.SemiBold, color = colors.primary)
+                                Text(stringResource(R.string.radio_details_reference), fontWeight = FontWeight.SemiBold, color = colors.primary)
                                 Text(String.format(Locale.US, "%.6f, %.6f", groundTruth.latitude, groundTruth.longitude), style = MaterialTheme.typography.titleMedium)
-                                Text("Ручная привязка · погрешность ±${(groundTruth.accuracyMeters ?: 25.0).toInt()} м", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                Text(stringResource(R.string.radio_details_manual_accuracy, (groundTruth.accuracyMeters ?: 25.0).toInt()), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                             }
                             Text(
-                                "Источник сохранённой позиции: " + point.positionSource,
+                                stringResource(R.string.radio_details_saved_source, point.positionSource),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
-                            if (point.notes.isNotBlank()) Text("Заметки: " + point.notes)
+                            if (point.notes.isNotBlank()) Text(stringResource(R.string.radio_details_notes, point.notes))
                             HorizontalDivider(color = colors.outlineVariant)
                             if (center != null) {
                                 Text(
-                                    "Расчётный центр наблюдений",
+                                    stringResource(R.string.radio_details_observation_center),
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary
                                 )
@@ -8125,18 +8122,18 @@ private fun RadioPointDetailsSheet(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    "По ${center.sampleCount} наблюдениям с координатами · ориентировочная погрешность ±${center.accuracyMeters.toInt()} м",
+                                    stringResource(R.string.radio_details_center_samples, center.sampleCount, center.accuracyMeters.toInt()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                                 Text(
-                                    "Сила сигнала и точность наблюдений учитываются с разными весами; удалённые выбросы исключаются. Это оценка места наблюдения сигнала, а не точная триангуляция передатчика.",
+                                    stringResource(R.string.radio_details_center_explainer),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             } else if (point.latitude != null && point.longitude != null) {
                                 Text(
-                                    "Сохранённая координата",
+                                    stringResource(R.string.radio_details_saved_coordinate),
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary
                                 )
@@ -8145,23 +8142,23 @@ private fun RadioPointDetailsSheet(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    "Истории с координатами пока недостаточно для расчёта центра.",
+                                    stringResource(R.string.radio_details_insufficient_history),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                                 Text(
-                                    "Точность сохранённой позиции: ±${point.accuracyMeters?.toInt()?.toString() ?: "—"} м",
+                                    stringResource(R.string.radio_details_accuracy, point.accuracyMeters?.toInt()?.toString() ?: "—"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             } else {
                                 Text(
-                                    "Координаты пока неизвестны",
+                                    stringResource(R.string.radio_details_coordinates_unknown),
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary
                                 )
                                 Text(
-                                    "В наблюдениях нет сохранённых координат. Центр появится после записи точки с доступной геопозицией.",
+                                    stringResource(R.string.radio_details_no_coordinates),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -8177,14 +8174,14 @@ private fun RadioPointDetailsSheet(
                             color = colors.secondaryContainer
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Подтверждённая общая Wi-Fi сеть", fontWeight = FontWeight.SemiBold,
+                                Text(stringResource(R.string.radio_details_wifi_network), fontWeight = FontWeight.SemiBold,
                                     color = colors.onSecondaryContainer)
                                 Text(
-                                    "${wifiNetworkGroup.label} · ${wifiNetworkGroup.members.size} точек доступа",
+                                    stringResource(R.string.radio_details_network_members, wifiNetworkGroup.label, wifiNetworkGroup.members.size),
                                     color = colors.onSecondaryContainer
                                 )
                                 Text(
-                                    "Эта связь создана вручную. BSSID и история каждой точки хранятся отдельно.",
+                                    stringResource(R.string.radio_details_manual_link),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSecondaryContainer
                                 )
@@ -8192,7 +8189,7 @@ private fun RadioPointDetailsSheet(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(
-                                                member.ssid.ifBlank { "SSID не получен" },
+                                                member.ssid.ifBlank { stringResource(R.string.radio_details_ssid_missing) },
                                                 color = colors.onSecondaryContainer,
                                                 fontWeight = FontWeight.Medium
                                             )
@@ -8200,14 +8197,14 @@ private fun RadioPointDetailsSheet(
                                                 style = MaterialTheme.typography.labelSmall)
                                         }
                                         TextButton(onClick = { onOpenWifiNetworkMember(member.id) }) {
-                                            Text("Открыть")
+                                            Text(stringResource(R.string.radio_details_open))
                                         }
                                     }
                                 }
                                 OutlinedButton(
                                     onClick = onRemoveWifiNetworkGroup,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Отделить эту точку от сети") }
+                                ) { Text(stringResource(R.string.radio_details_detach)) }
                             }
                         }
                     }
@@ -8215,10 +8212,10 @@ private fun RadioPointDetailsSheet(
                 if (point.type == "wifi" && wifiNetworkCandidates.isNotEmpty()) {
                     item(key = "wifi-network-candidates-title") {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Возможные связанные точки", style = MaterialTheme.typography.titleMedium,
+                            Text(stringResource(R.string.radio_details_related_points), style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Это только подсказки для Mesh, репитеров или дополнительных интерфейсов роутера. Пустое имя не доказывает, что сеть скрытая; ничего не объединяется без твоего подтверждения.",
+                                stringResource(R.string.radio_details_related_explainer),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -8234,14 +8231,14 @@ private fun RadioPointDetailsSheet(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            candidate.point.ssid.ifBlank { "SSID не получен (возможна скрытая сеть)" },
+                                            candidate.point.ssid.ifBlank { stringResource(R.string.radio_details_hidden_ssid) },
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(candidate.point.identifier, style = MaterialTheme.typography.labelSmall,
                                             color = colors.onSurfaceVariant)
                                     }
                                     Text(
-                                        "${candidate.score} баллов",
+                                        stringResource(R.string.radio_details_score, candidate.score),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = colors.primary,
                                         fontWeight = FontWeight.SemiBold
@@ -8254,7 +8251,7 @@ private fun RadioPointDetailsSheet(
                                 FilledTonalButton(
                                     onClick = { onConfirmWifiCandidate(candidate.point.id) },
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Подтвердить: одна Wi-Fi сеть") }
+                                ) { Text(stringResource(R.string.radio_details_confirm_network)) }
                             }
                         }
                     }
@@ -8262,13 +8259,13 @@ private fun RadioPointDetailsSheet(
                 item(key = "observations-title") {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            "Наблюдения на карте (${observations.size})",
+                            stringResource(R.string.radio_details_observations_map, observations.size),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 3.dp)
                         )
                         Text(
-                            "Нажми строку или маркер на карте, чтобы перейти к координате наблюдения. Внешняя запись OpenCellID показывается отдельно и имеет меньший вес.",
+                            stringResource(R.string.radio_details_observations_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -8277,8 +8274,8 @@ private fun RadioPointDetailsSheet(
                 if (observations.isEmpty()) {
                     item(key = "observations-empty") {
                         EmptyState(
-                            "Истории пока нет",
-                            "У импортированных точек может быть сохранена позиция, но отсутствовать история отдельных наблюдений."
+                            stringResource(R.string.radio_details_history_empty),
+                            stringResource(R.string.radio_details_imported_no_history)
                         )
                     }
                 } else {
@@ -8300,7 +8297,7 @@ private fun RadioPointDetailsSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(16.dp)
-                ) { Text("Закрыть") }
+                ) { Text(stringResource(R.string.radio_details_close_button)) }
                 FilledTonalButton(
                     onClick = onEdit,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -8308,7 +8305,7 @@ private fun RadioPointDetailsSheet(
                 ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Редактировать")
+                    Text(stringResource(R.string.radio_details_edit))
                 }
             }
         }
@@ -8344,19 +8341,19 @@ private fun RadioPointObservationRow(
             if (observation.latitude != null && observation.longitude != null) {
                 Text(String.format(Locale.US, "%.6f, %.6f", observation.latitude, observation.longitude),
                     style = MaterialTheme.typography.bodyMedium)
-                Text("Точность позиции: ±${observation.accuracyMeters?.toInt()?.toString() ?: "—"} м",
+                Text(stringResource(R.string.radio_observation_accuracy, observation.accuracyMeters?.toInt()?.toString() ?: "—"),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             } else {
-                Text("Координаты не были доступны при этом наблюдении",
+                Text(stringResource(R.string.radio_observation_no_coordinates),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
             if (observation.frequency > 0) {
-                Text("Частота: ${observation.frequency} MHz",
+                Text(stringResource(R.string.radio_observation_frequency, observation.frequency),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Text("Источник позиции: " + observation.positionSource,
+            Text(stringResource(R.string.radio_observation_position_source, observation.positionSource),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Text("Источник данных: " + (observation.sourceName?.takeIf { it.isNotBlank() } ?: "локальное наблюдение"),
+            Text(stringResource(R.string.radio_observation_data_source, observation.sourceName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.radio_observation_local_source)),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
