@@ -76,8 +76,8 @@ internal fun Obd2Screen(
     var wifiPort by remember { mutableStateOf(Obd2AdapterSelection.DEFAULT_WIFI_PORT.toString()) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -96,8 +96,8 @@ internal fun Obd2Screen(
             )
         }
 
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerHigh) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(ClearGpsUiTokens.CardCornerRadius), color = colors.surfaceContainerHigh) {
+            Column(Modifier.padding(ClearGpsUiTokens.CardPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.RowSpacing)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Bluetooth, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
@@ -247,8 +247,8 @@ internal fun Obd2Screen(
             }
         }
 
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerHigh) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(ClearGpsUiTokens.CardCornerRadius), color = colors.surfaceContainerHigh) {
+            Column(Modifier.padding(ClearGpsUiTokens.CardPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.RowSpacing)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.DirectionsCar, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
@@ -590,7 +590,7 @@ internal fun Obd2Screen(
 
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(ClearGpsUiTokens.CardCornerRadius),
             color = if (externalBroadcastEnabled) colors.primaryContainer else colors.surfaceContainer
         ) {
             Row(
@@ -626,7 +626,7 @@ internal fun Obd2Screen(
             }
         }
 
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surfaceContainer) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(ClearGpsUiTokens.CardCornerRadius), color = colors.surfaceContainer) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Shield, null, tint = colors.primary)
