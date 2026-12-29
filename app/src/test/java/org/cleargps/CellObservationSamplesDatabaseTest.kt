@@ -385,12 +385,9 @@ class CellObservationSamplesDatabaseTest {
     }
 
     @Test
-    fun cachedOpenCellIdCandidatesAreCalculatedAndSavedWithoutNetwork() {
+    fun legacyOpenCellIdCatalogueIsIgnoredAndPreserved() {
         val localSource = database.listRadioSources().single { it.kind == "local" }
         val now = 1_700_000_000_000L
-        val identity = CellIdentity.fromAndroidStrings(
-            CellTechnology.LTE, "250", "01", 1024, 987654L
-        )!!
         insertObservation(
             localSource.id,
             "lte:250:01:1024:987654",
@@ -424,18 +421,15 @@ class CellObservationSamplesDatabaseTest {
         val repository = RadioRepository(database)
         val result = repository.calculateAndSaveCachedOpenCellIdCellSites(nowMillis = now)
 
-        assertEquals(1, result.groups.size)
-        val persisted = database.listCellSites().single()
-        assertEquals(identity.stableKey, persisted.members.single().stableKey)
-        assertTrue(persisted.uncertaintyMeters >= OpenCellIdLookupPolicy.MIN_CELL_COORDINATE_UNCERTAINTY_METERS)
-        assertTrue(persisted.confidenceScore >= 0.18)
-        assertTrue(persisted.confidenceScore < 0.25)
-        assertFalse(persisted.lockedByUser)
-
-        val originalId = persisted.id
-        repository.calculateAndSaveCachedOpenCellIdCellSites(nowMillis = now + 1_000L)
-        assertEquals(originalId, database.listCellSites().single().id)
-        assertEquals(2, database.listCellSiteBatches().size)
+        assertTrue(result.groups.isEmpty())
+        assertTrue(database.listCellSites().isEmpty())
+        val legacyRows = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM opencellid_cells", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+        assertEquals(1, legacyRows)
     }
 
     private fun destination(
