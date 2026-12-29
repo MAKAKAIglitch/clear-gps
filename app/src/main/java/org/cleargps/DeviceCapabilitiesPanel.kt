@@ -272,7 +272,7 @@ private fun readDeviceCapabilityReport(context: Context): DeviceCapabilityReport
         )
         else -> DeviceCapabilityItem(
             context.getString(R.string.capability_imu_horizontal),
-            "Свежая выборка получена",
+            context.getString(R.string.capability_imu_sample_received),
             context.getString(R.string.capability_imu_sample_detail, String.format(java.util.Locale.ROOT, "%.2f", imuSample.eastMetersPerSecondSquared), String.format(java.util.Locale.ROOT, "%.2f", imuSample.northMetersPerSecondSquared), (nowElapsedRealtimeNanos - imuSample.elapsedRealtimeNanos) / 1_000_000L),
             true
         )

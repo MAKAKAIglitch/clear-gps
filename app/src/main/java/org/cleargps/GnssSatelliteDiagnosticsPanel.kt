@@ -139,7 +139,7 @@ private fun SatelliteReadingRow(satellite: GnssSatelliteReading) {
             )
             val cn0 = satellite.cn0DbHz?.let { String.format(Locale.US, "%.1f dB-Hz", it) } ?: stringResource(R.string.gnss_sat_cn0_missing_short)
             val elevation = satellite.elevationDegrees?.takeIf { it >= 0.0 }?.let { "${it.roundToInt()}°" } ?: stringResource(R.string.gnss_sat_elevation_missing)
-            val azimuth = satellite.azimuthDegrees?.let { "${it.roundToInt()}° аз." } ?: stringResource(R.string.gnss_sat_azimuth_missing)
+            val azimuth = satellite.azimuthDegrees?.let { stringResource(R.string.gnss_sat_azimuth, it.roundToInt()) } ?: stringResource(R.string.gnss_sat_azimuth_missing)
             val frequency = (satellite.reportedCarrierFrequencyHz ?: satellite.measurementCarrierFrequencyHz)
                 ?.let(::formatFrequency) ?: stringResource(R.string.gnss_sat_frequency_missing)
             Text(listOf(cn0, elevation, azimuth, frequency).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -150,7 +150,7 @@ private fun SatelliteReadingRow(satellite: GnssSatelliteReading) {
                 Text(stringResource(R.string.gnss_sat_agc_value, String.format(Locale.US, "%.1f dB", it)), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }
-        Text(if (satellite.usedInFix) "В фиксе" else "Видим", style = MaterialTheme.typography.labelSmall, color = if (satellite.usedInFix) colors.primary else colors.onSurfaceVariant)
+        Text(if (satellite.usedInFix) stringResource(R.string.gnss_sat_used_in_fix) else stringResource(R.string.gnss_sat_visible), style = MaterialTheme.typography.labelSmall, color = if (satellite.usedInFix) colors.primary else colors.onSurfaceVariant)
     }
 }
 

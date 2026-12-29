@@ -805,4 +805,5 @@
     <string name="risk_feedback_event_false_title">Пометить как ложную тревогу?</string>
     <string name="risk_feedback_event_suspected_title">Пометить подозрение как обоснованное?</string>
     <string name="risk_feedback_clear_confirm">Будут удалены все %1$d меток. Экспортированный ранее файл не затрагивается.</string>
+    <string name="capability_imu_sample_received">Свежая выборка получена</string>
 </resources>

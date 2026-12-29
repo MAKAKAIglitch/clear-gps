@@ -805,4 +805,5 @@
     <string name="risk_feedback_event_false_title">Mark as a false alarm?</string>
     <string name="risk_feedback_event_suspected_title">Mark the suspicion as justified?</string>
     <string name="risk_feedback_clear_confirm">All %1$d labels will be deleted. Previously exported files will not be affected.</string>
+    <string name="capability_imu_sample_received">Fresh sample received</string>
 </resources>
