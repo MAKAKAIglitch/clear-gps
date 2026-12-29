@@ -82,7 +82,7 @@ internal fun Obd2Screen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.obd_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.obd_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     stringResource(R.string.obd_transport_summary),
                     style = MaterialTheme.typography.bodySmall,
@@ -135,7 +135,7 @@ internal fun Obd2Screen(
                             Modifier.fillMaxWidth().clickable(enabled = !connected && !connecting) {
                                 onSelect(adapter.selectionKey)
                             },
-                            shape = RoundedCornerShape(13.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = if (selected) colors.secondaryContainer else colors.surfaceContainer
                         ) {
                             Row(
@@ -163,8 +163,8 @@ internal fun Obd2Screen(
                 OutlinedButton(
                     onClick = onScanBle,
                     enabled = !connected && !connecting && !scanningBle,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(ClearGpsUiTokens.ControlCornerRadius)
                 ) {
                     Icon(Icons.Outlined.Bluetooth, null)
                     Spacer(Modifier.width(7.dp))
@@ -237,7 +237,7 @@ internal fun Obd2Screen(
                         enabled = selectedAddress.isNotBlank() && !connecting && adapters.any {
                             it.selectionKey.equals(selectedAddress, ignoreCase = true)
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Outlined.Bluetooth, null)
