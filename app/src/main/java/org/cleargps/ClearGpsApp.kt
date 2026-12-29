@@ -9609,16 +9609,16 @@ private fun HeaderCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val statusLabel = when {
-        mode.usesRadio && mode.usesAndroidAuto -> "Android Auto + радио"
-        mode.usesRadio -> "Только радио"
-        !monitorEnabled -> "Мониторинг выключен"
-        filterState == FilterState.WAITING.name -> "Ждёт координаты…"
-        filterState == FilterState.NORMAL.name -> "Норма"
-        filterState == FilterState.SUSPECT.name -> "Подозрение"
-        filterState == FilterState.ZONE_RISK.name -> "Зона риска"
-        filterState == FilterState.CORRECTING.name -> "Резервная позиция"
-        filterState == FilterState.NO_FALLBACK.name -> "Нет доверенной позиции"
-        else -> "Анализ: мониторинг спуфинга"
+        mode.usesRadio && mode.usesAndroidAuto -> stringResource(R.string.header_status_android_radio)
+        mode.usesRadio -> stringResource(R.string.header_status_radio_only)
+        !monitorEnabled -> stringResource(R.string.header_status_monitor_off)
+        filterState == FilterState.WAITING.name -> stringResource(R.string.header_status_waiting)
+        filterState == FilterState.NORMAL.name -> stringResource(R.string.header_status_normal)
+        filterState == FilterState.SUSPECT.name -> stringResource(R.string.header_status_suspect)
+        filterState == FilterState.ZONE_RISK.name -> stringResource(R.string.header_status_zone_risk)
+        filterState == FilterState.CORRECTING.name -> stringResource(R.string.header_status_fallback)
+        filterState == FilterState.NO_FALLBACK.name -> stringResource(R.string.header_status_no_fallback)
+        else -> stringResource(R.string.header_status_analyzing)
     }
     val statusContainer = when {
         mode.usesRadio -> colors.secondaryContainer
@@ -9674,22 +9674,22 @@ private fun HeaderCard(
                 Column(Modifier.weight(1f)) {
                     Text("Clear GPS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(when (tab) {
-                        AppTab.HOME -> "Мониторинг и диагностика GNSS"
-                        AppTab.MAP -> "Карта · слои и точки"
-                        AppTab.POINTS -> "Радиоточки и история"
-                        AppTab.ZONES -> "Зоны аномалий"
-                        AppTab.CAR -> "Android Auto · OBD2"
-                        AppTab.SETTINGS -> "Источники и приватность"
+                        AppTab.HOME -> stringResource(R.string.header_home_subtitle)
+                        AppTab.MAP -> stringResource(R.string.header_map_subtitle)
+                        AppTab.POINTS -> stringResource(R.string.header_points_subtitle)
+                        AppTab.ZONES -> stringResource(R.string.header_zones_subtitle)
+                        AppTab.CAR -> stringResource(R.string.header_car_subtitle)
+                        AppTab.SETTINGS -> stringResource(R.string.header_settings_subtitle)
                     }, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
                 if (tab == AppTab.MAP) {
-                    IconButton(onClick = onCenter) { Icon(Icons.Outlined.MyLocation, "Моё местоположение") }
+                    IconButton(onClick = onCenter) { Icon(Icons.Outlined.MyLocation, stringResource(R.string.header_my_location)) }
                 }
                 if (tab != AppTab.SETTINGS) {
                     IconButton(onClick = onSettings) {
                          Icon(
                              if (tab == AppTab.MAP) Icons.Outlined.Layers else Icons.Outlined.Settings,
-                             if (tab == AppTab.MAP) "Слои карты" else "Настройки"
+                             if (tab == AppTab.MAP) stringResource(R.string.header_map_layers) else stringResource(R.string.header_settings)
                          )
                      }
                 }
@@ -9701,10 +9701,10 @@ private fun HeaderCard(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (riskAvailable) "Уровень риска"
-                                else if (mode.usesAndroidAuto && mode.usesRadio) "Риск GNSS недоступен: GPS не выбран"
-                                else if (!mode.usesGps) "Риск GNSS недоступен: GPS не выбран"
-                                else "Нет свежей оценки риска",
+                                if (riskAvailable) stringResource(R.string.header_risk_level)
+                                else if (mode.usesAndroidAuto && mode.usesRadio) stringResource(R.string.header_risk_gps_unavailable)
+                                else if (!mode.usesGps) stringResource(R.string.header_risk_gps_unavailable)
+                                else stringResource(R.string.header_risk_no_fresh),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSurfaceVariant,
@@ -9730,8 +9730,8 @@ private fun HeaderCard(
                     }
                 }
                 Text(
-                    if (riskAvailable) "Индекс риска — эвристическая оценка, не вероятность атаки."
-                    else "Для актуальной оценки нужны свежие данные мониторинга GNSS.",
+                    if (riskAvailable) stringResource(R.string.header_risk_explainer)
+                    else stringResource(R.string.header_risk_need_gnss),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
                 )
@@ -9748,7 +9748,7 @@ private fun ModeBanner(text: String, onCancel: () -> Unit) {
             Icon(Icons.Outlined.EditLocationAlt, null, tint = colors.onTertiaryContainer)
             Spacer(Modifier.width(8.dp))
             Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onTertiaryContainer)
-            IconButton(onClick = onCancel) { Icon(Icons.Outlined.DeleteOutline, "Отменить режим", tint = colors.onTertiaryContainer) }
+            IconButton(onClick = onCancel) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.mode_banner_cancel), tint = colors.onTertiaryContainer) }
         }
     }
 }
