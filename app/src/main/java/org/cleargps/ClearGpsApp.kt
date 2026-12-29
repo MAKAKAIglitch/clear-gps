@@ -8570,31 +8570,20 @@ private fun SettingsScreen(
         showCapabilitiesTab = false
     }
 
-    Column(
-        Modifier.fillMaxSize()
-            .animateContentSize(animationSpec = tween(220))
-            .onGloballyPositioned { settingsRootY = it.positionInRoot().y }
-            .verticalScroll(settingsScrollState)
-            .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
-        verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
-    ) {
+    val settingsSubpage = selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab
+    val showCollapsedSearch = settingsScrollState.value > 72 && !settingsSubpage
+    Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                if (selectedSettingsCategory == null && !showStatusTab && !showCapabilitiesTab) {
-                    Text(stringResource(R.string.settings_home_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-            }
-        }
-        if (selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (settingsSubpage) {
                 IconButton(onClick = {
                     selectedSettingsCategory = null
                     showStatusTab = false
                     showCapabilitiesTab = false
+                    settingsSearchQuery = ""
                 }) {
                     Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.settings_back), modifier = Modifier.rotate(90f))
                 }
@@ -8612,11 +8601,40 @@ private fun SettingsScreen(
                             else -> stringResource(R.string.settings_search_group_other)
                         }
                     },
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
+            } else {
+                Text(
+                    stringResource(R.string.settings_title),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                AnimatedVisibility(
+                    visible = showCollapsedSearch,
+                    enter = fadeIn(tween(160)) + androidx.compose.animation.scaleIn(initialScale = 0.8f, animationSpec = tween(180)),
+                    exit = fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.8f, animationSpec = tween(140))
+                ) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            settingsScrollState.animateScrollTo(0)
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.settings_search_placeholder))
+                    }
+                }
             }
         }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .animateContentSize(animationSpec = tween(220))
+                .onGloballyPositioned { settingsRootY = it.positionInRoot().y }
+                .verticalScroll(settingsScrollState)
+                .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
+            verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
+        ) {
         if (showStatusTab) {
             AppStatusScreen(
                 pointCount = statusPointCount,
@@ -9328,6 +9346,7 @@ private fun SettingsScreen(
         }
     
             }
+        }
         }
         }
 }
