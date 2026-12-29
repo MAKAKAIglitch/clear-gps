@@ -653,6 +653,9 @@ fun ClearGpsApp(
         ).coerceIn(1, 10))
     }
     var monitorEnabled by remember { mutableStateOf(prefs.getBoolean(LocationMonitorService.KEY_MONITORING, false)) }
+    var inertialNavigationEnabled by remember {
+        mutableStateOf(prefs.getBoolean(LocationMonitorService.KEY_INERTIAL_NAV_ENABLED, false))
+    }
     var autoRadioFallbackActive by remember {
         mutableStateOf(prefs.getBoolean(LocationMonitorService.KEY_AUTO_RADIO_FALLBACK_ACTIVE, false))
     }
@@ -3038,6 +3041,18 @@ fun ClearGpsApp(
     LaunchedEffect(mapPrimaryCoordinate, mapPrimaryAccuracy) {
         mapController.updatePrimary(mapPrimaryCoordinate, mapPrimaryAccuracy)
     }
+    LaunchedEffect(inertialNavigationEnabled) {
+        if (!inertialNavigationEnabled) {
+            mapController.updateInertialTrail(emptyList())
+        } else {
+            while (true) {
+                mapController.updateInertialTrail(
+                    InertialNavigationTrailStore.snapshot().map { MapCoordinate(it.latitude, it.longitude) }
+                )
+                delay(1_000L)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         VehicleLocationRepository.state.collect { state ->
             vehicleLocationState = state
@@ -3496,6 +3511,16 @@ fun ClearGpsApp(
                                     scanMessage = scanMessage, lastScanAt = lastScanAt, monitorEnabled = monitorEnabled,
                                     mockEnabled = mockEnabled, fixEnabled = monitorEnabled && mockEnabled,
                                     mockOutputActive = mockOutputActive,
+                                    inertialNavigationEnabled = inertialNavigationEnabled,
+                                    onInertialNavigationEnabled = { enabled ->
+                                        inertialNavigationEnabled = enabled
+                                        prefs.edit().putBoolean(LocationMonitorService.KEY_INERTIAL_NAV_ENABLED, enabled).apply()
+                                        if (!enabled) {
+                                            InertialNavigationTrailStore.clear()
+                                            mapController.updateInertialTrail(emptyList())
+                                        }
+                                        LocationMonitorService.notifyInertialNavigationChanged(context)
+                                    },
                                     fusedMockStatus = fusedMockStatus,
                                     scanIntervalSeconds = scanIntervalSeconds,
                                     filterState = filterState, riskScore = riskScore,
@@ -5774,7 +5799,9 @@ private fun MapHomeScreen(
     observedRadioSignals: List<RadioSignal>, onRadioCategorySelected: (String) -> Unit,
     pointCount: Int, recording: Boolean, scanBusy: Boolean, lookupPhase: LookupPhase, scanMessage: String,
     lastScanAt: Long, monitorEnabled: Boolean, mockEnabled: Boolean, fixEnabled: Boolean,
-    mockOutputActive: Boolean, fusedMockStatus: String, scanIntervalSeconds: Int,
+    mockOutputActive: Boolean, inertialNavigationEnabled: Boolean,
+    onInertialNavigationEnabled: (Boolean) -> Unit,
+    fusedMockStatus: String, scanIntervalSeconds: Int,
     filterState: String, riskScore: Int,
     riskReasons: List<String>, serviceStatus: String,
     riskBreakdown: org.cleargps.core.RiskBreakdown?,
@@ -5845,6 +5872,12 @@ private fun MapHomeScreen(
             Spacer(Modifier.width(7.dp))
             Text("Открыть карту")
         }
+        SettingSwitch(
+            title = "Инерциальная навигация",
+            description = "Продолжать движение между принятыми GPS/радиофиксами по датчикам телефона. Погрешность растёт; прогноз ограничен 30 секундами.",
+            checked = inertialNavigationEnabled,
+            onChecked = onInertialNavigationEnabled
+        )
 
         Surface(
             Modifier.fillMaxWidth(),
