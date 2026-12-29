@@ -958,7 +958,10 @@ internal fun estimateRadioAnchorPosition(
     matches: List<Pair<RadioSignal, RadioPointRecord>>,
     now: Long = System.currentTimeMillis()
 ): RadioEstimate? {
+    // BLE observations are receiver locations, not transmitter locations. BLE anchors
+    // are handled only by estimateBleBeaconCentroidPosition using transmitter_ground_truth.
     val candidates = matches.asSequence()
+        .filter { it.first.type != "ble" }
         .distinctBy { it.first.type + "|" + it.first.identifier }
         .mapNotNull { (signal, point) ->
             val lat = point.latitude ?: return@mapNotNull null
@@ -2496,12 +2499,9 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         // Ordinary receiver observations/imported coordinates are not beacon locations.
         val bleCentroidEstimate = estimateBleBeaconCentroidPosition(current, now)
         val wifiAnchorEstimate = estimateWifiBandCentroidPosition(matches, now)
-        // Avoid counting BLE evidence twice when the dedicated solver succeeds.
-        // Ordinary BLE receiver observations are not transmitter coordinates.
-        // BLE can anchor a position only through explicit transmitter ground truth above.
-        val nonWifiMatches = matches.filterNot {
-            it.first.type == "wifi" || it.first.type == "ble"
-        }
+        // The generic anchor estimator handles mapped Wi-Fi/cell points; BLE requires
+        // explicit transmitter ground truth in the dedicated solver above.
+        val nonWifiMatches = matches.filterNot { it.first.type == "wifi" }
         val nonWifiAnchorEstimate = estimateRadioAnchorPosition(nonWifiMatches, now)
         val anchorEstimate = if (bleCentroidEstimate != null) {
             RadioPositionFusion.combine(
