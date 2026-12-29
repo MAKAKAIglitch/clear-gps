@@ -47,6 +47,15 @@ gradlew.bat assembleDebug
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Как помочь проекту?
+
+Помощь проекту очень приветствуется — даже небольшие улучшения имеют значение.
+
+- Нашли ошибку или есть идея? [Создайте Issue](https://github.com/MAKAKAIglitch/clear-gps/issues).
+- Хотите улучшить приложение? Отправьте Pull Request (PR) с исправлением, новой функцией или улучшением документации.
+
+Перед большой переработкой лучше сначала обсудить её в Issue, чтобы согласовать направление работы.
+
 ## English
 
 **Clear GPS is an experimental Android app for locating a device without GPS using Wi-Fi, cellular and Bluetooth LE signals, and for making positioning more resilient when GPS is weak or unavailable.**
@@ -56,6 +65,15 @@ It supports radio-based positioning from a local database, automatic fallback fr
 In Radio-only mode, the app does not request Android's GPS location provider. To share a calculated position with other apps, Clear GPS uses Android mock-location output. Android marks these locations as mock, and some apps may ignore them.
 
 Accuracy depends on the radio environment, database coverage and Android restrictions. Clear GPS is experimental and does not disable the phone's GPS hardware system-wide or guarantee navigation-grade accuracy.
+
+## How can you help?
+
+Contributions are very welcome. Every improvement helps the project.
+
+- Found a bug or have an idea? [Open an Issue](https://github.com/MAKAKAIglitch/clear-gps/issues).
+- Want to improve the app? Submit a Pull Request (PR) with a bug fix, feature, or documentation improvement.
+
+For larger changes, please open an Issue first so we can discuss the approach.
 
 ## License
 
