@@ -462,6 +462,7 @@ class LocationMonitorService : Service(), LocationListener {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
+                startForeground(NOTIFICATION_ID, notification("Updating inertial navigation"))
                 val enabled = prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)
                 if (enabled) {
                     val available = imuMotionReader?.start() == true
