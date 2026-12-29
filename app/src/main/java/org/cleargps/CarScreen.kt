@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,7 +25,7 @@ internal fun CarScreen(
     obd2Content: @Composable () -> Unit
 ) {
     Column {
-        TabRow(selectedTabIndex = selectedTab.ordinal) {
+        PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
             Tab(selected = selectedTab == CarSubTab.ANDROID_AUTO, onClick = { onTabSelected(CarSubTab.ANDROID_AUTO) }, text = { Text("Android Auto") })
             Tab(selected = selectedTab == CarSubTab.OBD2, onClick = { onTabSelected(CarSubTab.OBD2) }, text = { Text("OBD2") })
         }
