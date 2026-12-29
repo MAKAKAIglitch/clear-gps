@@ -5814,7 +5814,7 @@ private fun MapHomeScreen(
     var pendingUseGps by remember { mutableStateOf(mode.usesGps) }
     var pendingUseRadio by remember { mutableStateOf(mode.includesRadio) }
     var pendingUseAndroidAuto by remember { mutableStateOf(mode.usesAndroidAuto) }
-    val sourceLabel = mode.title
+    val sourceLabel = stringResource(positionModeTitleRes(mode))
 
     val gpsWaitHint = if (mode.gpsOnly && monitorEnabled && !mockOutputActive) {
         gpsFixStatusHint(serviceStatus)
@@ -5846,7 +5846,7 @@ private fun MapHomeScreen(
         ) {
             Icon(Icons.Outlined.Map, contentDescription = null)
             Spacer(Modifier.width(7.dp))
-            Text("Открыть карту")
+            Text(stringResource(R.string.home_open_map))
         }
         Surface(
             Modifier.fillMaxWidth(),
@@ -5856,7 +5856,7 @@ private fun MapHomeScreen(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Текущее положение",
+                        stringResource(R.string.home_current_position),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
@@ -5865,10 +5865,10 @@ private fun MapHomeScreen(
                         when {
                             fixEnabled && mockOutputActive &&
                                 serviceStatus.contains("Mock GPS + network published", ignoreCase = true) -> "Mock GPS + Network"
-                            fixEnabled && mockOutputActive -> "Mock GPS активен"
+                            fixEnabled && mockOutputActive -> stringResource(R.string.home_mock_active)
                             fixEnabled -> gpsFixStatusLabel(serviceStatus)
-                            coordinate != null -> "Координаты найдены"
-                            else -> "Нет фикса"
+                            coordinate != null -> stringResource(R.string.home_coordinates_found)
+                            else -> stringResource(R.string.home_no_fix)
                         },
                         if ((fixEnabled && mockOutputActive) || coordinate != null) colors.primaryContainer else colors.surfaceVariant,
                         if ((fixEnabled && mockOutputActive) || coordinate != null) colors.onPrimaryContainer else colors.onSurfaceVariant
@@ -5883,7 +5883,7 @@ private fun MapHomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        (if (accuracy != null) (if (mode.usesRadio) "Радиооценка: неопределённость около ±" else "Точность GPS около ±") + accuracy.toInt() + " м" else "Точность неизвестна") + " · " + source,
+                        (if (accuracy != null) (if (mode.usesRadio) "Радиооценка: неопределённость около ±" else "Точность GPS около ±") + accuracy.toInt() + " м" else stringResource(R.string.home_accuracy_unknown)) + " · " + source,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
@@ -5891,13 +5891,13 @@ private fun MapHomeScreen(
                     )
                     if (mode.usesRadio && currentEstimate != null) {
                         Text(
-                            "Совпадений в базе: " + currentEstimate.matchedCount + ". Радиус — ориентировочная неопределённость, а не измеренная GPS-точность.",
+                            stringResource(R.string.home_match_count_detail, currentEstimate.matchedCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
                         if (currentEstimate.ambiguousFingerprint) {
                             Text(
-                                "В базе найдены похожие радиоснимки в разных местах. Показан лучший кандидат, а радиус увеличен из-за неоднозначности.",
+                                stringResource(R.string.home_ambiguous_radio_match),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.tertiary
                             )
@@ -5906,20 +5906,20 @@ private fun MapHomeScreen(
                 } else {
                     Text(
                         when (mode) {
-                            PositionMode.RADIO_ONLY, PositionMode.ANDROID_AUTO_RADIO -> "Нет совпадений в локальной базе"
-                            PositionMode.ANDROID_AUTO_ONLY -> "Ожидание координат от Android Auto"
-                            PositionMode.ANDROID_AUTO_GPS -> "Ожидание GPS или Android Auto"
-                            PositionMode.AUTO_ALL -> "Ожидание доступных источников"
+                            PositionMode.RADIO_ONLY, PositionMode.ANDROID_AUTO_RADIO -> stringResource(R.string.home_no_local_match)
+                            PositionMode.ANDROID_AUTO_ONLY -> stringResource(R.string.home_wait_android_auto)
+                            PositionMode.ANDROID_AUTO_GPS -> stringResource(R.string.home_wait_gps_android_auto)
+                            PositionMode.AUTO_ALL -> stringResource(R.string.home_wait_sources)
                             PositionMode.GPS_ONLY -> PositionPublicationPolicy.gpsCoordinateHoldReason(
                                 FilterState.values().firstOrNull { it.name == filterState } ?: FilterState.WAITING,
                                 riskScore,
                                 filterState == FilterState.ZONE_RISK.name
-                            ) ?: "Ожидание GPS-фикса"
+                            ) ?: stringResource(R.string.home_wait_gps_fix)
                             PositionMode.AUTO -> PositionPublicationPolicy.gpsCoordinateHoldReason(
                                 FilterState.values().firstOrNull { it.name == filterState } ?: FilterState.WAITING,
                                 riskScore,
                                 filterState == FilterState.ZONE_RISK.name
-                            ) ?: "Пока нет координат"
+                            ) ?: stringResource(R.string.home_no_coordinates)
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
@@ -5927,21 +5927,21 @@ private fun MapHomeScreen(
                     Text(
                         when {
                             mode.usesRadio && pointCount > 0 ->
-                                "В базе $pointCount радиоточек, но последний скан не подтвердил положение. Нужны актуальные сигналы и координатированные совпадения; Wi‑Fi может ограничивать Android."
+                                stringResource(R.string.home_radio_points_not_confirmed, pointCount)
                             mode.usesRadio ->
-                                "Сначала запиши радиоточки в известных местах или импортируй локальный CSV с координатами."
+                                stringResource(R.string.home_record_radio_points_hint)
                             else -> if (mode.gpsOnly) {
                                 PositionPublicationPolicy.gpsCoordinateHoldReason(
                                     FilterState.values().firstOrNull { it.name == filterState } ?: FilterState.WAITING,
                                     riskScore,
                                     filterState == FilterState.ZONE_RISK.name
-                                ) ?: gpsWaitHint ?: "Разреши точную геолокацию и включи фикс. Радиосканирование в режиме GPS отключено."
+                                ) ?: gpsWaitHint ?: stringResource(R.string.home_gps_only_hint)
                             } else {
                                 PositionPublicationPolicy.gpsCoordinateHoldReason(
                                     FilterState.values().firstOrNull { it.name == filterState } ?: FilterState.WAITING,
                                     riskScore,
                                     filterState == FilterState.ZONE_RISK.name
-                                ) ?: "Разреши геолокацию и включи фикс. Разовый поиск доступен в диагностике."
+                                ) ?: stringResource(R.string.home_location_hint)
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -5989,10 +5989,10 @@ private fun MapHomeScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Источники положения", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.home_sources_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(sourceLabel, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
-                Icon(Icons.Outlined.ExpandMore, contentDescription = "Открыть выбор источников", tint = colors.onSurfaceVariant)
+                Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(R.string.home_sources_open), tint = colors.onSurfaceVariant)
             }
         }
         if (sourceMenuExpanded) {
@@ -6013,9 +6013,9 @@ private fun MapHomeScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Источники положения", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.home_sources_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                "Изменения сохраняются автоматически при закрытии",
+                                stringResource(R.string.home_sources_auto_apply),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -6024,7 +6024,7 @@ private fun MapHomeScreen(
                             applyPendingSourceSelection()
                             sourceMenuExpanded = false
                         }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Закрыть и применить выбор")
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.home_sources_close_apply))
                         }
                     }
 
@@ -6039,14 +6039,14 @@ private fun MapHomeScreen(
                     ) {
                         Icon(Icons.Outlined.CheckCircle, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Включить все источники")
+                        Text(stringResource(R.string.home_sources_enable_all))
                     }
 
-                    Text("ИСТОЧНИКИ КООРДИНАТ", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    Text(stringResource(R.string.home_sources_coordinate_heading), style = MaterialTheme.typography.labelLarge, color = colors.primary)
 
                     PositionSourceOption(
                         title = "GPS / GNSS",
-                        description = "Координата системного провайдера Android.",
+                        description = stringResource(R.string.home_source_android_location),
                         icon = Icons.Outlined.GpsFixed,
                         checked = pendingUseGps,
                         enabled = !pendingUseGps || pendingUseRadio,
@@ -6056,15 +6056,15 @@ private fun MapHomeScreen(
                     )
                     PositionSourceOption(
                         title = "Android Auto",
-                        description = "Координаты автомобиля от Car Hardware API; на карте отдельная белая точка.",
+                        description = stringResource(R.string.home_source_car_location),
                         icon = Icons.Outlined.DirectionsCar,
                         checked = pendingUseAndroidAuto,
                         enabled = !pendingUseAndroidAuto || pendingUseGps || pendingUseRadio,
                         onCheckedChange = { checked -> if (checked || pendingUseGps || pendingUseRadio) pendingUseAndroidAuto = checked }
                     )
                     PositionSourceOption(
-                        title = "Локальная радиобаза",
-                        description = "Оценка положения по совпадениям Wi-Fi и Bluetooth/сотовых точек.",
+                        title = stringResource(R.string.home_source_radio_title),
+                        description = stringResource(R.string.home_source_radio_detail),
                         icon = Icons.Outlined.Storage,
                         checked = pendingUseRadio,
                         enabled = !pendingUseRadio || pendingUseGps,
@@ -6075,7 +6075,7 @@ private fun MapHomeScreen(
 
                     HorizontalDivider(color = colors.outlineVariant)
 
-                    Text("ВСПОМОГАТЕЛЬНЫЕ СИГНАЛЫ", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    Text(stringResource(R.string.home_sources_aux_heading), style = MaterialTheme.typography.labelLarge, color = colors.primary)
 
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable {
@@ -6103,13 +6103,13 @@ private fun MapHomeScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("OBD-II", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    if (obd2Connected) "Подключён · вспомогательный сигнал"
-                                    else "Не подключён · открыть подключение",
+                                    if (obd2Connected) stringResource(R.string.home_obd_connected)
+                                    else stringResource(R.string.home_obd_disconnected),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             }
-                            Icon(Icons.Outlined.ExpandMore, contentDescription = "Открыть OBD-II", tint = colors.onSurfaceVariant)
+                            Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(R.string.home_open_obd), tint = colors.onSurfaceVariant)
                         }
                     }
                     Surface(
@@ -6132,9 +6132,9 @@ private fun MapHomeScreen(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("IMU и барометр", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.home_imu_barometer), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Датчики доверия и движения, не самостоятельные источники координат.",
+                                    stringResource(R.string.home_sensor_note),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
@@ -6142,8 +6142,8 @@ private fun MapHomeScreen(
                         }
                     }
                     SettingSwitch(
-                        title = "Инерциальная навигация",
-                        description = "Продолжать движение между принятыми GPS/радиофиксами по датчикам телефона. Погрешность растёт; прогноз ограничен 30 секундами.",
+                        title = stringResource(R.string.home_inertial_navigation),
+                        description = stringResource(R.string.home_inertial_navigation_detail),
                         checked = inertialNavigationEnabled,
                         onChecked = onInertialNavigationEnabled
                     )
@@ -6160,7 +6160,7 @@ private fun MapHomeScreen(
             ) {
                 Icon(if (fixEnabled) Icons.Outlined.CheckCircle else Icons.Outlined.GpsFixed, null)
                 Spacer(Modifier.width(7.dp))
-                Text(if (fixEnabled) "Отключить фикс" else "Включить фикс", maxLines = 1)
+                Text(if (fixEnabled) stringResource(R.string.home_disable_fix) else stringResource(R.string.home_enable_fix), maxLines = 1)
             }
             OutlinedButton(
                 onClick = onManualAnchor,
@@ -6169,23 +6169,21 @@ private fun MapHomeScreen(
             ) {
                 Icon(Icons.Outlined.EditLocationAlt, null)
                 Spacer(Modifier.width(5.dp))
-                Text("Ориентир", maxLines = 1)
+                Text(stringResource(R.string.home_anchor), maxLines = 1)
             }
             if (manualAnchor != null) {
                 IconButton(onClick = onRemoveManualAnchor, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Убрать ручной ориентир", tint = colors.error)
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.home_remove_anchor), tint = colors.error)
                 }
             }
         }
         Text(
             when {
-                !fixEnabled -> "Фикс выключен · координаты не передаются другим приложениям"
+                !fixEnabled -> stringResource(R.string.home_fix_disabled)
                 mockOutputActive && serviceStatus.contains("holding last", ignoreCase = true) ->
-                    "Android принял mock-координаты · временно удерживается последняя радиопозиция с растущей погрешностью"
-                mockOutputActive -> "Android принял mock-обновление через " +
-                    (if (serviceStatus.contains("Mock GPS + network published", ignoreCase = true)) "GPS + Network" else "GPS") +
-                    " · целевой интервал $scanIntervalSeconds с"
-                else -> "Фикс включён, но mock GPS сейчас не публикуется"
+                    stringResource(R.string.home_mock_holding)
+                mockOutputActive -> stringResource(R.string.home_mock_updated, if (serviceStatus.contains("Mock GPS + network published", ignoreCase = true)) "GPS + Network" else "GPS", scanIntervalSeconds)
+                else -> stringResource(R.string.home_mock_not_published)
             },
             style = MaterialTheme.typography.labelSmall,
             color = if (fixEnabled && !mockOutputActive) colors.error else if (fixEnabled) colors.primary else colors.onSurfaceVariant,
@@ -6196,22 +6194,20 @@ private fun MapHomeScreen(
             val fusedStatusIsWarning = listOf("не принял", "недоступен", "не удалось", "ошибка", "проверь")
                 .any { fusedMockStatus.contains(it, ignoreCase = true) }
             Text(
-                "Fused Location: " + fusedMockStatus,
+                stringResource(R.string.home_fused_status, fusedMockStatus),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (fusedStatusIsWarning) colors.error else colors.onSurfaceVariant
             )
         }
         if (fixEnabled && !mockOutputActive) {
             Text(
-                "Другие приложения сейчас не получают новые mock-координаты. Статус: " +
-                    serviceStatus.ifBlank { "ожидание первого надёжного положения" } +
-                    ". Проверь выбор Clear GPS в настройках разработчика и доступность совпадений.",
+                stringResource(R.string.home_no_mock_status, serviceStatus.ifBlank { stringResource(R.string.home_wait_sources) }),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.error
             )
         } else if (fixEnabled && mockOutputActive) {
             Text(
-                "Android принимает тестовую позицию. Координаты помечены как mock; приложения, блокирующие фиктивную геолокацию, могут их игнорировать.",
+                stringResource(R.string.home_mock_notice),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
@@ -6244,12 +6240,12 @@ private fun MapHomeScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when (lookupPhase) {
-                                LookupPhase.SCANNING -> "Сканирование"
-                                LookupPhase.UPDATED -> "Радиоданные обновлены"
-                                LookupPhase.STALE -> "Последняя оценка сохранена"
-                                LookupPhase.NO_MATCH -> "Нет совпадения в радиобазе"
-                                LookupPhase.ERROR -> "Не удалось завершить сканирование"
-                                LookupPhase.IDLE -> "Состояние радиопоиска"
+                                LookupPhase.SCANNING -> stringResource(R.string.home_lookup_scanning)
+                                LookupPhase.UPDATED -> stringResource(R.string.home_lookup_updated)
+                                LookupPhase.STALE -> stringResource(R.string.home_lookup_stale)
+                                LookupPhase.NO_MATCH -> stringResource(R.string.home_lookup_no_match)
+                                LookupPhase.ERROR -> stringResource(R.string.home_lookup_error)
+                                LookupPhase.IDLE -> stringResource(R.string.home_lookup_idle)
                             },
                             modifier = Modifier.weight(1f),
                             fontWeight = FontWeight.SemiBold,
@@ -6286,13 +6282,13 @@ private fun MapHomeScreen(
                     Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (recording) "Запись включена" else "Локальная запись",
+                            if (recording) stringResource(R.string.home_recording_enabled) else stringResource(R.string.home_local_recording),
                             fontWeight = FontWeight.SemiBold,
                             color = if (recording) colors.onSecondaryContainer else colors.onSurface
                         )
                         Text(
-                            if (recording) "Сохраняет радионаблюдения на устройстве"
-                            else "Ничего не сохраняется без включения",
+                            if (recording) stringResource(R.string.home_recording_active_detail)
+                            else stringResource(R.string.home_recording_off_detail),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (recording) colors.onSecondaryContainer else colors.onSurfaceVariant,
                             maxLines = 2,
@@ -6312,15 +6308,15 @@ private fun MapHomeScreen(
                     Icon(Icons.Outlined.Shield, null, tint = colors.primary)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Фильтр GNSS", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.home_gnss_filter), fontWeight = FontWeight.SemiBold)
                         Text(
                             when (filterState) {
-                                FilterState.WAITING.name -> "Ожидание данных"
-                                FilterState.NORMAL.name -> "Явных аномалий не обнаружено"
-                                FilterState.SUSPECT.name -> "Есть подозрительные признаки"
-                                FilterState.ZONE_RISK.name -> "Позиция в зоне риска"
-                                FilterState.CORRECTING.name -> "Используется резервная позиция"
-                                FilterState.NO_FALLBACK.name -> "Нет пригодного резерва"
+                                FilterState.WAITING.name -> stringResource(R.string.home_filter_waiting)
+                                FilterState.NORMAL.name -> stringResource(R.string.home_filter_normal)
+                                FilterState.SUSPECT.name -> stringResource(R.string.home_filter_suspect)
+                                FilterState.ZONE_RISK.name -> stringResource(R.string.home_filter_zone_risk)
+                                FilterState.CORRECTING.name -> stringResource(R.string.home_filter_correcting)
+                                FilterState.NO_FALLBACK.name -> stringResource(R.string.home_filter_no_fallback)
                                 else -> filterState
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -6342,14 +6338,14 @@ private fun MapHomeScreen(
                     color = if (riskScore >= 60) colors.error else colors.primary,
                     trackColor = colors.surfaceVariant
                 )
-                Text("Индекс риска — эвристика, не вероятность атаки.", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.home_risk_disclaimer), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }
 
         TextButton(onClick = { showDetails = !showDetails }, modifier = Modifier.fillMaxWidth()) {
             Icon(if (showDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
             Spacer(Modifier.width(6.dp))
-            Text(if (showDetails) "Скрыть диагностику и инструменты" else "Диагностика и дополнительные инструменты")
+            Text(if (showDetails) stringResource(R.string.home_hide_diagnostics) else stringResource(R.string.home_show_diagnostics))
         }
 
         if (showDetails) {
@@ -6363,28 +6359,28 @@ private fun MapHomeScreen(
                     ) {
                         Icon(Icons.Outlined.Refresh, null)
                         Spacer(Modifier.width(7.dp))
-                        Text(if (scanBusy) "Сканирую…" else "Сканировать сейчас")
+                        Text(if (scanBusy) stringResource(R.string.home_scanning_now) else stringResource(R.string.home_scan_now))
                     }
                     if (lastScanAt > 0L) {
-                        Text("Последний скан: " + dateTime(lastScanAt), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.home_last_scan, dateTime(lastScanAt)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 } else {
                     Text(
-                        "В режиме GPS радиосканирование и обращение к локальной радиобазе отключены. Фильтр анализирует данные GPS/GNSS.",
+                        stringResource(R.string.home_gps_mode_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                 }
                 if (mode.usesRadio) {
                     Text(
-                        "В режиме «Только радио» приложение не запрашивает GPS. При подключённом OBD-II свежая скорость может адаптивно учащать сканирование, но без надёжного курса сама по себе не определяет координаты.",
+                        stringResource(R.string.home_radio_mode_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
                 }
                 if (manualAnchor != null) {
                     Text(
-                        "Ручной ориентир: " + String.format(Locale.US, "%.5f, %.5f", manualAnchor.latitude, manualAnchor.longitude),
+                        stringResource(R.string.home_manual_anchor_coordinates, String.format(Locale.US, "%.5f, %.5f", manualAnchor.latitude, manualAnchor.longitude)),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -6419,13 +6415,13 @@ private fun MapHomeScreen(
                 )
                 if (riskReasons.isNotEmpty()) {
                     Text(
-                        "Причины риска: " + riskReasons.joinToString(" · "),
+                        stringResource(R.string.home_risk_reasons, riskReasons.joinToString(" · ")),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (riskScore >= 60) colors.error else colors.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        "Проверяются траектория, скорость, расхождение с сетевой позицией и данные спутников. Отсутствие тревоги не доказывает отсутствие спуфинга.",
+                        stringResource(R.string.home_risk_explanation),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -6439,7 +6435,7 @@ private fun MapHomeScreen(
                     color = colors.surfaceContainer
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Диагностика качества GNSS", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.home_gnss_diagnostics_title), fontWeight = FontWeight.SemiBold)
                         Text(
                             when {
                                 mode.usesRadio -> "В режиме «Только радио» GNSS не запрашивается."
@@ -9919,9 +9915,9 @@ private fun RadioDetectionsBottomSheet(
 ) {
     val colors = MaterialTheme.colorScheme
     val title = when (category) {
-        "wifi" -> "Обнаруженные Wi‑Fi"
-        "cell" -> "Обнаруженные сотовые сети"
-        else -> "Обнаруженные Bluetooth LE"
+        "wifi" -> stringResource(R.string.radio_detected_wifi)
+        "cell" -> stringResource(R.string.radio_detected_cells)
+        else -> stringResource(R.string.radio_detected_ble)
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -9935,13 +9931,13 @@ private fun RadioDetectionsBottomSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("${signals.size} сигнал(ов) в последнем снимке сканирования", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.radio_signal_count, signals.size), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Закрыть") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_close)) }
             }
             HorizontalDivider(color = colors.outlineVariant)
             if (signals.isEmpty()) {
-                Text("В последнем снимке подходящих сигналов нет. Android может ограничивать или кэшировать результаты сканирования.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.radio_no_matching_signals), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             } else {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(signals, key = { it.type + "|" + it.identifier }) { signal ->
@@ -9971,7 +9967,7 @@ private fun RadioDetectionsBottomSheet(
                 }
             }
             Text(
-                "Выбери устройство: сохранённое откроется в карточке, новое — на карте для привязки эталонного места.",
+                stringResource(R.string.radio_choose_device),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
