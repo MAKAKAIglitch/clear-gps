@@ -1416,6 +1416,26 @@ fun ClearGpsApp(
         openCellIdLoading = false
     }
 
+    fun saveEsriApiKey() {
+        val saved = EsriApiKeyStore.save(context, esriApiKeyInput)
+        if (saved) {
+            esriApiKeyConfigured = true
+            esriApiKeyInput = ""
+            esriApiKeyMessage = "API-ключ Esri зашифрован Android Keystore и сохранён локально."
+            mapController.setEsriApiKey(EsriApiKeyStore.read(context))
+        } else {
+            esriApiKeyMessage = "Не удалось сохранить ключ. Проверь формат API-ключа и доступность Android Keystore."
+        }
+    }
+
+    fun forgetEsriApiKey() {
+        EsriApiKeyStore.clear(context)
+        esriApiKeyConfigured = false
+        esriApiKeyInput = ""
+        esriApiKeyMessage = "API-ключ Esri удалён. Спутниковые тайлы не загружаются."
+        mapController.setEsriApiKey(null)
+    }
+
     fun saveOpenCellIdApiKey() {
         val saved = OpenCellIdKeyStore.save(context, openCellIdKeyInput)
         if (saved) {
