@@ -8589,9 +8589,6 @@ private fun SettingsScreen(
                 }
             }
         }
-        if (selectedSettingsCategory == null && !showStatusTab && !showCapabilitiesTab) {
-            AppLanguageSetting()
-        }
         if (selectedSettingsCategory != null || showStatusTab || showCapabilitiesTab) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = {
@@ -8740,15 +8737,13 @@ private fun SettingsScreen(
             exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(180))
         ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(colors.primaryContainer.copy(alpha = 0.16f))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.GpsFixed,
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
                 title = stringResource(R.string.settings_search_group_position),
                 summary = stringResource(R.string.position_desc_auto),
                 expanded = false,
@@ -8799,6 +8794,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Shield,
+                shape = RoundedCornerShape(12.dp),
                 title = stringResource(R.string.settings_search_group_privacy),
                 summary = stringResource(R.string.settings_network_privacy_summary),
                 expanded = selectedSettingsCategory == "privacy",
@@ -8855,6 +8851,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Map,
+                shape = RoundedCornerShape(12.dp),
                 title = stringResource(R.string.settings_search_group_map),
                 summary = stringResource(R.string.settings_map_summary),
                 expanded = selectedSettingsCategory == "map",
@@ -8914,6 +8911,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Wifi,
+                shape = RoundedCornerShape(12.dp),
                 title = stringResource(R.string.settings_search_group_radio),
                 summary = stringResource(R.string.settings_radio_summary),
                 expanded = selectedSettingsCategory == "radio",
@@ -9088,6 +9086,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Settings,
+                shape = RoundedCornerShape(12.dp),
                 title = stringResource(R.string.settings_search_group_advanced),
                 summary = stringResource(R.string.settings_advanced_summary),
                 expanded = selectedSettingsCategory == "advanced",
@@ -9108,6 +9107,8 @@ private fun SettingsScreen(
         ) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    AppLanguageSetting()
+                    HorizontalDivider(color = colors.outlineVariant)
                     SettingSwitch(
                         stringResource(R.string.settings_manual_anchor_title),
                         stringResource(R.string.settings_manual_anchor_detail),
@@ -9189,6 +9190,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Vibration,
+                shape = RoundedCornerShape(12.dp),
                 title = stringResource(R.string.settings_search_group_vibration),
                 summary = stringResource(R.string.settings_vibration_summary),
                 expanded = selectedSettingsCategory == "vibration",
@@ -9252,6 +9254,7 @@ private fun SettingsScreen(
         if (selectedSettingsCategory == null) {
             SettingsSectionToggle(
                 icon = Icons.Outlined.Info,
+                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 32.dp, bottomEnd = 32.dp),
                 title = stringResource(R.string.settings_search_group_other),
                 summary = stringResource(R.string.settings_diagnostics_summary),
                 expanded = selectedSettingsCategory == "diagnostics",
@@ -9355,6 +9358,7 @@ private fun SettingsSectionToggle(
     expanded: Boolean,
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Settings,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
     onPositioned: (Int) -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -9362,13 +9366,14 @@ private fun SettingsSectionToggle(
     val haptics = remember(context) { PremiumHaptics(context.applicationContext) }
     Surface(
         Modifier.fillMaxWidth()
+            .animateContentSize(animationSpec = tween(260))
             .onGloballyPositioned { onPositioned(it.positionInRoot().y.toInt()) }
             .clickable {
                 haptics.play(PremiumHapticEvent.TAP)
                 onClick()
             },
-        shape = RoundedCornerShape(26.dp),
-        color = colors.secondaryContainer.copy(alpha = 0.42f)
+        shape = shape,
+        color = colors.surfaceContainerLow
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
