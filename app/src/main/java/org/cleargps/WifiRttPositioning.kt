@@ -12,6 +12,7 @@ import android.net.wifi.rtt.ResponderLocation
 import android.net.wifi.rtt.WifiRttManager
 import android.os.Build
 import android.os.SystemClock
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
@@ -127,19 +128,32 @@ internal object WifiRttPositioning {
         lastRequestAtElapsedMs = now
         val results = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
+                // WifiRttManager's Binder callback can outlive the requesting coroutine.
+                // Keep only a weak reference so the system-held callback cannot retain the
+                // continuation context (and, through LaunchedEffect, a destroyed Activity).
+                val continuationRef = WeakReference(continuation)
+                val callback = object : RangingResultCallback() {
+                    override fun onRangingFailure(code: Int) {
+                        continuationRef.get()?.let {
+                            if (it.isActive) it.resume(emptyList())
+                        }
+                    }
+                    override fun onRangingResults(results: MutableList<RangingResult>) {
+                        continuationRef.get()?.let {
+                            if (it.isActive) it.resume(results.toList())
+                        }
+                    }
+                }
                 try {
-                    manager.startRanging(request, context.mainExecutor, object : RangingResultCallback() {
-                        override fun onRangingFailure(code: Int) {
-                            if (continuation.isActive) continuation.resume(emptyList())
-                        }
-                        override fun onRangingResults(results: MutableList<RangingResult>) {
-                            if (continuation.isActive) continuation.resume(results.toList())
-                        }
-                    })
+                    manager.startRanging(request, context.mainExecutor, callback)
                 } catch (_: SecurityException) {
-                    if (continuation.isActive) continuation.resume(emptyList())
+                    continuationRef.get()?.let {
+                        if (it.isActive) it.resume(emptyList())
+                    }
                 } catch (_: RuntimeException) {
-                    if (continuation.isActive) continuation.resume(emptyList())
+                    continuationRef.get()?.let {
+                        if (it.isActive) it.resume(emptyList())
+                    }
                 }
             }
         } ?: emptyList()
