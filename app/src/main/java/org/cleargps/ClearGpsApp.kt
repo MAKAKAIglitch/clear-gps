@@ -144,6 +144,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -5517,18 +5518,47 @@ private fun MapStyleBottomSheet(
             )
             options.forEach { (source, title, icon) ->
                 val selected = mapSource == source
+                val cardColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+                    animationSpec = tween(220),
+                    label = "basemap-card-color"
+                )
+                val cardElevation by animateDpAsState(
+                    targetValue = if (selected) 3.dp else 0.dp,
+                    animationSpec = tween(220),
+                    label = "basemap-card-elevation"
+                )
+                val cardScale by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0.985f,
+                    animationSpec = tween(220),
+                    label = "basemap-card-scale"
+                )
                 Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { onMapSource(source) },
+                    modifier = Modifier.fillMaxWidth()
+                        .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+                        .clickable { onMapSource(source) },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow
+                    color = cardColor,
+                    tonalElevation = cardElevation
                 ) {
                     Row(
                         Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(icon, contentDescription = null,
-                            tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = if (selected) colors.primary else colors.surfaceContainerHighest,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = if (selected) colors.onPrimary else colors.onSurfaceVariant
+                                )
+                            }
+                        }
                         Text(
                             title,
                             modifier = Modifier.weight(1f),
@@ -5539,55 +5569,60 @@ private fun MapStyleBottomSheet(
                         )
                         if (source == MapSourceMode.ONLINE) {
                             Surface(
-                                modifier = Modifier.width(88.dp),
+                                modifier = Modifier.width(92.dp),
                                 shape = CircleShape,
-                                color = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer
+                                color = colors.surfaceContainerHighest
                             ) {
                                 Row(Modifier.fillMaxWidth().padding(3.dp)) {
-                                    Surface(
-                                        modifier = Modifier.weight(1f).height(36.dp).clip(CircleShape)
-                                            .clickable(role = Role.RadioButton) { onMapTheme(false) },
-                                        shape = CircleShape,
-                                        color = if (!mapIsDark) colors.primaryContainer else Color.Transparent
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Rounded.LightMode,
-                                                contentDescription = stringResource(R.string.settings_map_light),
-                                                modifier = Modifier.size(19.dp),
-                                                tint = if (!mapIsDark) colors.onPrimaryContainer else colors.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        modifier = Modifier.weight(1f).height(36.dp).clip(CircleShape)
-                                            .clickable(role = Role.RadioButton) { onMapTheme(true) },
-                                        shape = CircleShape,
-                                        color = if (mapIsDark) colors.primaryContainer else Color.Transparent
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Rounded.DarkMode,
-                                                contentDescription = stringResource(R.string.settings_map_dark),
-                                                modifier = Modifier.size(19.dp),
-                                                tint = if (mapIsDark) colors.onPrimaryContainer else colors.onSurfaceVariant
-                                            )
+                                    listOf(false, true).forEach { dark ->
+                                        val themeSelected = mapIsDark == dark
+                                        val themeColor by androidx.compose.animation.animateColorAsState(
+                                            targetValue = if (themeSelected) colors.primaryContainer else Color.Transparent,
+                                            animationSpec = tween(180),
+                                            label = "basemap-theme-color"
+                                        )
+                                        Surface(
+                                            modifier = Modifier.weight(1f).height(36.dp).clip(CircleShape)
+                                                .clickable(role = Role.RadioButton) { onMapTheme(dark) },
+                                            shape = CircleShape,
+                                            color = themeColor
+                                        ) {
+                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                Crossfade(targetState = themeSelected, animationSpec = tween(180), label = "basemap-theme-icon") { active ->
+                                                    Icon(
+                                                        if (dark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                                        contentDescription = stringResource(if (dark) R.string.settings_map_dark else R.string.settings_map_light),
+                                                        modifier = Modifier.size(if (active) 20.dp else 18.dp),
+                                                        tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        } else if (selected) {
-                            Icon(
-                                Icons.Outlined.CheckCircle,
-                                contentDescription = stringResource(R.string.settings_map_selected),
-                                tint = colors.onSecondaryContainer
-                            )
+                        } else {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = selected,
+                                enter = fadeIn(tween(180)),
+                                exit = fadeOut(tween(120))
+                            ) {
+                                Icon(
+                                    Icons.Outlined.CheckCircle,
+                                    contentDescription = stringResource(R.string.settings_map_selected),
+                                    tint = colors.onSecondaryContainer
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            if ((mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) && !esriApiKeyConfigured) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) && !esriApiKeyConfigured,
+                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(140))
+            ) {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.tertiaryContainer) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.settings_esri_missing_title), style = MaterialTheme.typography.titleSmall,
