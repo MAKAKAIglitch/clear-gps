@@ -3438,23 +3438,31 @@ fun ClearGpsApp(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                color = colors.primary,
                                 tonalElevation = 3.dp,
                                 shadowElevation = 3.dp
                             ) {
                                 IconButton(onClick = { showMapStyle = true }) {
-                                    Icon(Icons.Outlined.Map, contentDescription = "Выбрать подложку карты")
+                                    Icon(
+                                        Icons.Outlined.Map,
+                                        contentDescription = "Выбрать подложку карты",
+                                        tint = colors.onPrimary
+                                    )
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = CircleShape,
-                                color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+                                color = colors.primary,
                                 tonalElevation = 3.dp,
                                 shadowElevation = 3.dp
                             ) {
                                 IconButton(onClick = { showMapLayers = true }) {
-                                    Icon(Icons.Outlined.Layers, contentDescription = "Слои карты")
+                                    Icon(
+                                        Icons.Outlined.Layers,
+                                        contentDescription = "Слои карты",
+                                        tint = colors.onPrimary
+                                    )
                                 }
                             }
                         }
