@@ -6612,28 +6612,28 @@ private fun DatabaseScreen(
             color = colors.surfaceContainer
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Источники объединённой позиции", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.database_fusion_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Эти переключатели определяют, какие независимые базы участвуют в расчёте координаты. Они не удаляют данные и не включают автоматические сетевые запросы.",
+                    stringResource(R.string.database_fusion_detail),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
                 FusionSourceToggleRow(
-                    title = "Локальная база",
-                    description = "Исторические радиоснимки, импорт WiGLE и вручную привязанные точки.",
+                    title = stringResource(R.string.database_local_source),
+                    description = stringResource(R.string.database_local_source_detail),
                     checked = localPositionSourceEnabled,
                     onCheckedChange = onLocalPositionSourceEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 FusionSourceToggleRow(
                     title = "BeaconDB",
-                    description = "Используется только уже полученная кешированная оценка. Новые запросы — отдельно вручную и только при разрешении BeaconDB в настройках.",
+                    description = stringResource(R.string.database_beacon_source_detail),
                     checked = beaconDbPositionSourceEnabled,
                     onCheckedChange = onBeaconDbPositionSourceEnabled
                 )
                 HorizontalDivider(color = colors.outlineVariant)
                 FusionSourceToggleRow(
                     title = "OpenCellID",
-                    description = "Используются координаты текущих вышек из локального кэша; обычное сканирование API не вызывает.",
+                    description = stringResource(R.string.database_opencell_source_detail),
                     checked = openCellIdPositionSourceEnabled,
                     onCheckedChange = onOpenCellIdPositionSourceEnabled
                 )
@@ -6642,28 +6642,25 @@ private fun DatabaseScreen(
         if (dataSource == DatabaseDataSource.LOCAL) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Локальная база", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(pointCount.toString() + " точек · " + observationCount + " наблюдений",
+                Text(stringResource(R.string.database_local_source), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.database_point_count, pointCount, observationCount),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Text(
-                    "Загружено в список: " + points.size + " из " + pointCount +
-                        "; отображается после фильтра: " + filteredPoints.size +
-                        ". На карте загружено " + mapPointLoadedCount + " из " + geolocatedPointCount +
-                        " точек с координатами. Точки без координат остаются в базе, но не отображаются маркерами.",
+                    stringResource(R.string.database_loaded_count, points.size, pointCount, filteredPoints.size, mapPointLoadedCount, geolocatedPointCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Обновить список") }
+            IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, stringResource(R.string.database_refresh_list)) }
         }
         if (selectedView != PointsView.REFINEMENT) {
         Surface(
             Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainer
         ) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Лимит подробных наблюдений", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.database_retention_title), fontWeight = FontWeight.SemiBold)
                 Text(
-                    "$observationCount / $observationRetentionLimit записей. Старейшие наблюдения удаляются при превышении; сводные точки и координаты сохраняются. История сканирований ограничена 500 записями.",
+                    stringResource(R.string.database_retention_detail, observationCount, observationRetentionLimit),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
                 Row(
@@ -6691,7 +6688,7 @@ private fun DatabaseScreen(
                 AssistChip(
                     onClick = { onView(PointsView.POINTS) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Точки", maxLines = 1) },
+                    label = { Text(stringResource(R.string.database_tab_points), maxLines = 1) },
                     leadingIcon = { Icon(Icons.Outlined.Storage, null) },
                     colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
                         containerColor = if (selectedView == PointsView.POINTS) colors.secondaryContainer else colors.surfaceVariant,
@@ -6701,7 +6698,7 @@ private fun DatabaseScreen(
                 AssistChip(
                     onClick = { onView(PointsView.HISTORY) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("История", maxLines = 1) },
+                    label = { Text(stringResource(R.string.database_tab_history), maxLines = 1) },
                     leadingIcon = { Icon(Icons.Outlined.History, null) },
                     colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
                         containerColor = if (selectedView == PointsView.HISTORY) colors.secondaryContainer else colors.surfaceVariant,
@@ -6713,7 +6710,7 @@ private fun DatabaseScreen(
                 AssistChip(
                     onClick = { onView(PointsView.SOURCES) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Источники", maxLines = 1) },
+                    label = { Text(stringResource(R.string.database_tab_sources), maxLines = 1) },
                     leadingIcon = { Icon(Icons.Outlined.Storage, null) },
                     colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
                         containerColor = if (selectedView == PointsView.SOURCES) colors.secondaryContainer else colors.surfaceVariant,
@@ -6723,7 +6720,7 @@ private fun DatabaseScreen(
                 AssistChip(
                     onClick = { onView(PointsView.REFINEMENT) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Уточнение", maxLines = 1) },
+                    label = { Text(stringResource(R.string.database_tab_refinement), maxLines = 1) },
                     leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
                     colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
                         containerColor = if (selectedView == PointsView.REFINEMENT) colors.secondaryContainer else colors.surfaceVariant,
@@ -6734,8 +6731,8 @@ private fun DatabaseScreen(
         }
         if (selectedView == PointsView.POINTS) {
             OutlinedTextField(value = searchQuery, onValueChange = onSearch, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Поиск по SSID, MAC/BSSID или заметкам") },
-                label = { Text("Поиск в локальной базе") })
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.database_search_placeholder)) },
+                label = { Text(stringResource(R.string.database_search_label)) })
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -6756,7 +6753,7 @@ private fun DatabaseScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("По:", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.database_sort_by), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Box {
                     TextButton(onClick = { sortMenuExpanded = true }) {
                         Text(sortField.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -6780,7 +6777,7 @@ private fun DatabaseScreen(
                 IconButton(onClick = { onSort(sortField, !sortDescending) }) {
                     Icon(
                         if (sortDescending) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
-                        contentDescription = if (sortDescending) "По убыванию" else "По возрастанию"
+                        contentDescription = if (sortDescending) stringResource(R.string.database_sort_desc) else stringResource(R.string.database_sort_asc)
                     )
                 }
                 AssistChip(
@@ -6789,7 +6786,7 @@ private fun DatabaseScreen(
                         pointFilterDialogExpanded = true
                     },
                     label = {
-                        Text(if (minimumSightings > 1) "≥$minimumSightings" else "Фильтр")
+                        Text(if (minimumSightings > 1) "≥$minimumSightings" else stringResource(R.string.database_filter))
                     }
                 )
                 Spacer(Modifier.weight(1f))
@@ -6798,25 +6795,25 @@ private fun DatabaseScreen(
         if (selectedView != PointsView.REFINEMENT) {
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
             FilledTonalButton(onClick = onImport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) {
-                Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Импорт CSV / SQLite")
+                Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.database_import_csv))
             }
             OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) {
-                Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Экспорт…")
+                Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.database_export_more))
             }
-            IconButton(onClick = onClear) { Icon(Icons.Outlined.DeleteOutline, "Удалить базу") }
+            IconButton(onClick = onClear) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.database_delete_title)) }
         }
         Text(when (selectedView) {
-            PointsView.POINTS -> "SSID и BSSID хранятся только локально. Нажми на точку на карте для просмотра подробностей или редактирования."
-            PointsView.HISTORY -> "Хранятся последние 500 сканирований. История остаётся на устройстве."
-            PointsView.SOURCES -> "Импортированные источники можно отключать, изменять доверие, экспортировать или удалять. Всё хранится локально."
-            PointsView.REFINEMENT -> "Ручное и фоновое уточнение координат уже сохранённых Wi-Fi-точек и сотовых ячеек через BeaconDB и OpenCellID."
+            PointsView.POINTS -> stringResource(R.string.database_points_hint)
+            PointsView.HISTORY -> stringResource(R.string.database_history_hint)
+            PointsView.SOURCES -> stringResource(R.string.database_sources_hint)
+            PointsView.REFINEMENT -> stringResource(R.string.database_refinement_hint)
         }, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
 
         }
         if (selectedView == PointsView.POINTS) {
             if (filteredPoints.isEmpty()) {
-                if (points.isEmpty()) EmptyState("Точек пока нет", "Включи запись на карте или импортируй WiGLE CSV.")
-                else EmptyState("Нет точек этого типа", "Выбери «Все» или другой тип: Wi‑Fi, вышки либо Bluetooth.")
+                if (points.isEmpty()) EmptyState(stringResource(R.string.database_empty_points_title), stringResource(R.string.database_empty_points_detail))
+                else EmptyState(stringResource(R.string.database_empty_filtered_title), stringResource(R.string.database_empty_filtered_detail))
             } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(filteredPoints, key = { it.id }) { point ->
                     RadioPointRow(
@@ -6828,7 +6825,7 @@ private fun DatabaseScreen(
                 }
             }
         } else if (selectedView == PointsView.HISTORY) {
-            if (history.isEmpty()) EmptyState("История пуста", "Первый запуск сканирования добавит сюда запись.")
+            if (history.isEmpty()) EmptyState(stringResource(R.string.database_empty_history_title), stringResource(R.string.database_empty_history_detail))
             else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(history, key = { it.id }) { entry ->
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh) {
@@ -6836,14 +6833,14 @@ private fun DatabaseScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.History, null, tint = colors.primary); Spacer(Modifier.width(7.dp))
                                 Text(dateTime(entry.time), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                if (entry.recorded) StatusPill("Запись", colors.tertiaryContainer, colors.onTertiaryContainer)
+                                if (entry.recorded) StatusPill(stringResource(R.string.database_recording), colors.tertiaryContainer, colors.onTertiaryContainer)
                             }
                             Text("Wi‑Fi ${entry.wifiCount} · соты ${entry.cellCount} · BLE ${entry.bleCount} · совпадений ${entry.matchedCount}",
                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                             if (entry.latitude != null && entry.longitude != null) {
                                 Text(String.format(Locale.US, "%.5f, %.5f · ±%.0f м", entry.latitude, entry.longitude, entry.accuracyMeters ?: 0.0),
                                     style = MaterialTheme.typography.bodySmall)
-                            } else Text("Координаты не рассчитаны", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            } else Text(stringResource(R.string.database_no_coordinates), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -6873,7 +6870,7 @@ private fun DatabaseScreen(
                         onValueChange = { sourceNameFilter = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        label = { Text("Источник") },
+                        label = { Text(stringResource(R.string.database_source_filter)) },
                         placeholder = { Text("WiGLE, Clear GPS…") }
                     )
                     OutlinedTextField(
@@ -6881,24 +6878,24 @@ private fun DatabaseScreen(
                         onValueChange = { sourceDateFilter = it.take(10) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        label = { Text("Дата") },
+                        label = { Text(stringResource(R.string.database_date_filter)) },
                         placeholder = { Text("YYYY-MM-DD") }
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    AssistChip(onClick = { sourceTypeFilter = "all" }, label = { Text(if (sourceTypeFilter == "all") "✓ Все" else "Все") })
+                    AssistChip(onClick = { sourceTypeFilter = "all" }, label = { Text(if (sourceTypeFilter == "all") "✓ Все" else stringResource(R.string.database_filter_all)) })
                     AssistChip(onClick = { sourceTypeFilter = "wifi" }, label = { Text(if (sourceTypeFilter == "wifi") "✓ Wi‑Fi" else "Wi‑Fi") })
-                    AssistChip(onClick = { sourceTypeFilter = "cell" }, label = { Text(if (sourceTypeFilter == "cell") "✓ Соты" else "Соты") })
+                    AssistChip(onClick = { sourceTypeFilter = "cell" }, label = { Text(if (sourceTypeFilter == "cell") "✓ Соты" else stringResource(R.string.database_filter_cells)) })
                     AssistChip(onClick = { sourceTypeFilter = "ble" }, label = { Text(if (sourceTypeFilter == "ble") "✓ BLE" else "BLE") })
                 }
-                Text("Минимальный RSSI: " + sourceMinRssi.toInt() + " dBm", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.database_min_rssi, sourceMinRssi.toInt()), style = MaterialTheme.typography.labelSmall)
                 Slider(
                     value = sourceMinRssi,
                     onValueChange = { sourceMinRssi = it },
                     valueRange = -110f..-20f,
                     steps = 17
                 )
-                Text("Минимум наблюдений: " + sourceMinObservations.toInt(), style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.database_min_observations, sourceMinObservations.toInt()), style = MaterialTheme.typography.labelSmall)
                 Slider(
                     value = sourceMinObservations,
                     onValueChange = { sourceMinObservations = it },
@@ -6906,7 +6903,7 @@ private fun DatabaseScreen(
                     steps = 98
                 )
                 if (visibleSources.isEmpty()) {
-                    EmptyState("Нет совпадений", "Измени название источника, дату, тип радио, RSSI или число наблюдений.")
+                    EmptyState(stringResource(R.string.database_no_matches_title), stringResource(R.string.database_no_matches_detail))
                 } else {
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(visibleSources, key = { it.id }) { source ->
@@ -6945,17 +6942,15 @@ private fun DatabaseScreen(
         if (autoRefinementPendingDeletion != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteAutoRefinement = null },
-                title = { Text("Удалить автоуточнение точки?") },
+                title = { Text(stringResource(R.string.database_delete_refinement_title)) },
                 text = {
-                    Text("Будут удалены только автоматически полученные координаты этой " +
-                        autoRefinementPendingDeletion.identifier + ". Локальные и импортированные наблюдения, " +
-                        "история и ручные координаты сохраняются; координата пересчитывается по оставшимся источникам.")
+                    Text(stringResource(R.string.database_delete_refinement_detail, autoRefinementPendingDeletion.identifier))
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         pendingDeleteAutoRefinement = null
                         onDeleteAutoRefinement(autoRefinementPendingDeletion)
-                    }) { Text("Удалить автоуточнение") }
+                    }) { Text(stringResource(R.string.database_delete_refinement)) }
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingDeleteAutoRefinement = null }) { Text("Отмена") }
@@ -6966,10 +6961,10 @@ private fun DatabaseScreen(
         if (sourcePendingDeletion != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteSource = null },
-                title = { Text("Удалить источник?") },
+                title = { Text(stringResource(R.string.database_delete_source_title)) },
                 text = {
                     Text(
-                        "«" + sourcePendingDeletion.name + "»: будут удалены его подробные наблюдения. Координаты радиоточек будут пересчитаны по остальным включённым источникам; если данных не останется, точка станет без координат или исчезнет."
+                        stringResource(R.string.database_delete_source_detail, sourcePendingDeletion.name)
                     )
                 },
                 confirmButton = {
@@ -6989,15 +6984,13 @@ private fun DatabaseScreen(
                 onDismissRequest = { pendingDeleteSourceSegment = null },
                 title = { Text("Удалить запись " + segmentPendingDeletion.radioType + "?") },
                 text = {
-                    Text("Будут удалены только наблюдения источника за " + segmentPendingDeletion.dayKey +
-                        " для типа " + segmentPendingDeletion.radioType +
-                        ". Остальные типы, даты и источники сохраняются; затронутые координаты пересчитываются.")
+                    Text(stringResource(R.string.database_delete_segment_detail, segmentPendingDeletion.dayKey, segmentPendingDeletion.radioType))
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         pendingDeleteSourceSegment = null
                         onDeleteSourceSegment(segmentPendingDeletion)
-                    }) { Text("Удалить запись") }
+                    }) { Text(stringResource(R.string.database_delete_record)) }
                 },
                 dismissButton = { TextButton(onClick = { pendingDeleteSourceSegment = null }) { Text("Отмена") } }
             )
@@ -7008,13 +7001,13 @@ private fun DatabaseScreen(
                 onDismissRequest = { pendingDeleteSourceDay = null },
                 title = { Text("Удалить день " + dayPendingDeletion.dayKey + "?") },
                 text = {
-                    Text("Будут удалены подробные наблюдения этого источника за выбранный локальный календарный день. Другие дни не затрагиваются; затронутые координаты пересчитываются по оставшимся данным. Для локальной записи также удаляется история сканирований за этот день.")
+                    Text(stringResource(R.string.database_delete_day_detail))
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         pendingDeleteSourceDay = null
                         onDeleteSourceDay(dayPendingDeletion)
-                    }) { Text("Удалить день") }
+                    }) { Text(stringResource(R.string.database_delete_day)) }
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingDeleteSourceDay = null }) { Text("Отмена") }
@@ -7025,13 +7018,13 @@ private fun DatabaseScreen(
             val passiveSources = sources.filter { it.name.startsWith("Clear GPS · пассивная запись ·") }
                 .sortedByDescending { it.createdAt }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Пассивная радиобаза", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.database_passive_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Записи появляются только когда другое приложение уже получает GPS. Clear GPS не запускает собственный GPS-запрос. Каждая UTC-дата — отдельный источник; выключение/удаление партии пересчитывает координаты из оставшихся источников.",
+                    stringResource(R.string.database_passive_detail),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                 )
                 if (passiveSources.isEmpty()) {
-                    EmptyState("Пассивных записей пока нет", "Включи пассивный сбор в настройках и используй приложение, которое само получает GPS.")
+                    EmptyState(stringResource(R.string.database_passive_empty_title), stringResource(R.string.database_passive_empty_detail))
                 } else {
                     passiveSources.forEach { source ->
                         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), color = colors.surfaceContainerHigh) {
@@ -7053,7 +7046,7 @@ private fun DatabaseScreen(
                                         Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Экспорт")
                                     }
                                     OutlinedButton(onClick = { pendingPassiveSourceDeletion = source }, modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(5.dp)); Text("Удалить день")
+                                        Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.database_delete_day))
                                     }
                                 }
                             }
@@ -7065,16 +7058,15 @@ private fun DatabaseScreen(
             if (passivePending != null) {
                 AlertDialog(
                     onDismissRequest = { pendingPassiveSourceDeletion = null },
-                    title = { Text("Удалить пассивную запись?") },
+                    title = { Text(stringResource(R.string.database_passive_delete_title)) },
                     text = {
-                        Text("Будет удалена только дневная партия «" + passivePending.name +
-                            "». Ручные координаты и другие дни сохраняются; затронутые точки пересчитываются.")
+                        Text(stringResource(R.string.database_passive_delete_detail, passivePending.name))
                     },
                     confirmButton = {
                         TextButton(onClick = {
                             pendingPassiveSourceDeletion = null
                             onDeleteSource(passivePending)
-                        }) { Text("Удалить день") }
+                        }) { Text(stringResource(R.string.database_delete_day)) }
                     },
                     dismissButton = {
                         TextButton(onClick = { pendingPassiveSourceDeletion = null }) { Text("Отмена") }
@@ -7112,10 +7104,10 @@ private fun DatabaseScreen(
     if (pointFilterDialogExpanded) {
         AlertDialog(
             onDismissRequest = { pointFilterDialogExpanded = false },
-            title = { Text("Фильтр точек") },
+            title = { Text(stringResource(R.string.database_filter_dialog_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Минимум обнаружений: " + draftMinimumSightings.toInt())
+                    Text(stringResource(R.string.database_min_sightings, draftMinimumSightings.toInt()))
                     Slider(
                         value = draftMinimumSightings,
                         onValueChange = { draftMinimumSightings = it },
@@ -7123,7 +7115,7 @@ private fun DatabaseScreen(
                         steps = 98
                     )
                     Text(
-                        "Используется накопительный счётчик радиоточки. Подробная история наблюдений не изменяется.",
+                        stringResource(R.string.database_filter_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -7133,7 +7125,7 @@ private fun DatabaseScreen(
                 TextButton(onClick = {
                     pointFilterDialogExpanded = false
                     onMinimumSightings(draftMinimumSightings.toInt())
-                }) { Text("Применить") }
+                }) { Text(stringResource(R.string.database_apply)) }
             },
             dismissButton = {
                 Row {
@@ -7141,7 +7133,7 @@ private fun DatabaseScreen(
                         draftMinimumSightings = 1f
                         pointFilterDialogExpanded = false
                         onMinimumSightings(1)
-                    }) { Text("Сбросить") }
+                    }) { Text(stringResource(R.string.database_reset)) }
                     TextButton(onClick = { pointFilterDialogExpanded = false }) { Text("Отмена") }
                 }
             }
