@@ -203,8 +203,7 @@ private const val KEY_CELL_INTELLIGENCE_MEMORY_MODE = "cell_intelligence_memory_
 private enum class DatabaseDataSource(val key: String, val title: String) {
     LOCAL("local", "Локальная"),
     PASSIVE("passive", "Пассивная запись"),
-    BEACONDB("beacondb", "BeaconDB · оценка"),
-    OPENCELLID("opencellid", "OpenCellID · соты")
+    BEACONDB("beacondb", "BeaconDB · оценка")
 }
 private enum class RadioPointTypeFilter(val title: String, val type: String?) {
     ALL("Все", null),
@@ -550,9 +549,7 @@ fun ClearGpsApp(
     var beaconDbPositionSourceEnabled by remember {
         mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, true))
     }
-    var openCellIdPositionSourceEnabled by remember {
-        mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_OPENCELLID_ENABLED, true))
-    }
+    var openCellIdPositionSourceEnabled by remember { mutableStateOf(false) }
     var useWifi by remember { mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_USE_WIFI, true)) }
     var useCells by remember { mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_USE_CELLS, true)) }
     var useBle by remember { mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_USE_BLE, true)) }
@@ -610,10 +607,10 @@ fun ClearGpsApp(
     }
     var beaconDbLookupJob by remember { mutableStateOf<Job?>(null) }
     var beaconDbRequestToken by remember { mutableStateOf(0) }
-    var openCellIdRecords by remember { mutableStateOf(database.listOpenCellIdCells()) }
-    var openCellIdKeyConfigured by remember { mutableStateOf(OpenCellIdKeyStore.hasKey(context)) }
+    var openCellIdRecords by remember { mutableStateOf(emptyList<OpenCellIdCellRecord>()) }
+    var openCellIdKeyConfigured by remember { mutableStateOf(false) }
     var openCellIdKeyInput by remember { mutableStateOf("") }
-    var openCellIdEnabled by remember { mutableStateOf(OpenCellIdKeyStore.isEnabled(context)) }
+    var openCellIdEnabled by remember { mutableStateOf(false) }
     var beaconDbAutoRefinementEnabled by remember {
         mutableStateOf(prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_AUTO_REFINEMENT_ENABLED, true))
     }
@@ -3913,7 +3910,7 @@ fun ClearGpsApp(
                                             beaconDbLoading = false
                                             beaconDbMessage = "Запрос BeaconDB отменён при переключении источника."
                                         }
-                                        if (source != DatabaseDataSource.OPENCELLID && openCellIdLookupJob?.isActive == true) {
+                                        if (openCellIdLookupJob?.isActive == true) {
                                             openCellIdRequestToken += 1
                                             openCellIdLookupJob?.cancel()
                                             openCellIdLookupJob = null
@@ -6565,7 +6562,7 @@ private fun DatabaseScreen(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            DatabaseDataSource.values().forEach { source ->
+            DatabaseDataSource.values().filter { it != DatabaseDataSource.OPENCELLID }.forEach { source ->
                 val selected = dataSource == source
                 AssistChip(
                     onClick = { onDataSource(source) },
@@ -7054,19 +7051,10 @@ private fun DatabaseScreen(
                 onOpenSettings = onOpenBeaconDbSettings
             )
         } else {
-            OpenCellIdDatabaseContent(
-                modifier = Modifier.fillMaxWidth(),
-                records = openCellIdRecords,
-                keyConfigured = openCellIdKeyConfigured,
-                keyInput = openCellIdKeyInput,
-                enabled = openCellIdEnabled,
-                loading = openCellIdLoading,
-                message = openCellIdMessage,
-                onKeyInput = onOpenCellIdKeyInput,
-                onSaveKey = onSaveOpenCellIdKey,
-                onForgetKey = onForgetOpenCellIdKey,
-                onEnabled = onOpenCellIdEnabled,
-                onLookup = onOpenCellIdLookup
+            Text(
+                stringResource(R.string.database_source_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
         }
     }
@@ -8663,7 +8651,6 @@ private fun SettingsScreen(
             Triple(stringResource(R.string.settings_search_group_vibration), "тактильная отдача haptics вибромотор интенсивность", "vibration"),
             Triple(stringResource(R.string.settings_search_beacon_consent), "сеть интернет приватность отправка радиоданных согласие", "privacy"),
             Triple(stringResource(R.string.settings_search_beacon_wifi), "wifi вайфай точки сети автоматическое обновление", "privacy"),
-            Triple(stringResource(R.string.settings_search_opencellid), "сотовые вышки мобильная сеть ключ api", "privacy"),
             Triple(stringResource(R.string.settings_search_overpass), "osm вышки карты координаты запросы", "privacy"),
             Triple(stringResource(R.string.settings_search_passive), "фоновая запись наблюдения база данных", "privacy"),
             Triple(stringResource(R.string.settings_search_group_position), "авто gps радио геолокация источник координат", "position"),
@@ -8687,7 +8674,7 @@ private fun SettingsScreen(
             Triple(stringResource(R.string.settings_search_anchor), "резервная точка координаты карта", "advanced"),
             Triple(stringResource(R.string.settings_search_location), "разрешения местоположение android gps", "advanced"),
             Triple(stringResource(R.string.settings_search_background_battery), "оптимизация исключение фон службы", "advanced"),
-            Triple(stringResource(R.string.settings_search_privacy), "beacondb opencellid osm данные", "advanced"),
+            Triple(stringResource(R.string.settings_search_privacy), "beacondb osm данные", "advanced"),
             Triple(stringResource(R.string.settings_search_export), "резервная копия backup файл", "advanced"),
             Triple(stringResource(R.string.settings_search_import), "восстановление backup файл", "advanced"),
             Triple(stringResource(R.string.settings_search_delete_db), "очистка данные база хранения", "advanced"),
