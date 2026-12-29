@@ -17,8 +17,12 @@ function Invoke-SetupHelper {
 
 $ProjectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Set-Location -LiteralPath $ProjectRoot
+$Dist = Join-Path $ProjectRoot 'dist'
 
 try {
+    # Create the predictable output directory before setup/build work. It remains
+    # available even when Gradle fails, so users always have a known output location.
+    New-Item -ItemType Directory -Path $Dist -Force -ErrorAction Stop | Out-Null
     Write-Host ''
     Write-Host '========== Clear GPS Android build =========='
     Write-Host "Project: $ProjectRoot"
@@ -113,10 +117,20 @@ try {
 
     $ApkSource = Join-Path $ProjectRoot 'app\build\outputs\apk\debug\app-debug.apk'
     if (-not (Test-Path -LiteralPath $ApkSource)) { throw "Gradle reported success, but the APK was not found at $ApkSource." }
-    $Dist = Join-Path $ProjectRoot 'dist'
-    New-Item -ItemType Directory -Path $Dist -Force | Out-Null
     $ApkDestination = Join-Path $Dist 'ClearGPS-debug.apk'
-    Copy-Item -LiteralPath $ApkSource -Destination $ApkDestination -Force
+    Copy-Item -LiteralPath $ApkSource -Destination $ApkDestination -Force -ErrorAction Stop
+
+    # Verify that the published artifact is a complete byte-for-byte copy.
+    $SourceInfo = Get-Item -LiteralPath $ApkSource -ErrorAction Stop
+    $DestinationInfo = Get-Item -LiteralPath $ApkDestination -ErrorAction Stop
+    if ($DestinationInfo.Length -le 0 -or $DestinationInfo.Length -ne $SourceInfo.Length) {
+        throw "APK copy verification failed: source size $($SourceInfo.Length), destination size $($DestinationInfo.Length)."
+    }
+    $SourceHash = (Get-FileHash -LiteralPath $ApkSource -Algorithm SHA256 -ErrorAction Stop).Hash
+    $DestinationHash = (Get-FileHash -LiteralPath $ApkDestination -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($SourceHash -ne $DestinationHash) {
+        throw 'APK copy verification failed: SHA-256 hashes do not match.'
+    }
     Write-Host ''
     Write-Host 'BUILD SUCCEEDED'
     Write-Host "APK: $ApkDestination"
