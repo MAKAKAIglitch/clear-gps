@@ -423,7 +423,7 @@ class LocationMonitorService : Service(), LocationListener {
                 return START_NOT_STICKY
             }
             ACTION_PUBLISH_BEACONDB_FIX -> {
-                startForeground(NOTIFICATION_ID, notification("Starting explicit BeaconDB mock-location output"))
+                startForeground(NOTIFICATION_ID, notification(getString(R.string.notification_start_beacon)))
                 val request = intent ?: return START_NOT_STICKY
                 val latitude = request.getDoubleExtra(EXTRA_BEACONDB_LATITUDE, Double.NaN)
                 val longitude = request.getDoubleExtra(EXTRA_BEACONDB_LONGITUDE, Double.NaN)
@@ -462,19 +462,19 @@ class LocationMonitorService : Service(), LocationListener {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID, notification("Updating inertial navigation"))
+                startForeground(NOTIFICATION_ID, notification(getString(R.string.notification_update_inertial)))
                 val enabled = prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)
                 if (enabled) {
                     val available = imuMotionReader?.start() == true
                     saveServiceStatus(if (available) {
-                        "Инерциальная навигация включена; ожидается новый абсолютный фикс для опоры."
+                        getString(R.string.service_inertial_wait_fix)
                     } else {
-                        "Инерциальная навигация включена, но датчики линейного ускорения/ориентации недоступны."
+                        getString(R.string.service_inertial_sensors_missing)
                     })
                 } else {
                     imuMotionReader?.stop()
                     InertialNavigationTrailStore.clear()
-                    saveServiceStatus("Инерциальная навигация выключена.")
+                    saveServiceStatus(getString(R.string.service_inertial_disabled))
                 }
                 // Re-anchor on the next accepted absolute fix; samples collected before the toggle
                 // must never be integrated across the setting boundary.
@@ -522,7 +522,7 @@ class LocationMonitorService : Service(), LocationListener {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID, notification("Restoring location monitor"))
+                startForeground(NOTIFICATION_ID, notification(getString(R.string.notification_restore_monitor)))
                 prefs.edit()
                     .putLong(ServiceRecoveryWatchdog.KEY_SERVICE_HEARTBEAT_ELAPSED_MS, SystemClock.elapsedRealtime())
                     .apply()
@@ -531,7 +531,7 @@ class LocationMonitorService : Service(), LocationListener {
                 return START_STICKY
             }
             ACTION_START -> {
-                startForeground(NOTIFICATION_ID, notification("Starting location monitor"))
+                startForeground(NOTIFICATION_ID, notification(getString(R.string.notification_start_monitor)))
                 prefs.edit()
                     .putBoolean(KEY_MONITORING, true)
                     .putLong(ServiceRecoveryWatchdog.KEY_SERVICE_HEARTBEAT_ELAPSED_MS, SystemClock.elapsedRealtime())
@@ -547,7 +547,7 @@ class LocationMonitorService : Service(), LocationListener {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID, notification("Restoring location monitor"))
+                startForeground(NOTIFICATION_ID, notification(getString(R.string.notification_restore_monitor)))
                 ServiceRecoveryWatchdog.ensureScheduled(this)
                 startTracking()
                 return START_STICKY
@@ -585,13 +585,13 @@ class LocationMonitorService : Service(), LocationListener {
         if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
             !longitude.isFinite() || longitude !in -180.0..180.0 ||
             !accuracyMeters.isFinite() || accuracyMeters !in 1.0..10_000_000.0) {
-            saveServiceStatus("BeaconDB output refused: invalid coordinates or accuracy.")
+            saveServiceStatus(getString(R.string.service_beacon_invalid))
             DiagnosticLogStore.log(this, "MOCK", "BeaconDB output refused because estimate was invalid", "ERROR")
             return
         }
         if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            saveServiceStatus("BeaconDB mock output unavailable: location permission is missing.")
+            saveServiceStatus(getString(R.string.service_beacon_permission_missing))
             return
         }
 
@@ -872,7 +872,7 @@ class LocationMonitorService : Service(), LocationListener {
             gpsAcquisitionJob?.cancel()
             gpsAcquisitionJob = null
             mock?.disable()
-            saveServiceStatus("Location permission missing")
+            saveServiceStatus(getString(R.string.service_location_permission_missing))
             DiagnosticLogStore.log(this, "SERVICE", "Мониторинг не запущен: отсутствует разрешение геолокации", "ERROR")
             stopSelf()
             return
@@ -885,7 +885,7 @@ class LocationMonitorService : Service(), LocationListener {
             gpsAcquisitionJob?.cancel()
             gpsAcquisitionJob = null
             mock?.disable()
-            saveServiceStatus("Для режима «Только GPS» требуется разрешение «Точное местоположение».")
+            saveServiceStatus(getString(R.string.service_gps_precise_permission))
             DiagnosticLogStore.log(
                 this, "SERVICE",
                 "GPS-only monitoring refused: ACCESS_FINE_LOCATION is not granted.",
@@ -981,11 +981,11 @@ class LocationMonitorService : Service(), LocationListener {
 
             when (nextPositionMode) {
                 "android_auto" -> {
-                    saveServiceStatus("Android Auto-only: waiting for fresh vehicle coordinates")
+                    saveServiceStatus(getString(R.string.service_android_auto_waiting))
                     return
                 }
                 "android_auto_radio" -> {
-                    saveServiceStatus("Android Auto + local radio: selecting the freshest, most accurate fix")
+                    saveServiceStatus(getString(R.string.service_android_auto_radio_selecting))
                     startRadioOnlyLoop()
                     return
                 }
@@ -998,13 +998,13 @@ class LocationMonitorService : Service(), LocationListener {
                     saveServiceStatus(
                         when {
                             radioObdMode && mockRequested ->
-                                "Radio + OBD-II: scanning local radio database; waiting for a reliable match before publishing mock GPS"
+                                getString(R.string.service_radio_obd_mock_wait)
                             radioObdMode ->
-                                "Radio + OBD-II: scanning local radio database; mock output is disabled"
+                                getString(R.string.service_radio_obd_mock_off)
                             mockRequested ->
-                                "Radio-only: searching the local database; mock GPS will publish after a reliable match"
+                                getString(R.string.service_radio_mock_wait)
                             else ->
-                                "Radio-only: searching the local database; mock output is disabled"
+                                getString(R.string.service_radio_mock_off)
                         }
                     )
                     DiagnosticLogStore.log(
@@ -1072,14 +1072,14 @@ class LocationMonitorService : Service(), LocationListener {
             prefs.edit().putBoolean(KEY_MONITORING, false).putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
             ServiceRecoveryWatchdog.cancel(this)
             mock?.disable()
-            saveServiceStatus("Location permission denied")
+            saveServiceStatus(getString(R.string.service_location_permission_denied))
             DiagnosticLogStore.log(this, "SERVICE", "Android отказал в разрешении геолокации: ${error.message ?: "SecurityException"}", "ERROR")
             stopSelf()
         } catch (error: IllegalArgumentException) {
             prefs.edit().putBoolean(KEY_MONITORING, false).putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
             ServiceRecoveryWatchdog.cancel(this)
             mock?.disable()
-            saveServiceStatus("Location provider unavailable: " + (error.message ?: "unknown"))
+            saveServiceStatus(getString(R.string.service_provider_unavailable, error.message ?: "unknown"))
             DiagnosticLogStore.log(this, "SERVICE", "GPS provider недоступен: ${error.message ?: error.javaClass.simpleName}", "ERROR")
             stopSelf()
         }
@@ -1159,7 +1159,7 @@ class LocationMonitorService : Service(), LocationListener {
                         if (obd2FallbackPublished) {
                             clearObd2FallbackOutput("OBD-II fallback stopped; mock-location output is unavailable")
                         } else {
-                            saveServiceStatus("OBD-II has speed data, but mock-location output is unavailable")
+                            saveServiceStatus(getString(R.string.service_obd_speed_no_mock))
                         }
                     }
                 } else if (obd2FallbackPublished) {
@@ -1503,7 +1503,7 @@ class LocationMonitorService : Service(), LocationListener {
                                 .putString(KEY_SOURCE, "NONE")
                                 .remove(KEY_LAT).remove(KEY_LON).remove(KEY_ACCURACY).apply()
                             val reason = mock?.lastError ?: "Проверь, что Clear GPS выбрано в настройках разработчика как приложение фиктивного местоположения."
-                            saveServiceStatus("Радиосовпадение найдено, но mock GPS не опубликован: $reason")
+                            saveServiceStatus(getString(R.string.service_radio_match_mock_failed, reason))
                             DiagnosticLogStore.log(this@LocationMonitorService, "MOCK", "Публикация радиопозиции не удалась: $reason", "ERROR")
                         }
                     } else {
@@ -1616,7 +1616,7 @@ class LocationMonitorService : Service(), LocationListener {
                                 .putInt(KEY_SCORE, 0).putString(KEY_REASONS, rejectionReason)
                                 .remove(KEY_LAT).remove(KEY_LON).remove(KEY_ACCURACY)
                                 .apply()
-                            saveServiceStatus("Radio-only · no reliable local match. " + rejectionReason)
+                            saveServiceStatus(getString(R.string.service_radio_only_no_match, rejectionReason))
                         }
                     }
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
@@ -1949,7 +1949,7 @@ class LocationMonitorService : Service(), LocationListener {
         }
         startObd2FallbackLoop()
         startRadioFusionLoop("auto")
-        saveServiceStatus("Авто: физический GPS восстановлен; возврат с радио на GPS.")
+        saveServiceStatus(getString(R.string.service_auto_gps_restored))
         DiagnosticLogStore.log(this, "AUTO_MODE", "Returned from RADIO to trusted physical GPS.")
         probeFix?.let(::onLocationChanged)
     }
@@ -2160,7 +2160,7 @@ class LocationMonitorService : Service(), LocationListener {
                         val mockWasActive = prefs.getBoolean(KEY_MOCK_OUTPUT_ACTIVE, false)
                         mock?.disable()
                         prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
-                        saveServiceStatus("GPS/radio disagreement: location output paused while trust is re-evaluated")
+                        saveServiceStatus(getString(R.string.service_gps_radio_disagreement))
                         DiagnosticLogStore.log(
                             this@LocationMonitorService, "FUSION",
                             "Radio disagreement contributed to the trust decision: state=${radioDecision.state}, " +
@@ -2170,7 +2170,7 @@ class LocationMonitorService : Service(), LocationListener {
                         if (mockWasActive) {
                             getSystemService(NotificationManager::class.java).notify(
                                 NOTIFICATION_ID,
-                                notification("GNSS / radio disagreement · risk ${radioDecision.riskScore}")
+                                notification(getString(R.string.notification_gnss_radio_disagreement, radioDecision.riskScore))
                             )
                         }
                         continue
@@ -2214,14 +2214,14 @@ class LocationMonitorService : Service(), LocationListener {
                     if (mockRequested && mock?.publish(fusedLocation, publishGpsProvider = false) != true) {
                         prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
                         val reason = mock?.lastError ?: "Mock-location output unavailable"
-                        saveServiceStatus("Fused GPS + local radio estimate available; mock output unavailable")
+                        saveServiceStatus(getString(R.string.service_fused_radio_mock_unavailable))
                         DiagnosticLogStore.log(this@LocationMonitorService, "FUSION",
                             "Fused radio update was not published: $reason", "WARN")
                         continue
                     }
                     prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, mockRequested).apply()
                     saveServiceStatus(
-                        "Fused GPS + local radio · ±${fusedLocation.accuracy.toInt()} m"
+                        getString(R.string.service_fused_accuracy, fusedLocation.accuracy.toInt())
                     )
                     DiagnosticLogStore.log(
                         this@LocationMonitorService, "FUSION",
@@ -2798,13 +2798,13 @@ class LocationMonitorService : Service(), LocationListener {
                     result.outputLocation, publishGpsProvider = false
                 ) == true) {
                 prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, true).apply()
-                val accuracyText = if (result.outputLocation.hasAccuracy()) " · ±" + result.outputLocation.accuracy.toInt() + " m" else ""
-                saveServiceStatus("Mock GPS published · " + result.source + accuracyText)
+                val accuracyText = if (result.outputLocation.hasAccuracy()) getString(R.string.service_accuracy_suffix, result.outputLocation.accuracy.toInt()) else ""
+                saveServiceStatus(getString(R.string.service_mock_published, result.source, accuracyText))
                 DiagnosticLogStore.log(this, "MOCK", "Mock GPS активен; источник=${result.source}, accuracy=${result.outputLocation.accuracy.toInt()} m")
             } else {
                 prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
                 val reason = mock?.lastError ?: "Проверь выбор Clear GPS в настройках разработчика."
-                saveServiceStatus("Mock GPS недоступен: $reason")
+                saveServiceStatus(getString(R.string.service_mock_unavailable, reason))
                 DiagnosticLogStore.log(this, "MOCK", "Mock-публикация из location filter не удалась: $reason", "ERROR")
             }
         } else if (prefs.getBoolean(KEY_MOCK_ENABLED, false)) {
@@ -2812,7 +2812,7 @@ class LocationMonitorService : Service(), LocationListener {
             // output candidate. The user can see that mock output is currently unavailable.
             mock?.disable()
             prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
-            saveServiceStatus("Mock GPS paused: no safe location candidate")
+            saveServiceStatus(getString(R.string.service_mock_paused))
         }
         if (gpsHoldReason != null && result.outputLocation == null) {
             saveServiceStatus(gpsHoldReason)
@@ -2863,7 +2863,7 @@ class LocationMonitorService : Service(), LocationListener {
                 }
             }
         } catch (_: SecurityException) {
-            saveServiceStatus("Для режима «Только GPS» требуется разрешение «Точное местоположение».")
+            saveServiceStatus(getString(R.string.service_gps_precise_permission))
         } catch (_: IllegalArgumentException) {
             saveServiceStatus("GPS-провайдер недоступен на этом устройстве.")
         }
