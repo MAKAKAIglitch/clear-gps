@@ -19,7 +19,7 @@ class RadioSourcePriorityPolicyTest {
     fun cellCatalogueIsSkippedWhenPreferredWifiBleEstimateExists() {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
-                preferredWifiBleEstimateAvailable = true,
+                preferredNonCellEstimateAvailable = true,
                 preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = false
             )
@@ -30,7 +30,7 @@ class RadioSourcePriorityPolicyTest {
     fun cellCatalogueIsSkippedWhenBeaconDbHasPreferredRadioData() {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
-                preferredWifiBleEstimateAvailable = false,
+                preferredNonCellEstimateAvailable = false,
                 preferredExternalEstimateAvailable = true,
                 primaryEstimateAlreadyUsesCells = false
             )
@@ -41,7 +41,7 @@ class RadioSourcePriorityPolicyTest {
     fun cellCatalogueIsSkippedWhenPrimaryEstimateAlreadyUsesCells() {
         assertFalse(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
-                preferredWifiBleEstimateAvailable = false,
+                preferredNonCellEstimateAvailable = false,
                 preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = true
             )
@@ -52,7 +52,7 @@ class RadioSourcePriorityPolicyTest {
     fun cellCatalogueIsUsedWhenNoPreferredDatabaseMatchExists() {
         assertTrue(
             RadioSourcePriorityPolicy.shouldUseCellSiteCatalogue(
-                preferredWifiBleEstimateAvailable = false,
+                preferredNonCellEstimateAvailable = false,
                 preferredExternalEstimateAvailable = false,
                 primaryEstimateAlreadyUsesCells = false
             )
