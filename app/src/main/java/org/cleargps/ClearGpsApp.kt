@@ -6457,10 +6457,10 @@ private fun DatabaseScreen(
         }
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainer
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.database_fusion_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     stringResource(R.string.database_fusion_detail),
@@ -8321,11 +8321,11 @@ private fun ZonesScreen(
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding), verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)) {
-        Text(stringResource(R.string.zones_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.zones_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.zones_description),
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.zones_airports), fontWeight = FontWeight.SemiBold)
@@ -8389,14 +8389,14 @@ private fun ZonesScreen(
                     onClick = onRefreshAirportCatalog,
                     enabled = airportCatalogOnlineEnabled && !airportCatalogRefreshing,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(ClearGpsUiTokens.ControlCornerRadius)
                 ) {
                     Text(if (airportCatalogRefreshing) stringResource(R.string.zones_catalog_loading) else stringResource(R.string.zones_catalog_refresh))
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(onClick = onStartDraw, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+            FilledTonalButton(onClick = onStartDraw, modifier = Modifier.weight(1f), shape = RoundedCornerShape(ClearGpsUiTokens.ControlCornerRadius)) {
                 Icon(Icons.Outlined.EditLocationAlt, null); Spacer(Modifier.width(6.dp))
                 Text(if (mapTapMode == MapTapMode.DRAW_ZONE) stringResource(R.string.zones_draw_enabled) else stringResource(R.string.zones_draw_start))
             }
