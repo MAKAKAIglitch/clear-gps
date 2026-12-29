@@ -162,7 +162,7 @@ internal fun AppStatusScreen(
 
         StatusGroup(title = stringResource(R.string.status_group_radio_scan)) {
             StatusLine("Wi-Fi", radioCountLabel(context, useWifi, wifiEnabled, wifiCount), stringResource(R.string.status_wifi_scan_detail), radioAvailabilityKind(useWifi, wifiEnabled))
-            StatusLine("Сотовая сеть", radioCountLabel(context, useCells, true, cellCount), stringResource(R.string.status_cell_scan_detail), radioAvailabilityKind(useCells, true))
+            StatusLine(stringResource(R.string.status_cell_network), radioCountLabel(context, useCells, true, cellCount), stringResource(R.string.status_cell_scan_detail), radioAvailabilityKind(useCells, true))
             StatusLine("Bluetooth LE", radioCountLabel(context, useBle, bluetoothEnabled, bleCount), stringResource(R.string.status_ble_scan_detail), radioAvailabilityKind(useBle, bluetoothEnabled))
             StatusLine(stringResource(R.string.status_last_scan), lastScanText, stringResource(R.string.status_recorded_rows, recordedCount), StatusKind.INFO)
             Text(scanMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

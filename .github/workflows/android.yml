@@ -50,6 +50,9 @@ jobs:
             exit 1
           fi
 
+      - name: Verify localization resources
+        run: python3 scripts/check-localization.py
+
       - name: Run unit tests and build debug APK
         run: ./gradlew --no-daemon --stacktrace :core-detect:test :core-fusion:test :core-cell:test testDebugUnitTest assembleDebug
 
