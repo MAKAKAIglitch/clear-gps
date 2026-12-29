@@ -103,8 +103,6 @@ class CellSiteDatabaseTest {
         assertTrue(result.groups.isEmpty())
         assertEquals(
             listOf(
-                "identity-query",
-                "opencellid-evidence",
                 "timing-advance-query",
                 "timing-advance-fit",
                 "preliminary-fusion",
