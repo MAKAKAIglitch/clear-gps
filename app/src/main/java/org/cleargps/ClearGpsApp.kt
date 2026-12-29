@@ -3143,12 +3143,20 @@ fun ClearGpsApp(
         BoxWithConstraints(
             Modifier.fillMaxSize().background(colors.background)
         ) {
+            if (selectedTab != AppTab.MAP && selectedTab != AppTab.HOME) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(75.dp)
+                        .background(Color.Black)
+                )
+            }
             // Keep the target height available during the exit animation; the visibility
             // transition itself slides the panel off-screen rather than removing it abruptly.
             val panelMaxHeight = if (selectedTab == AppTab.MAP) {
                 0.dp
             } else {
-                val reservedHeaderHeight = 8.dp
+                val reservedHeaderHeight = if (selectedTab == AppTab.HOME) 8.dp else 75.dp
                 (maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - reservedHeaderHeight).coerceAtLeast(0.dp)
             }
             val panelBottomOffset = 0.dp
