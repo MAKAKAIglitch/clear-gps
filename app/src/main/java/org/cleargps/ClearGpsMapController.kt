@@ -63,7 +63,6 @@ class ClearGpsMapController {
     private var radioPointsSource: GeoJsonSource? = null
     private var beaconDbSource: GeoJsonSource? = null
     private var openCellIdSource: GeoJsonSource? = null
-    private var cellSitesSource: GeoJsonSource? = null
     private var cellSiteUncertaintySource: GeoJsonSource? = null
     private var cellSiteSectorsSource: GeoJsonSource? = null
     private var openStreetMapStructuresSource: GeoJsonSource? = null
@@ -191,7 +190,6 @@ class ClearGpsMapController {
                     val clusterLayers = listOf(
                         radioPointsSource to RADIO_CLUSTERS_LAYER,
                         openCellIdSource to OPENCELLID_CLUSTERS_LAYER,
-                        cellSitesSource to CELL_SITE_CLUSTERS_LAYER,
                         observationPointsSource to OBSERVATION_CLUSTERS_LAYER,
                         openStreetMapStructuresSource to OPENSTREETMAP_STRUCTURES_CLUSTERS_LAYER
                     )
@@ -373,7 +371,6 @@ class ClearGpsMapController {
         radioPointsSource = null
         beaconDbSource = null
         openCellIdSource = null
-        cellSitesSource = null
         cellSiteUncertaintySource = null
         cellSiteSectorsSource = null
         openStreetMapStructuresSource = null
@@ -425,6 +422,7 @@ class ClearGpsMapController {
             }
             .take(MAX_CELL_SITES_ON_MAP)
             .toList()
+        renderRadioPoints()
         if (!cameraInitialized && mapReady) {
             cellSites.firstOrNull()?.let { site ->
                 map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(site.latitude, site.longitude), 14.0))
@@ -1072,7 +1070,6 @@ class ClearGpsMapController {
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
         openCellIdSource = GeoJsonSource(OPENCELLID_SOURCE, emptyCollection(), pointSourceOptions)
-        cellSitesSource = GeoJsonSource(CELL_SITES_SOURCE, emptyCollection(), pointSourceOptions)
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
         cellSiteSectorsSource = GeoJsonSource(CELL_SITE_SECTORS_SOURCE, emptyCollection())
         openStreetMapStructuresSource = GeoJsonSource(
@@ -1082,7 +1079,7 @@ class ClearGpsMapController {
             polygonSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
             radioPointsSource, beaconDbSource, openCellIdSource,
-            cellSitesSource, cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
+            cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
             .forEach { style.addSource(it!!) }
 
         style.addLayer(FillLayer(POLYGON_LAYER, POLYGON_SOURCE).withProperties(
@@ -1210,29 +1207,25 @@ class ClearGpsMapController {
             PropertyFactory.lineColor("#0F766E"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.88f)
         ))
         style.addImage(CELL_SITE_ICON_IMAGE, createCellSiteIcon())
-        style.addLayer(CircleLayer(CELL_SITES_LAYER, CELL_SITES_SOURCE).withProperties(
+        style.addLayer(CircleLayer(CELL_SITES_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#2563EB"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleOpacity(0.98f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
-        style.addLayer(SymbolLayer(CELL_SITE_ICONS_LAYER, CELL_SITES_SOURCE).withProperties(
+        ).withFilter(Expression.all(
+            Expression.neq(Expression.get("cluster"), true),
+            Expression.eq(Expression.get("type"), "cell_site")
+        )))
+        style.addLayer(SymbolLayer(CELL_SITE_ICONS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.iconImage(CELL_SITE_ICON_IMAGE),
             PropertyFactory.iconSize(0.58f),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconAnchor("center"),
             PropertyFactory.iconOpacity(1.0f)
-        ).withFilter(Expression.neq(Expression.get("cluster"), true)))
-        style.addLayer(CircleLayer(CELL_SITE_CLUSTERS_LAYER, CELL_SITES_SOURCE).withProperties(
-            PropertyFactory.circleRadius(14f), PropertyFactory.circleColor("#1D4ED8"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
-            PropertyFactory.circleOpacity(0.98f)
-        ).withFilter(Expression.has("point_count")))
-        style.addLayer(SymbolLayer(CELL_SITE_CLUSTER_COUNT_LAYER, CELL_SITES_SOURCE).withProperties(
-            PropertyFactory.textField("{point_count_abbreviated}"), PropertyFactory.textSize(10f),
-            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textAllowOverlap(true),
-            PropertyFactory.textIgnorePlacement(true)
-        ).withFilter(Expression.has("point_count")))
+        ).withFilter(Expression.all(
+            Expression.neq(Expression.get("cluster"), true),
+            Expression.eq(Expression.get("type"), "cell_site")
+        )))
         style.addLayer(CircleLayer(BEACONDB_LAYER, BEACONDB_SOURCE).withProperties(
             PropertyFactory.circleRadius(9f), PropertyFactory.circleColor("#0891B2"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
@@ -1397,7 +1390,7 @@ class ClearGpsMapController {
 
     private fun renderRadioPoints() {
         if (!mapReady) return
-        val features = if (showRadioPoints) {
+        val radioFeatures = if (showRadioPoints) {
             WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
                 .asSequence()
                 .filter { MapLayerVisibilityPolicy.isRadioTypeVisible(it.type, layerVisibility) }
@@ -1410,9 +1403,20 @@ class ClearGpsMapController {
                 }
                 .toList()
         } else emptyList()
+        // Cell-site towers must join the same clustered source as Wi-Fi and BLE.
+        // Keeping them in a separate source split dense mixed-technology areas.
+        val cellSiteFeatures = if (layerVisibility.showCellSites) cellSites.map { site ->
+            Feature.fromGeometry(Point.fromLngLat(site.longitude, site.latitude)).apply {
+                addStringProperty("type", "cell_site")
+                addStringProperty("siteId", site.id.toString())
+                addStringProperty("memberCount", site.members.size.toString())
+                addStringProperty("confidence", site.confidenceScore.toString())
+                addStringProperty("locked", site.lockedByUser.toString())
+            }
+        } else emptyList()
+        val features = radioFeatures + cellSiteFeatures
         radioPointsSource?.setGeoJson(FeatureCollection.fromFeatures(features.toTypedArray()))
-        // One source lets MapLibre cluster Wi-Fi, cell and BLE together instead of
-        // drawing three overlapping cluster bubbles at the same screen coordinate.
+        // Wi-Fi, BLE, radio-cell points and cell-site towers now share one clustering index.
         map?.triggerRepaint()
     }
 
@@ -1471,7 +1475,6 @@ class ClearGpsMapController {
                 siteById[sector.siteId]?.let { site -> cellSiteSectorFeature(site, sector) }
             }
         } else emptyList()
-        cellSitesSource?.setGeoJson(FeatureCollection.fromFeatures(markers.toTypedArray()))
         cellSiteUncertaintySource?.setGeoJson(FeatureCollection.fromFeatures(uncertainty.toTypedArray()))
         cellSiteSectorsSource?.setGeoJson(FeatureCollection.fromFeatures(sectors.toTypedArray()))
         openStreetMapStructuresSource?.setGeoJson(FeatureCollection.fromFeatures(osmStructures.toTypedArray()))
@@ -1613,7 +1616,6 @@ class ClearGpsMapController {
         private const val RADIO_POINTS_SOURCE = "cleargps-radio-points"
         private const val BEACONDB_SOURCE = "cleargps-beacondb-estimate"
         private const val OPENCELLID_SOURCE = "cleargps-opencellid-cells"
-        private const val CELL_SITES_SOURCE = "cleargps-cell-sites"
         private const val CELL_SITE_UNCERTAINTY_SOURCE = "cleargps-cell-site-uncertainty"
         private const val CELL_SITE_SECTORS_SOURCE = "cleargps-cell-site-sectors"
         private const val OPENSTREETMAP_STRUCTURES_SOURCE = "cleargps-osm-cell-structures"
@@ -1622,8 +1624,6 @@ class ClearGpsMapController {
         private const val OPENCELLID_CLUSTERS_LAYER = "cleargps-opencellid-clusters-layer"
         private const val OPENCELLID_CLUSTER_COUNT_LAYER = "cleargps-opencellid-cluster-count-layer"
         private const val CELL_SITES_LAYER = "cleargps-cell-sites-layer"
-        private const val CELL_SITE_CLUSTERS_LAYER = "cleargps-cell-site-clusters-layer"
-        private const val CELL_SITE_CLUSTER_COUNT_LAYER = "cleargps-cell-site-cluster-count-layer"
         private const val CELL_SITE_ICONS_LAYER = "cleargps-cell-site-icons-layer"
         private const val CELL_SITE_ICON_IMAGE = "cleargps-cell-site-tower-icon"
         private const val CELL_SITE_UNCERTAINTY_LAYER = "cleargps-cell-site-uncertainty-layer"
