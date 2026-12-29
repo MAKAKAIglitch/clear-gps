@@ -18,8 +18,8 @@ import org.cleargps.cell.SectorAzimuthEstimator
  * - listPoints includes located and unlocated records so imported or incomplete radios remain visible;
  * - mapPoints includes only records with valid coordinates and applies its independent render limit.
  *
- * BeaconDB estimates and OpenCellID cell catalogue rows are intentionally exposed by their own
- * UI/data flows; neither is materialized as a local radio_points row.
+ * BeaconDB estimates remain separate from local radio_points. Legacy OpenCellID catalogue
+ * rows are retained on disk for compatibility and are not exposed to runtime positioning.
  */
 internal data class RadioPointCounts(
     val total: Int,
