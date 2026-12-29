@@ -10,7 +10,7 @@ from typing import Any
 
 RESOURCE_ROOT = Path(__file__).resolve().parents[1] / "app" / "src" / "main" / "res"
 DEFAULT_FILE = RESOURCE_ROOT / "values" / "strings.xml"
-FORMAT_TOKEN = re.compile(r"%(?:[1-9][0-9]*\\$)?[-#+ 0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]")
+FORMAT_TOKEN = re.compile(r"%(?:[1-9][0-9]*\$)?[-#+ 0,(<]*[0-9]*(?:\.[0-9]+)?[a-zA-Z]")
 
 
 def node_text(node: ET.Element) -> str:
