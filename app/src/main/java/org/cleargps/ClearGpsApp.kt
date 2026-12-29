@@ -9117,8 +9117,7 @@ private fun SettingsScreen(
                             stringResource(R.string.settings_beacon_active_detail)
                         } else {
                             stringResource(R.string.settings_beacon_inactive_detail)
-                        }) + "\n\n" +
-                        stringResource(R.string.settings_opencellid_active_detail),
+                        }),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
