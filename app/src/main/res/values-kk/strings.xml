@@ -1159,4 +1159,8 @@
     <string name="service_mock_not_published_radio_error">Mock GPS was not published after the radio scan error: %1$s</string>
     <string name="service_gps_provider_unavailable">GPS provider is unavailable on this device.</string>
     <string name="service_gps_timing_rejected">The physical GPS estimate did not pass timing/statistical checks; the candidate was not published.</string>
+    <string name="settings_home_subtitle">Орналасуды, карталарды, құпиялылықты және қолданбаның жұмысын басқару.</string>
+    <string name="settings_status_card_summary">Ағымдағы күй, мониторинг және жиналған деректер.</string>
+    <string name="settings_capabilities_card_summary">Осы құрылғыдағы сенсорлар мен жүйелік мүмкіндіктер.</string>
+    <string name="settings_back">Параметрлерге оралу</string>
 </resources>
