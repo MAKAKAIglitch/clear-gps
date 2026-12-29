@@ -1,7 +1,13 @@
 package org.cleargps
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,12 +91,12 @@ internal fun ClearGpsExpressiveNavigationBar(
                 val selected = index == selectedIndex
                 val weight by animateFloatAsState(
                     targetValue = if (selected) 2.08f else 1f,
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 320f),
                     label = "navigationItemWidth"
                 )
                 val container by animateColorAsState(
                     targetValue = if (selected) colors.secondaryContainer else Color.Transparent,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 650f),
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
                     label = "navigationItemContainer"
                 )
                 Row(
@@ -115,19 +121,25 @@ internal fun ClearGpsExpressiveNavigationBar(
                         modifier = Modifier.size(22.dp),
                         tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
                     )
-                    if (selected) {
-                        Spacer(Modifier.size(6.dp))
-                        Text(
-                            text = item.label,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = colors.onSecondaryContainer
-                        )
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = fadeIn(tween(150)) + expandHorizontally(tween(220)),
+                        exit = fadeOut(tween(100)) + shrinkHorizontally(tween(180))
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.size(6.dp))
+                            Text(
+                                text = item.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = colors.onSecondaryContainer
+                            )
+                        }
                     }
                 }
             }
