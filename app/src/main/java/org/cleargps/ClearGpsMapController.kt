@@ -1139,24 +1139,24 @@ class ClearGpsMapController {
         style.addLayer(CircleLayer(WIFI_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6.5f), PropertyFactory.circleColor("#16A34A"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.all(arrayOf(
+        ).withFilter(Expression.all(
             Expression.neq(Expression.get("cluster"), true),
             Expression.eq(Expression.get("type"), "wifi")
-        ))))
+        )))
         style.addLayer(CircleLayer(CELL_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#A855F7"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.all(arrayOf(
+        ).withFilter(Expression.all(
             Expression.neq(Expression.get("cluster"), true),
             Expression.eq(Expression.get("type"), "cell")
-        ))))
+        )))
         style.addLayer(CircleLayer(BLE_POINTS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(6f), PropertyFactory.circleColor("#F59E0B"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f), PropertyFactory.circleOpacity(0.95f)
-        ).withFilter(Expression.all(arrayOf(
+        ).withFilter(Expression.all(
             Expression.neq(Expression.get("cluster"), true),
             Expression.eq(Expression.get("type"), "ble")
-        ))))
+        )))
         style.addLayer(CircleLayer(RADIO_CLUSTERS_LAYER, RADIO_POINTS_SOURCE).withProperties(
             PropertyFactory.circleRadius(17f), PropertyFactory.circleColor("#334155"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2f),
