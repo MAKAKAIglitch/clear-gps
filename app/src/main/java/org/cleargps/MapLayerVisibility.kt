@@ -45,7 +45,7 @@ internal object MapLayerPreferences {
         showPositionCenters = prefs.getBoolean(KEY_CENTERS, true),
         showManualAnchor = prefs.getBoolean(KEY_ANCHOR, true),
         showBeaconDbEstimate = prefs.getBoolean(KEY_BEACONDB, true),
-        showOpenCellIdCells = prefs.getBoolean(KEY_OPENCELLID, true),
+        showOpenCellIdCells = false,
         showCellSites = prefs.getBoolean(KEY_CELL_SITES, true),
         showCellSectors = prefs.getBoolean(KEY_CELL_SECTORS, true)
     )
