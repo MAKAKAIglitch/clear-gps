@@ -252,7 +252,7 @@ class RadioGeolocationRepository(private val context: Context) {
             val cellFallbackEvaluation = if (
                 localSourceEnabled && useCells && !preferredPositionBlocked &&
                 RadioSourcePriorityPolicy.shouldUseCellFallback(
-                    preferredEvaluation?.estimate != null
+                    preferredEvaluation?.estimate != null || snapshot.wifiRttEstimate != null
                 )
             ) {
                 database.evaluatePosition(
@@ -373,7 +373,9 @@ class RadioGeolocationRepository(private val context: Context) {
             beaconCachedResult?.wifiAccessPoints?.isNotEmpty() == true ||
                 beaconCachedResult?.bluetoothBeacons?.isNotEmpty() == true
         val preferredDatabaseEstimateInUse =
-            preferredDatabaseEstimateAvailable || beaconCachedHasPreferredRadioData
+            preferredDatabaseEstimateAvailable ||
+                beaconCachedHasPreferredRadioData ||
+                snapshot.wifiRttEstimate != null
         val primaryEstimateAlreadyUsesCells =
             localEstimateWithFreshness?.matchedRadioTypes?.contains("cell") == true ||
                 beaconCachedResult?.cells?.isNotEmpty() == true
@@ -488,7 +490,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     cachedResult.wifiAccessPoints.isNotEmpty() ||
                         cachedResult.bluetoothBeacons.isNotEmpty() ||
                         RadioSourcePriorityPolicy.shouldIncludeCellOnlyBeaconDb(
-                            preferredDatabaseEstimateAvailable
+                            preferredDatabaseEstimateInUse
                         )
                 }
                 ?.let { cachedResult ->
