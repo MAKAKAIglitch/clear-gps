@@ -1244,7 +1244,7 @@ class LocationMonitorService : Service(), LocationListener {
                 held, alsoPublishNetworkProvider = true, publishGpsProvider = true
             ) != true) {
             prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
-            val reason = mock?.lastError ?: "Проверь выбор Clear GPS в настройках разработчика."
+            val reason = mock?.lastError ?: getString(R.string.service_mock_dev_options)
             saveServiceStatus("Mock GPS не опубликован: $reason")
             DiagnosticLogStore.log(this, "MOCK", "Не удалось восстановить недавнюю радиопозицию: $reason", "ERROR")
             return
@@ -1256,7 +1256,7 @@ class LocationMonitorService : Service(), LocationListener {
             .putString(KEY_SOURCE, "LOCAL_RADIO_STALE")
             .putString(KEY_STATE, FilterState.CORRECTING.name)
             .putInt(KEY_SCORE, 0)
-            .putString(KEY_REASONS, "Используется недавняя позиция, пока запускается новый радиоскан.")
+            .putString(KEY_REASONS, getString(R.string.service_recent_radio_hold))
             .putBoolean(KEY_HAS_OUTPUT, true)
             .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, true)
             .putString(KEY_LAT, held.latitude.toString())
@@ -1402,22 +1402,22 @@ class LocationMonitorService : Service(), LocationListener {
                         (!mockRequested || cachedEstimateAllowed)
                     var rejectionReason = when {
                         estimate == null && currentSignalCount < 2 ->
-                            "Сейчас обнаружено только $currentSignalCount радиосигналов. Для расчёта нужны минимум 2 актуальных сигнала; локальная база знает ${result.knownRadioCount} из них, пригодных координатных записей: ${result.coordinateRadioCount}."
+                            getString(R.string.service_radio_insufficient_signals, currentSignalCount, result.knownRadioCount, result.coordinateRadioCount)
                         estimate == null ->
-                            "Текущий скан увидел $currentSignalCount радиосигналов; совпадений идентификаторов в базе: ${result.knownRadioCount}, пригодных координатных записей: ${result.coordinateRadioCount}. Однозначная координата не построена."
+                            getString(R.string.service_radio_no_estimate, currentSignalCount, result.knownRadioCount, result.coordinateRadioCount)
                         !estimateEvidenceRecent ->
-                            "Оценка отклонена: возраст радиоданных ${(estimateAgeMillis.coerceAtLeast(0L) / 1_000L)} с превышает допустимый предел ${RadioFixReliability.WIFI_MAX_CACHE_AGE_MS / 1_000L} с."
+                            getString(R.string.service_radio_data_stale, estimateAgeMillis.coerceAtLeast(0L) / 1_000L, RadioFixReliability.WIFI_MAX_CACHE_AGE_MS / 1_000L)
                         measurementElapsedRealtimeNanos == null ->
-                            "Оценка отклонена: у совпавших радионаблюдений нет исходной монотонной метки времени."
+                            getString(R.string.service_radio_timestamp_missing)
                         !measurementTimestampUsable ->
-                            "Оценка отклонена: исходная монотонная метка находится в будущем или старше ${RadioFixReliability.WIFI_MAX_CACHE_AGE_MS / 1_000L} с."
+                            getString(R.string.service_radio_timestamp_invalid, RadioFixReliability.WIFI_MAX_CACHE_AGE_MS / 1_000L)
                         mockRequested && !cachedEstimateAllowed ->
-                            "Кэш радиосигналов больше не продлевает mock GPS: ожидаю новый подтверждённый скан или истечение ограниченного резерва."
+                            getString(R.string.service_radio_cache_expired)
                         estimate.matchedCount < RADIO_MIN_MATCHES ->
-                            "Оценка отклонена для mock GPS: совпадений ${estimate.matchedCount}, нужно не меньше $RADIO_MIN_MATCHES."
+                            getString(R.string.service_radio_match_count_low, estimate.matchedCount, RADIO_MIN_MATCHES)
                         estimate.accuracyMeters > RADIO_FALLBACK_MAX_ACCURACY_METERS &&
                             !prefs.getBoolean(KEY_PUBLISH_LOW_ACCURACY, false) ->
-                            "Оценка отклонена для mock GPS: погрешность ±${estimate.accuracyMeters.toInt()} м превышает лимит ±${RADIO_FALLBACK_MAX_ACCURACY_METERS.toInt()} м. Включи публикацию при плохой точности, чтобы передавать её с честной погрешностью."
+                            getString(R.string.service_radio_accuracy_high, estimate.accuracyMeters.toInt(), RADIO_FALLBACK_MAX_ACCURACY_METERS.toInt())
                         else -> ""
                     }
                     val autoRadioFallback = isAutoRadioFallbackActive()
@@ -1502,7 +1502,7 @@ class LocationMonitorService : Service(), LocationListener {
                                 .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false)
                                 .putString(KEY_SOURCE, "NONE")
                                 .remove(KEY_LAT).remove(KEY_LON).remove(KEY_ACCURACY).apply()
-                            val reason = mock?.lastError ?: "Проверь, что Clear GPS выбрано в настройках разработчика как приложение фиктивного местоположения."
+                            val reason = mock?.lastError ?: getString(R.string.service_mock_dev_options)
                             saveServiceStatus(getString(R.string.service_radio_match_mock_failed, reason))
                             DiagnosticLogStore.log(this@LocationMonitorService, "MOCK", "Публикация радиопозиции не удалась: $reason", "ERROR")
                         }
@@ -1569,8 +1569,8 @@ class LocationMonitorService : Service(), LocationListener {
                                     .putInt(KEY_SCORE, 0)
                                     .putString(
                                         KEY_REASONS,
-                                        if (inertialStatus) "Инерциальное продолжение от последней подтверждённой радио-точки."
-                                        else "Временный пропуск радиосканирования; точность последней позиции снижена."
+                                        if (inertialStatus) getString(R.string.service_radio_inertial_continuation)
+                                        else getString(R.string.service_radio_scan_gap)
                                     )
                                     .putBoolean(KEY_HAS_OUTPUT, true)
                                     .putString(KEY_LAT, held.latitude.toString())
@@ -1653,7 +1653,7 @@ class LocationMonitorService : Service(), LocationListener {
                                 .putFloat(KEY_ACCURACY, held.accuracy)
                                 .putString(KEY_LAT, held.latitude.toString())
                                 .putString(KEY_LON, held.longitude.toString())
-                                .putString(KEY_REASONS, "Ошибка радиосканирования; используется краткий резерв.")
+                                .putString(KEY_REASONS, getString(R.string.service_radio_scan_error_fallback))
                                 .apply()
                             saveServiceStatus(
                                 radioMockProviderStatus() + " · scan error · holding last fix for " + (ageMs / 1_000L) +
@@ -1671,7 +1671,7 @@ class LocationMonitorService : Service(), LocationListener {
                             DiagnosticLogStore.log(this@LocationMonitorService, "MOCK", "Не удалось удержать mock-позицию после ошибки радио-сканирования: $reason", "ERROR")
                         }
                     } else {
-                        val failureReason = "Ошибка радиосканирования: " + (error.message ?: error.javaClass.simpleName)
+                        val failureReason = getString(R.string.service_radio_scan_error, error.message ?: error.javaClass.simpleName)
                         DiagnosticLogStore.log(this@LocationMonitorService, "RADIO_FIX", failureReason, "ERROR")
                         if (prefs.getBoolean(KEY_MOCK_ENABLED, false)) mock?.disable()
                         lastRadioMockFix = null
@@ -1857,7 +1857,7 @@ class LocationMonitorService : Service(), LocationListener {
             .remove(KEY_ACCURACY)
             .apply()
         startRadioOnlyLoop()
-        val reason = "Авто: физический GNSS остаётся недоверенным; включено радио. Проверка GPS — каждые 120 с, окно до 30 с."
+        val reason = getString(R.string.service_auto_radio_fallback)
         saveServiceStatus(reason)
         DiagnosticLogStore.log(this, "AUTO_MODE", reason, "WARN")
     }
@@ -1872,7 +1872,7 @@ class LocationMonitorService : Service(), LocationListener {
             manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
         }.getOrDefault(false)
         if (!hasFinePermission || !providerEnabled) {
-            val reason = "Авто/радио: фоновая проверка GPS недоступна (нужно точное разрешение и включённый GPS); радио продолжает работать."
+            val reason = getString(R.string.service_auto_gps_probe_unavailable)
             saveServiceStatus(reason)
             DiagnosticLogStore.log(this, "AUTO_MODE", reason, "WARN")
             return
@@ -1885,7 +1885,7 @@ class LocationMonitorService : Service(), LocationListener {
                 this
             )
             registerGnssStatus()
-            val reason = "Авто/радио: тихая проверка физического GPS запущена на срок до 30 с; радио продолжает работать."
+            val reason = getString(R.string.service_auto_gps_probe_started)
             saveServiceStatus(reason)
             DiagnosticLogStore.log(this, "AUTO_MODE", reason)
         } catch (error: SecurityException) {
@@ -1899,7 +1899,7 @@ class LocationMonitorService : Service(), LocationListener {
         try { manager.removeUpdates(this) } catch (_: SecurityException) {}
         unregisterGnssStatus()
         lastGpsProbeLocation = null
-        val reason = "Авто/радио: проверка GPS не подтвердила нормальный фикс за 30 с; остаёмся на радио."
+        val reason = getString(R.string.service_auto_gps_probe_failed)
         saveServiceStatus(reason)
         DiagnosticLogStore.log(this, "AUTO_MODE", reason, "WARN")
     }
@@ -2362,7 +2362,7 @@ class LocationMonitorService : Service(), LocationListener {
                 mock?.disable()
                 lastRadioMockFix = null
                 lastRadioMockFixAtElapsedMs = 0L
-                val reason = "Mock GPS приостановлен: нет свежих координат более ${if (age == Long.MAX_VALUE) "неизвестного времени" else age / 1_000L} с."
+                val reason = getString(R.string.service_mock_stale, if (age == Long.MAX_VALUE) getString(R.string.common_unknown_time) else (age / 1_000L).toString())
                 val currentState = prefs.getString(KEY_STATE, FilterState.WAITING.name)
                 val edit = prefs.edit()
                     .putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false)
@@ -2500,7 +2500,7 @@ class LocationMonitorService : Service(), LocationListener {
 
     private fun handleExternalMockLocation(location: Location) {
         val provider = location.provider?.takeIf { it.isNotBlank() } ?: "unknown"
-        val reason = "Обнаружена фиктивная геопозиция стороннего приложения через провайдер $provider; координата не использована."
+        val reason = getString(R.string.service_external_mock_location, provider)
         val previous = engine.currentDecision()
         val result = FilterDecision(
             state = FilterState.SUSPECT,
@@ -2662,7 +2662,7 @@ class LocationMonitorService : Service(), LocationListener {
                 ) {
                     result = result.copy(
                         outputLocation = null,
-                        reasons = (result.reasons + "GPS-кандидат не опубликован: состояние доверия или зона не допускают прямую публикацию.").distinct()
+                        reasons = (result.reasons + getString(R.string.service_gps_candidate_not_published)).distinct()
                     )
                 }
             } else {
@@ -2677,7 +2677,7 @@ class LocationMonitorService : Service(), LocationListener {
                     positionFusionEngine.reset()
                     result = result.copy(
                         outputLocation = null,
-                        reasons = (result.reasons + "Точность/время GPS не подходят для позиционного фильтра; публикация приостановлена.").distinct()
+                        reasons = (result.reasons + getString(R.string.service_gps_measurement_invalid)).distinct()
                     )
                 } else {
                     val fusionUpdate = positionFusionEngine.update(fusionInput)
@@ -2701,7 +2701,7 @@ class LocationMonitorService : Service(), LocationListener {
                         positionFusionEngine.reset()
                         result = result.copy(
                             outputLocation = null,
-                            reasons = (result.reasons + "Нет свежей оценки позиционного фильтра; публикация координаты приостановлена.").distinct()
+                            reasons = (result.reasons + getString(R.string.service_gps_fusion_no_fresh)).distinct()
                         )
                         DiagnosticLogStore.log(
                             this, "FUSION",
@@ -2742,7 +2742,7 @@ class LocationMonitorService : Service(), LocationListener {
             } else {
                 result = result.copy(
                     outputLocation = null,
-                    reasons = (result.reasons + "Нет свежей оценки позиционного фильтра; кэшированный GPS-кандидат не опубликован.").distinct()
+                    reasons = (result.reasons + getString(R.string.service_gps_cached_candidate_not_published)).distinct()
                 )
             }
         }
@@ -3080,7 +3080,14 @@ class LocationMonitorService : Service(), LocationListener {
         if (result.state != FilterState.NORMAL && prefs.getBoolean(KEY_MOCK_ENABLED, false)) {
             mock?.disable()
             prefs.edit().putBoolean(KEY_MOCK_OUTPUT_ACTIVE, false).apply()
-            val status = "Mock GPS приостановлен: GNSS-фильтр сообщил ${result.state}"
+            val status = getString(R.string.service_mock_gnss_filter_paused, getString(when (result.state) {
+                FilterState.WAITING -> R.string.home_filter_waiting
+                FilterState.NORMAL -> R.string.home_filter_normal
+                FilterState.SUSPECT -> R.string.home_filter_suspect
+                FilterState.ZONE_RISK -> R.string.home_filter_zone_risk
+                FilterState.CORRECTING -> R.string.home_filter_correcting
+                FilterState.NO_FALLBACK -> R.string.home_filter_no_fallback
+            }))
             saveServiceStatus(status)
             DiagnosticLogStore.log(this, "MOCK", status, "WARN")
         } else {
@@ -3091,7 +3098,14 @@ class LocationMonitorService : Service(), LocationListener {
         }
         getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
-            notification(result.state.name + " · risk " + result.riskScore + "%")
+            notification(getString(R.string.notification_risk_status, getString(when (result.state) {
+                FilterState.WAITING -> R.string.home_filter_waiting
+                FilterState.NORMAL -> R.string.home_filter_normal
+                FilterState.SUSPECT -> R.string.home_filter_suspect
+                FilterState.ZONE_RISK -> R.string.home_filter_zone_risk
+                FilterState.CORRECTING -> R.string.home_filter_correcting
+                FilterState.NO_FALLBACK -> R.string.home_filter_no_fallback
+            }), result.riskScore))
         )
     }
 
