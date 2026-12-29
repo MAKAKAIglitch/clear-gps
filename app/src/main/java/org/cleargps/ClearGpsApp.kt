@@ -5682,6 +5682,21 @@ private fun MapHomeScreen(
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.surface.copy(alpha = 0.62f),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.GpsFixed,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(11.dp))
                     Text(
                         stringResource(R.string.home_current_position),
                         modifier = Modifier.weight(1f),
@@ -5698,8 +5713,8 @@ private fun MapHomeScreen(
                             coordinate != null -> stringResource(R.string.home_coordinates_found)
                             else -> stringResource(R.string.home_no_fix)
                         },
-                        if ((fixEnabled && mockOutputActive) || coordinate != null) colors.primaryContainer else colors.surfaceVariant,
-                        if ((fixEnabled && mockOutputActive) || coordinate != null) colors.onPrimaryContainer else colors.onSurfaceVariant
+                        if ((fixEnabled && mockOutputActive) || coordinate != null) colors.secondaryContainer else colors.surfaceVariant,
+                        if ((fixEnabled && mockOutputActive) || coordinate != null) colors.onSecondaryContainer else colors.onSurfaceVariant
                     )
                 }
                 if (coordinate != null) {
@@ -5713,8 +5728,8 @@ private fun MapHomeScreen(
                     )
                     Text(
                         (if (accuracy != null) stringResource(if (mode.usesRadio) R.string.home_radio_accuracy else R.string.home_gps_accuracy, accuracy.toInt()) else stringResource(R.string.home_accuracy_unknown)) + " · " + source,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.78f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -5794,7 +5809,7 @@ private fun MapHomeScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainerLow,
             tonalElevation = 1.dp
         ) {
@@ -9475,7 +9490,7 @@ private fun HeaderCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
         color = colors.surfaceContainerLow,
-        tonalElevation = 4.dp,
+        tonalElevation = 3.dp,
         shadowElevation = 4.dp
     ) {
         Column(
