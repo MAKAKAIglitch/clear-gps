@@ -4102,7 +4102,17 @@ fun ClearGpsApp(
                                     useBle = useBle, showRadioPoints = showRadioPointsOnMap,
                                     wifiSsidBlacklist = wifiSsidBlacklist,
                                     manualFallbackEnabled = manualFallbackEnabled,
-                                    mapSource = mapSourceMode, scanIntervalSeconds = scanIntervalSeconds, adaptiveScan = adaptiveScan,
+                                    mapSource = mapSourceMode,
+                                    mapThemeMode = mapThemeMode,
+                                    onMapSource = { next ->
+                                        mapSourceMode = next
+                                        prefs.edit().putString(ClearGpsPreferences.KEY_MAP_SOURCE, next.key).apply()
+                                    },
+                                    onMapThemeMode = { next ->
+                                        mapThemeMode = next
+                                        prefs.edit().putString(ClearGpsPreferences.KEY_MAP_STYLE, next.key).apply()
+                                    },
+                                    scanIntervalSeconds = scanIntervalSeconds, adaptiveScan = adaptiveScan,
                                     esriApiKeyConfigured = esriApiKeyConfigured,
                                     esriApiKeyInput = esriApiKeyInput,
                                     esriApiKeyMessage = esriApiKeyMessage,
@@ -8463,7 +8473,8 @@ private fun SettingsScreen(
     onBeaconDbEnabled: (Boolean) -> Unit,
     onDetailedLogging: (Boolean) -> Unit, onDiagnosticLogMaxKb: (Int) -> Unit,
     onViewDiagnosticLogs: () -> Unit, onClearDiagnosticLogs: () -> Unit,
-    mapSource: MapSourceMode,
+    mapSource: MapSourceMode, mapThemeMode: MapThemeMode,
+    onMapSource: (MapSourceMode) -> Unit, onMapThemeMode: (MapThemeMode) -> Unit,
     esriApiKeyConfigured: Boolean, esriApiKeyInput: String, esriApiKeyMessage: String,
     onEsriApiKeyInput: (String) -> Unit, onSaveEsriApiKey: () -> Unit, onForgetEsriApiKey: () -> Unit,
     scanIntervalSeconds: Int, adaptiveScan: Boolean, batteryProfile: BatteryProfile,
@@ -8898,42 +8909,120 @@ private fun SettingsScreen(
                 animationSpec = tween(180)
             )
         ) {
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID) {
-                        HorizontalDivider(color = colors.outlineVariant)
-                        Text(stringResource(R.string.settings_search_esri_key), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (esriApiKeyConfigured) stringResource(R.string.settings_esri_key_saved)
-                            else stringResource(R.string.settings_esri_key_missing),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant
-                        )
-                        OutlinedTextField(
-                            value = esriApiKeyInput,
-                            onValueChange = onEsriApiKeyInput,
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Esri API key") },
-                            placeholder = { Text(stringResource(R.string.settings_esri_key_placeholder)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Text(esriApiKeyMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = onSaveEsriApiKey,
-                                enabled = esriApiKeyInput.isNotBlank(),
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceContainerLow
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.settings_search_map_source),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val mapSources = listOf(
+                        MapSourceMode.ONLINE,
+                        MapSourceMode.SATELLITE,
+                        MapSourceMode.HYBRID
+                    )
+                    mapSources.forEach { source ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onMapSource(source) }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    when (source) {
+                                        MapSourceMode.ONLINE -> "OpenFreeMap"
+                                        MapSourceMode.SATELLITE -> stringResource(R.string.map_source_satellite)
+                                        MapSourceMode.HYBRID -> stringResource(R.string.map_source_hybrid)
+                                        MapSourceMode.OFFLINE -> source.title
+                                    },
+                                    fontWeight = FontWeight.Medium
+                                )
+                                if (source == MapSourceMode.ONLINE) {
+                                    Text(
+                                        stringResource(R.string.settings_map_summary),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            RadioButton(selected = mapSource == source, onClick = { onMapSource(source) })
+                        }
+                    }
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Text(
+                        stringResource(R.string.settings_search_map_theme),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    MapThemeMode.values().forEach { theme ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onMapThemeMode(theme) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                when (theme) {
+                                    MapThemeMode.SYSTEM -> stringResource(R.string.settings_map_system)
+                                    MapThemeMode.LIGHT -> stringResource(R.string.settings_map_light)
+                                    MapThemeMode.DARK -> stringResource(R.string.settings_map_dark)
+                                },
                                 modifier = Modifier.weight(1f)
-                            ) { Text(if (esriApiKeyConfigured) stringResource(R.string.settings_esri_replace_key) else stringResource(R.string.settings_save_key)) }
-                            if (esriApiKeyConfigured) {
-                                OutlinedButton(onClick = onForgetEsriApiKey) { Text(stringResource(R.string.common_delete)) }
+                            )
+                            RadioButton(selected = mapThemeMode == theme, onClick = { onMapThemeMode(theme) })
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = mapSource == MapSourceMode.SATELLITE || mapSource == MapSourceMode.HYBRID,
+                        enter = fadeIn(tween(220)) + expandVertically(tween(220)),
+                        exit = fadeOut(tween(140)) + shrinkVertically(tween(140))
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            HorizontalDivider(color = colors.outlineVariant)
+                            Text(
+                                stringResource(R.string.settings_search_esri_key),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                if (esriApiKeyConfigured) stringResource(R.string.settings_esri_key_saved)
+                                else stringResource(R.string.settings_esri_key_missing),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = esriApiKeyInput,
+                                onValueChange = onEsriApiKeyInput,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Esri API key") },
+                                placeholder = { Text(stringResource(R.string.settings_esri_key_placeholder)) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            Text(esriApiKeyMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = onSaveEsriApiKey,
+                                    enabled = esriApiKeyInput.isNotBlank(),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (esriApiKeyConfigured) stringResource(R.string.settings_esri_replace_key) else stringResource(R.string.settings_save_key))
+                                }
+                                if (esriApiKeyConfigured) {
+                                    OutlinedButton(onClick = onForgetEsriApiKey) {
+                                        Text(stringResource(R.string.common_delete))
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        
         }
 
         if (selectedSettingsCategory == null) {
