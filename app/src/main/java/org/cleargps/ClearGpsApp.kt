@@ -6424,27 +6424,70 @@ private fun DatabaseScreen(
             .padding(horizontal = ClearGpsUiTokens.ScreenHorizontalPadding, vertical = ClearGpsUiTokens.ScreenVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("База данных", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomEnd = 18.dp, bottomStart = 18.dp),
+                color = colors.primaryContainer
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.size(54.dp),
+                        shape = RoundedCornerShape(19.dp),
+                        color = colors.secondaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Storage, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("$pointCount точек", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+                        Text("$observationCount наблюдений", style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.78f))
+                    }
+                    Icon(Icons.Outlined.ArrowForward, null, tint = colors.onPrimaryContainer)
+                }
+            }
+        }
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             DatabaseDataSource.values().forEach { source ->
                 val selected = dataSource == source
-                AssistChip(
-                    onClick = { onDataSource(source) },
-                    label = { Text(source.title) },
-                    leadingIcon = {
+                Surface(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { onDataSource(source) },
+                    shape = RoundedCornerShape(22.dp),
+                    color = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh,
+                    border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 13.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
                         Icon(
-                            if (source == DatabaseDataSource.LOCAL) Icons.Outlined.Storage
-                            else Icons.Outlined.SignalCellularAlt,
-                            contentDescription = null
+                            if (source == DatabaseDataSource.LOCAL) Icons.Outlined.Storage else Icons.Outlined.SignalCellularAlt,
+                            contentDescription = null,
+                            tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                            modifier = Modifier.size(23.dp)
                         )
-                    },
-                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                        containerColor = if (selected) colors.secondaryContainer else colors.surfaceVariant,
-                        labelColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    )
-                )
+                        Text(
+                            source.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (selected) Icon(Icons.Outlined.CheckCircle, null, tint = colors.onSecondaryContainer, modifier = Modifier.size(17.dp))
+                        else Spacer(Modifier.size(17.dp))
+                    }
+                }
             }
         }
         Surface(
@@ -6517,50 +6560,43 @@ private fun DatabaseScreen(
             }
         }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
-                    onClick = { onView(PointsView.POINTS) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.database_tab_points), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Outlined.Storage, null) },
-                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                        containerColor = if (selectedView == PointsView.POINTS) colors.secondaryContainer else colors.surfaceVariant,
-                        labelColor = if (selectedView == PointsView.POINTS) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    )
-                )
-                AssistChip(
-                    onClick = { onView(PointsView.HISTORY) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.database_tab_history), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Outlined.History, null) },
-                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                        containerColor = if (selectedView == PointsView.HISTORY) colors.secondaryContainer else colors.surfaceVariant,
-                        labelColor = if (selectedView == PointsView.HISTORY) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    )
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
-                    onClick = { onView(PointsView.SOURCES) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.database_tab_sources), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Outlined.Storage, null) },
-                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                        containerColor = if (selectedView == PointsView.SOURCES) colors.secondaryContainer else colors.surfaceVariant,
-                        labelColor = if (selectedView == PointsView.SOURCES) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    )
-                )
-                AssistChip(
-                    onClick = { onView(PointsView.REFINEMENT) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.database_tab_refinement), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
-                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                        containerColor = if (selectedView == PointsView.REFINEMENT) colors.secondaryContainer else colors.surfaceVariant,
-                        labelColor = if (selectedView == PointsView.REFINEMENT) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    )
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple(PointsView.POINTS, R.string.database_tab_points, Icons.Outlined.Storage),
+                Triple(PointsView.HISTORY, R.string.database_tab_history, Icons.Outlined.History),
+                Triple(PointsView.SOURCES, R.string.database_tab_sources, Icons.Outlined.SignalCellularAlt),
+                Triple(PointsView.REFINEMENT, R.string.database_tab_refinement, Icons.Outlined.Refresh)
+            ).chunked(2).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowItems.forEach { (view, titleRes, icon) ->
+                        val selected = selectedView == view
+                        Surface(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onView(view) },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) colors.tertiaryContainer else colors.surfaceContainer,
+                            border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(icon, null, tint = if (selected) colors.onTertiaryContainer else colors.onSurfaceVariant)
+                                Text(
+                                    stringResource(titleRes),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (selected) Icon(Icons.Outlined.CheckCircle, null, tint = colors.onTertiaryContainer, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
         if (selectedView == PointsView.POINTS) {
