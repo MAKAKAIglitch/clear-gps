@@ -151,94 +151,6 @@ internal fun RadioRefinementScreen(
 
         }
 
-        RefinementProviderCard(
-            title = stringResource(R.string.refinement_opencellid_title),
-            subtitle = stringResource(R.string.refinement_opencellid_subtitle),
-            icon = { Icon(Icons.Outlined.SignalCellularAlt, null, tint = colors.primary) }
-        ) {
-            RefinementSwitchRow(
-                title = stringResource(R.string.refinement_opencellid_network),
-                checked = openCellIdEnabled,
-                enabled = !isRunning,
-                onCheckedChange = onOpenCellIdEnabled
-            )
-            RefinementSwitchRow(
-                title = stringResource(R.string.refinement_opencellid_auto),
-                checked = openCellIdAutoEnabled,
-                enabled = !isRunning,
-                onCheckedChange = onOpenCellIdAutoEnabled
-            )
-            Text(
-                stringResource(R.string.refinement_opencellid_auto_detail),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
-            Text(
-                if (openCellIdKeyConfigured) stringResource(R.string.refinement_key_saved)
-                else stringResource(R.string.refinement_key_required),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (openCellIdKeyConfigured) colors.primary else colors.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = openCellIdKeyInput,
-                onValueChange = onOpenCellIdKeyInput,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.refinement_key_label)) },
-                visualTransformation = PasswordVisualTransformation()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
-                    onClick = onSaveOpenCellIdKey,
-                    enabled = openCellIdKeyInput.isNotBlank() && !isRunning,
-                    modifier = Modifier.weight(1f)
-                ) { Text(stringResource(R.string.refinement_save_key)) }
-                if (openCellIdKeyConfigured) {
-                    OutlinedButton(onClick = onForgetOpenCellIdKey, enabled = !isRunning) {
-                        Icon(Icons.Outlined.DeleteOutline, null)
-                        Text(stringResource(R.string.refinement_delete_key))
-                    }
-                }
-            }
-            FilledTonalButton(
-                onClick = onStartOpenCellId,
-                enabled = !isRunning && openCellIdEnabled && openCellIdKeyConfigured &&
-                    openCellIdRequestsUsedToday < OpenCellIdLocalDbAutoLookupBudget.MAX_REQUESTS_PER_UTC_DAY,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Outlined.Refresh, null)
-                Text(
-                    if (runningProvider == "opencellid") stringResource(R.string.refinement_opencellid_running) else stringResource(R.string.refinement_opencellid_start),
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-            Text(
-                stringResource(R.string.refinement_opencellid_quota),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
-            )
-            Text(
-                stringResource(R.string.refinement_opencellid_used_today, openCellIdRequestsUsedToday),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            RefinementSlider(
-                label = stringResource(R.string.refinement_interval_label),
-                value = openCellIdIntervalMinutes,
-                valueLabel = stringResource(R.string.refinement_interval_value, openCellIdIntervalMinutes),
-                onValueChange = onOpenCellIdInterval
-            )
-            RefinementSlider(
-                label = stringResource(R.string.refinement_max_requests_label),
-                value = openCellIdMaxRequests,
-                valueLabel = stringResource(R.string.refinement_max_requests_value, openCellIdMaxRequests, RadioRefinementSettings.MAX_REQUESTS_PER_RUN),
-                range = 1f..RadioRefinementSettings.MAX_REQUESTS_PER_RUN.toFloat(),
-                steps = RadioRefinementSettings.MAX_REQUESTS_PER_RUN - 2,
-                onValueChange = onOpenCellIdMaxRequests
-            )
-
-        }
-
         if (isRunning) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -251,7 +163,7 @@ internal fun RadioRefinementScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        stringResource(R.string.refinement_running_provider, if (runningProvider == "beacondb") "BeaconDB" else "OpenCellID"),
+                        stringResource(R.string.refinement_running_provider, "BeaconDB"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSecondaryContainer,
                         fontWeight = FontWeight.SemiBold
