@@ -16,7 +16,7 @@
 - **Автоматическое переключение.** В режиме Auto приложение использует радио-оценку, когда надёжный GPS-фикс недоступен.
 - **Контроль GPS/GNSS.** Спутники, качество сигналов и экспериментальная оценка аномалий GNSS.
 - **Собственная база и карта.** Запись радионаблюдений, координатных точек, история и пользовательские зоны.
-- **Дополнительные источники.** Необязательные оценки BeaconDB и OpenCellID, а также поддержка IMU и OBD-II.
+- **Дополнительные источники.** Необязательные оценки BeaconDB для Wi-Fi, BLE и поддерживаемых сотовых ячеек, а также поддержка IMU и OBD-II.
 
 ## Как работает позиционирование
 
@@ -66,7 +66,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
 **Clear GPS is an experimental Android app for locating a device without GPS using Wi-Fi, cellular and Bluetooth LE signals, and for making positioning more resilient when GPS is weak or unavailable.**
 
-It supports radio-based positioning from a local database, automatic fallback from unreliable GNSS, GNSS diagnostics, a map and radio survey tools. Optional BeaconDB and OpenCellID lookups can provide additional estimates.
+It supports radio-based positioning from a local database, automatic fallback from unreliable GNSS, GNSS diagnostics, a map and radio survey tools. Optional BeaconDB lookups can provide additional Wi-Fi, BLE and supported cellular estimates.
 
 In Radio-only mode, the app does not request Android's GPS location provider. To share a calculated position with other apps, Clear GPS uses Android mock-location output. Android marks these locations as mock, and some apps may ignore them.
 
