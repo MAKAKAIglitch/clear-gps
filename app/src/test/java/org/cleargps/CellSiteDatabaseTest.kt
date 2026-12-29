@@ -115,6 +115,24 @@ class CellSiteDatabaseTest {
     }
 
     @Test
+    fun emptyRecalculationPreservesPreviouslyStoredLocalCellSites() {
+        val existing = group(listOf(identity(cellId = 987654L)))
+        database.saveCellSiteGroups(listOf(existing), calculatedAtMillis = 1_700_000_000_000L)
+        val before = database.listCellSites().single()
+
+        val result = RadioRepository(database).calculateAndSaveCachedOpenCellIdCellSites(
+            nowMillis = 1_700_000_001_000L
+        )
+
+        assertTrue(result.groups.isEmpty())
+        val after = database.listCellSites().single()
+        assertEquals(before.id, after.id)
+        assertEquals(before.stableKey, after.stableKey)
+        assertEquals(before.latitude, after.latitude, 0.0)
+        assertEquals(before.longitude, after.longitude, 0.0)
+    }
+
+    @Test
     fun savesMembersAndUpsertsSameStableGroupWithoutChangingDatabaseId() {
         val lte = identity(cellId = 987654L)
         val nr = identity(CellTechnology.NR, "01", 998877L)
