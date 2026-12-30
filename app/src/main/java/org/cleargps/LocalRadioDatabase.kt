@@ -2047,7 +2047,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     private fun reclassifyRadioObservationQuality(db: SQLiteDatabase, type: String, identifier: String) {
         val samples = ArrayList<RadioObservationQualitySample>()
-        db.rawQuery("SELECT id, observed_at, latitude, longitude, accuracy FROM radio_observations WHERE radio_type = ? AND identifier = ?", arrayOf(type, identifier)).use { c ->
+        db.rawQuery("SELECT id, observed_at, latitude, longitude, accuracy FROM radio_observations WHERE radio_type = ? AND identifier = ? ORDER BY observed_at, id", arrayOf(type, identifier)).use { c ->
             while (c.moveToNext()) samples += RadioObservationQualitySample(c.getLong(0), c.getLong(1),
                 if (c.isNull(2)) null else c.getDouble(2), if (c.isNull(3)) null else c.getDouble(3),
                 if (c.isNull(4)) null else c.getDouble(4))
@@ -2057,6 +2057,68 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 put("quality_status", q.status.token); put("quality_reason", q.reason)
             }, "id = ?", arrayOf(q.observationId.toString()))
         }
+    }
+
+    /**
+     * Reclassification is useful only when a new sample can change spatial/day corroboration.
+     * Repeated scans in the same cluster inherit the previous classification instead.
+     */
+    private fun shouldReclassifyRadioObservationQuality(
+        db: SQLiteDatabase, type: String, identifier: String, observedAt: Long,
+        latitude: Double?, longitude: Double?
+    ): Boolean {
+        if (latitude == null || longitude == null) return false
+        var previousAt = 0L
+        var previousLat: Double? = null
+        var previousLon: Double? = null
+        db.rawQuery(
+            "SELECT observed_at, latitude, longitude FROM radio_observations " +
+                "WHERE radio_type = ? AND identifier = ? ORDER BY observed_at DESC, id DESC LIMIT 1",
+            arrayOf(type, identifier)
+        ).use { c ->
+            if (!c.moveToFirst()) return true
+            previousAt = c.getLong(0)
+            previousLat = if (c.isNull(1)) null else c.getDouble(1)
+            previousLon = if (c.isNull(2)) null else c.getDouble(2)
+        }
+        if (previousLat == null || previousLon == null) return true
+        if (Math.floorDiv(previousAt, 86_400_000L) != Math.floorDiv(observedAt, 86_400_000L)) return true
+        val radius = if (type.equals("cell", true)) 2_000.0 else 500.0
+        val lat1 = Math.toRadians(previousLat!!)
+        val lat2 = Math.toRadians(latitude)
+        val dLat = lat2 - lat1
+        val dLon = Math.toRadians(longitude - previousLon!!)
+        val h = kotlin.math.sin(dLat / 2).let { it * it } +
+            kotlin.math.cos(lat1) * kotlin.math.cos(lat2) *
+            kotlin.math.sin(dLon / 2).let { it * it }
+        val distance = 6_371_000.0 * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(h), kotlin.math.sqrt(1.0 - h))
+        return distance > radius * 0.5
+    }
+
+    private fun inheritRadioObservationQuality(
+        db: SQLiteDatabase, type: String, identifier: String, observationId: Long,
+        latitude: Double?, longitude: Double?
+    ) {
+        val values = if (latitude == null || longitude == null) {
+            ContentValues().apply {
+                put("quality_status", RadioObservationQualityStatus.UNLOCATED.token)
+                put("quality_reason", "Нет координат наблюдения")
+            }
+        } else {
+            val previous = db.rawQuery(
+                "SELECT quality_status, quality_reason FROM radio_observations " +
+                    "WHERE radio_type = ? AND identifier = ? AND id != ? " +
+                    "ORDER BY observed_at DESC, id DESC LIMIT 1",
+                arrayOf(type, identifier, observationId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) c.getString(0).orEmpty() to c.getString(1).orEmpty() else null
+            }
+            ContentValues().apply {
+                put("quality_status", previous?.first ?: RadioObservationQualityStatus.SUSPECT.token)
+                put("quality_reason", previous?.second ?: "Ожидается подтверждение пространственного кластера")
+            }
+        }
+        db.update("radio_observations", values, "id = ?", arrayOf(observationId.toString()))
     }
 
     fun recordScan(
@@ -2091,12 +2153,14 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val signalGroups = filteredSignals.groupBy { it.type + "|" + it.identifier }
         // One point update per radio identity, but keep one observation for each frequency.
         val unique = signalGroups.values.mapNotNull { group -> group.maxByOrNull { it.rssi } }
+        // Resolve all known points in bounded SQL batches, not one query per radio signal.
+        val pointMatches = loadCurrentPointMatches(db, unique)
         var recorded = 0
         db.beginTransaction()
         try {
             if (shouldRecord && allowRadioWrite) {
                 unique.forEach { signal ->
-                    val old = findPoint(db, signal.type, signal.identifier)
+                    val old = pointMatches[radioPointLookupKey(signal.type, signal.identifier)]?.point
                     val values = ContentValues().apply {
                         put("last_rssi", signal.rssi)
                         put("peak_rssi", maxOf(old?.peakRssi ?: -120, signal.rssi))
@@ -2162,20 +2226,31 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                                 put("accuracy", reference.accuracyMeters)
                             }
                         }
+                        val shouldReclassify = shouldReclassifyRadioObservationQuality(
+                            db, observedSignal.type, observedSignal.identifier, now,
+                            if (reference != null && validReference(reference)) reference.latitude else null,
+                            if (reference != null && validReference(reference)) reference.longitude else null
+                        )
                         val observationId = db.insert("radio_observations", null, obs)
-                        if (observationId > 0L && observedSignal.type == "cell") {
-                            observedSignal.cellMetadata?.let {
-                                saveCellObservationDetails(db, observationId, it)
+                        if (observationId > 0L) {
+                            if (observedSignal.type == "cell") {
+                                observedSignal.cellMetadata?.let {
+                                    saveCellObservationDetails(db, observationId, it)
+                                }
+                            }
+                            if (shouldReclassify) {
+                                reclassifyRadioObservationQuality(db, observedSignal.type, observedSignal.identifier)
+                            } else {
+                                inheritRadioObservationQuality(
+                                    db, observedSignal.type, observedSignal.identifier, observationId,
+                                    if (reference != null && validReference(reference)) reference.latitude else null,
+                                    if (reference != null && validReference(reference)) reference.longitude else null
+                                )
                             }
                         }
                         recorded++
                     }
-                    reclassifyRadioObservationQuality(db, signal.type, signal.identifier)
                 }
-                // Keep only recent detail rows at the user's configured cap. Summary points and
-                // coordinates remain intact after their detailed observation history is trimmed.
-                pruneObservations(db, observationRetentionLimit())
-                prunePassiveObservations(db)
             }
 
             val history = ContentValues().apply {
@@ -2186,8 +2261,13 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                     put("latitude", estimate.latitude); put("longitude", estimate.longitude); put("accuracy", estimate.accuracyMeters)
                 }
             }
-            db.insert("scan_history", null, history)
-            db.execSQL("DELETE FROM scan_history WHERE id NOT IN (SELECT id FROM scan_history ORDER BY scanned_at DESC LIMIT 500)")
+            val scanHistoryId = db.insert("scan_history", null, history)
+            // Retention maintenance is amortized: at most 19 scans can pass before cleanup.
+            if (scanHistoryId > 0L && scanHistoryId % RADIO_HISTORY_MAINTENANCE_INTERVAL == 0L) {
+                pruneObservations(db, observationRetentionLimit())
+                prunePassiveObservations(db)
+                db.execSQL("DELETE FROM scan_history WHERE id NOT IN (SELECT id FROM scan_history ORDER BY scanned_at DESC LIMIT 500)")
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -8189,12 +8269,13 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
 
         // The composite UNIQUE index handles normal identifiers. Only unresolved MACs need fallback.
-        readMatches(requests, includeCompactMac = false)
+        // Stay below SQLite's bind-parameter limit even on unusually dense radio scans.
+        requests.chunked(450).forEach { readMatches(it, includeCompactMac = false) }
         val missingLegacyMacs = requests.filter {
             it.compactMac != null && it.key !in result
         }
         if (missingLegacyMacs.isNotEmpty()) {
-            readMatches(missingLegacyMacs, includeCompactMac = true)
+            missingLegacyMacs.chunked(300).forEach { readMatches(it, includeCompactMac = true) }
         }
         return result
     }
@@ -8306,6 +8387,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     )
 
     companion object {
+        private const val RADIO_HISTORY_MAINTENANCE_INTERVAL = 20L
         private const val DB_NAME = "clear_gps_radio.sqlite"
         private const val DB_VERSION = 26
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
