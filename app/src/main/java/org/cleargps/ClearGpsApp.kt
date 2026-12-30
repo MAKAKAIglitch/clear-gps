@@ -6638,7 +6638,7 @@ private fun DatabaseScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    RadioDatabaseRetentionPolicy.LIMIT_OPTIONS.forEach { limit ->
+                    RadioDatabaseRetentionPolicy.MODE_OPTIONS.forEach { limit ->
                         val selected = observationRetentionLimit == limit
                         AssistChip(
                             onClick = { onObservationRetentionLimit(limit) },

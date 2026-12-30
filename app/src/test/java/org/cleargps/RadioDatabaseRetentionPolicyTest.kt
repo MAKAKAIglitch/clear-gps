@@ -9,7 +9,7 @@ class RadioDatabaseRetentionPolicyTest {
     @Test fun defaultModeUsesFourHundredFiftyThousandRecords() {
         assertEquals(450_000, RadioDatabaseRetentionPolicy.DEFAULT_LIMIT)
         assertEquals(450_000, RadioDatabaseRetentionPolicy.normalizeLimit(450_000))
-        assertEquals(450_000, RadioDatabaseRetentionPolicy.normalizeLimit(20_000))
+        assertEquals(20_000, RadioDatabaseRetentionPolicy.normalizeLimit(20_000))
         assertEquals(450_000, RadioDatabaseRetentionPolicy.normalizeLimit(-2))
         assertFalse(RadioDatabaseRetentionPolicy.isUnlimited(450_000))
     }
@@ -20,6 +20,7 @@ class RadioDatabaseRetentionPolicyTest {
         assertTrue(RadioDatabaseRetentionPolicy.isUnlimited(-1))
         assertEquals(0, RadioDatabaseRetentionPolicy.recordsToDelete(900_000, -1))
         assertEquals(450_000, RadioDatabaseRetentionPolicy.recordsToDelete(900_000, 450_000))
+        assertEquals(15_000, RadioDatabaseRetentionPolicy.recordsToDelete(35_000, 20_000))
     }
 
     @Test fun defaultModePrunesOnlyRowsAboveTheCap() {
@@ -31,6 +32,7 @@ class RadioDatabaseRetentionPolicyTest {
 
     @Test fun modesHaveReadableLabels() {
         assertEquals("450 тыс.", RadioDatabaseRetentionPolicy.label(450_000))
+        assertEquals("20 тыс.", RadioDatabaseRetentionPolicy.label(20_000))
         assertEquals("Без лимита", RadioDatabaseRetentionPolicy.label(-1))
     }
 }
