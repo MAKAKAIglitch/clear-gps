@@ -519,15 +519,6 @@ fun ClearGpsApp(
     var observationCount by remember { mutableStateOf(database.observationCount()) }
     var observationRetentionLimit by remember { mutableStateOf(database.observationRetentionLimit()) }
     var retentionLimitUpdating by remember { mutableStateOf(false) }
-    var databaseMemorySnapshot by remember {
-        mutableStateOf(RadioDatabaseMemoryController.sample(context.applicationContext))
-    }
-    LaunchedEffect(database) {
-        while (true) {
-            databaseMemorySnapshot = RadioDatabaseMemoryController.sample(context.applicationContext)
-            delay(3_000L)
-        }
-    }
     var searchQuery by remember { mutableStateOf("") }
     var pointTypeFilter by remember { mutableStateOf(RadioPointTypeFilter.ALL) }
     var selectedMapPoint by remember { mutableStateOf<RadioPointRecord?>(null) }
@@ -3683,7 +3674,6 @@ fun ClearGpsApp(
                                     },
                                     observationRetentionLimit = observationRetentionLimit,
                                     retentionLimitUpdating = retentionLimitUpdating,
-                                    memorySnapshot = databaseMemorySnapshot,
                                     onObservationRetentionLimit = { requestedLimit ->
                                         if (!retentionLimitUpdating && requestedLimit != observationRetentionLimit) {
                                             retentionLimitUpdating = true
@@ -6436,7 +6426,6 @@ private fun DatabaseScreen(
     points: List<RadioPointRecord>, history: List<RadioScanHistoryItem>, pointCount: Int, observationCount: Int,
     mapPointLoadedCount: Int, geolocatedPointCount: Int,
     observationRetentionLimit: Int, retentionLimitUpdating: Boolean, onObservationRetentionLimit: (Int) -> Unit,
-    memorySnapshot: RadioDatabaseMemoryController.Snapshot,
     searchQuery: String, onSearch: (String) -> Unit,
     sources: List<RadioSourceRecord>,
     sourceDaysBySource: Map<Long, List<RadioSourceDayRecord>>,
@@ -6619,21 +6608,7 @@ private fun DatabaseScreen(
                     else observationCount.toString() + " / 450 000 наблюдений",
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
-                Text(
-                    "RAM: свободно " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.availableDeviceBytes) +
-                        " · Clear GPS: " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.appHeapUsedBytes) +
-                        " / " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.appHeapMaxBytes),
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
-                )
-                Text(
-                    "Бюджет БД: до " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.effectiveWorkBudgetBytes) +
-                        " · пакет " + memorySnapshot.recommendedBatchSize + " · " + when (memorySnapshot.pressure) {
-                            RadioDatabaseMemoryController.Pressure.NORMAL -> "нормальная нагрузка"
-                            RadioDatabaseMemoryController.Pressure.ELEVATED -> "повышенная нагрузка"
-                            RadioDatabaseMemoryController.Pressure.CRITICAL -> "критическая нагрузка"
-                        },
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
-                )
+                RadioDatabaseMemoryStatus()
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
