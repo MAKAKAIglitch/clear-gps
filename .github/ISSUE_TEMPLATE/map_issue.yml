@@ -1,0 +1,67 @@
+name: Map issue
+description: Report missing map tiles, rendering problems, or incorrect map markers.
+title: "[Map]: "
+labels: ["map"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use this form for map display, tile loading, layers, and marker problems."
+  - type: input
+    id: app_version
+    attributes:
+      label: Clear GPS version
+      placeholder: "0.4.0-beta"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: "Google Pixel 8"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: map_source
+    attributes:
+      label: Map source
+      options:
+        - OpenFreeMap
+        - Esri Satellite
+        - Esri Hybrid
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: Problem
+      options:
+        - Map is blank or does not appear
+        - Map tiles do not load
+        - Map flashes or flickers
+        - Markers are missing or incorrect
+        - Map layer or theme does not switch correctly
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      placeholder: "Describe what you see and when it happens."
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or logs
+      description: "Attach screenshots or relevant redacted logs, if available."
+    validations:
+      required: false

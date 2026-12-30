@@ -1,0 +1,78 @@
+name: Positioning issue
+description: Report inaccurate coordinates, location jumps, or unstable positioning.
+title: "[Positioning]: "
+labels: ["positioning"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use this form for location accuracy and positioning algorithm problems."
+  - type: input
+    id: app_version
+    attributes:
+      label: Clear GPS version
+      placeholder: "0.4.0-beta"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: "Device manufacturer and model."
+      placeholder: "Samsung Galaxy S24"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: movement
+    attributes:
+      label: What was the device doing?
+      options:
+        - Stationary
+        - Walking
+        - In a vehicle
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What went wrong?
+      options:
+        - Coordinates jump while stationary
+        - Position is consistently inaccurate
+        - Position updates too slowly
+        - Position is unstable or keeps changing
+        - Position is unavailable
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: "Describe the observed behavior and, if known, the approximate size of the error. Do not include exact personal coordinates."
+      placeholder: "The estimated position..."
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Available positioning sources
+      description: "If known, mention whether GPS, Wi-Fi, Bluetooth, cellular, or inertial positioning was active."
+      placeholder: "GPS and Wi-Fi were available..."
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic report or logs
+      description: "Attach a relevant diagnostic report or redacted log excerpt, if available."
+      placeholder: "Paste relevant diagnostic information here."
+    validations:
+      required: false

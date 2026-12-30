@@ -1,0 +1,65 @@
+name: Bug report
+description: Report a crash, incorrect behavior, or another problem.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Describe one problem per issue. Include only information relevant to reproducing it."
+  - type: input
+    id: app_version
+    attributes:
+      label: Clear GPS version
+      description: "For example: 0.4.0-beta"
+      placeholder: "0.4.0-beta"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: "Device manufacturer and model."
+      placeholder: "Google Pixel 8"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 15"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: "Describe the problem clearly."
+      placeholder: "The app..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: "List the steps that trigger the problem."
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: "What did you expect to happen?"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: "Add relevant logs or screenshots if available."
+      placeholder: "Paste relevant, redacted logs here."
+    validations:
+      required: false

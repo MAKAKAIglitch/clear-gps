@@ -1,0 +1,67 @@
+name: Compatibility issue
+description: Report a problem specific to a device or Android version.
+title: "[Compatibility]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use this form when a feature behaves differently or fails on a particular device or Android version."
+  - type: input
+    id: app_version
+    attributes:
+      label: Clear GPS version
+      placeholder: "0.4.0-beta"
+    validations:
+      required: true
+  - type: input
+    id: manufacturer
+    attributes:
+      label: Device manufacturer
+      placeholder: "Samsung"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Device model
+      placeholder: "Galaxy S24"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 15"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build number (if known)
+      placeholder: "Build number"
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: What is not working?
+      placeholder: "Describe the compatibility problem."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. Observe...
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: "Add relevant, redacted logs or screenshots if available."
+    validations:
+      required: false
