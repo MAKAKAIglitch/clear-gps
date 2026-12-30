@@ -208,7 +208,7 @@ internal object NetworkGate {
                     val reason = when {
                         !online -> "offline_mode"
                         request.method != "GET" -> "method"
-                        request.url.host != MAP_HOST -> "host"
+                        !isMapProviderHost(request.url.host) -> "host"
                         else -> "path"
                     }
                     logMapEvent(
