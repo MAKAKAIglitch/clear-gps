@@ -703,4 +703,77 @@ internal fun RadioDatabaseExportDialog(
 internal fun AppContentSlot(content: @Composable () -> Unit) {
     content()
 }
+@Composable
+internal fun CrashReportDialog(
+    report: String,
+    onDismiss: () -> Unit,
+    onCopy: () -> Unit,
+    onOpenIssues: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Clear GPS завершилось с ошибкой") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "При предыдущем запуске приложение аварийно завершилось. Ниже сохранён фрагмент стека ошибки. Он хранится только на этом устройстве.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(report, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "Перед публикацией проверь скопированный текст. Сообщение исключения не записывается; узнаваемые радиоидентификаторы и точные координаты маскируются.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCopy) {
+                Icon(Icons.Outlined.ContentCopy, null)
+                Spacer(Modifier.width(5.dp))
+                Text("Скопировать отчёт")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onOpenIssues) { Text("GitHub Issues") }
+                TextButton(onClick = onDismiss) { Text("Позже") }
+            }
+        }
+    )
+}
+
+@Composable
+internal fun DiagnosticLogDialog(
+    logText: String,
+    onDismiss: () -> Unit,
+    onCopy: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Журнал диагностики Clear GPS") },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    logText.ifBlank { "Журнал пуст." },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCopy) {
+                Icon(Icons.Outlined.ContentCopy, null)
+                Spacer(Modifier.width(5.dp))
+                Text("Скопировать всё")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
+}
 
