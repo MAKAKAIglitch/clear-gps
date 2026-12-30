@@ -1154,9 +1154,12 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 latitude REAL, longitude REAL, accuracy REAL,
                 rssi INTEGER NOT NULL, frequency INTEGER NOT NULL,
                 observed_at INTEGER NOT NULL, position_source TEXT NOT NULL,
-                source_id INTEGER NOT NULL REFERENCES radio_sources(id) ON DELETE CASCADE
+                source_id INTEGER NOT NULL REFERENCES radio_sources(id) ON DELETE CASCADE,
+                quality_status TEXT NOT NULL DEFAULT 'trusted',
+                quality_reason TEXT NOT NULL DEFAULT ''
             )
         """.trimIndent())
+        db.execSQL("CREATE INDEX radio_obs_quality ON radio_observations(quality_status, radio_type, identifier)")
         db.execSQL("CREATE INDEX radio_obs_time ON radio_observations(observed_at DESC)")
         db.execSQL("CREATE INDEX radio_obs_source_time ON radio_observations(source_id, observed_at DESC)")
         db.execSQL("CREATE INDEX radio_obs_radio_time ON radio_observations(radio_type, identifier, observed_at DESC)")
@@ -1573,6 +1576,11 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             db.execSQL("ALTER TABLE transmitter_ground_truth ADD COLUMN accuracy REAL NOT NULL DEFAULT 25.0")
         }
         if (oldVersion < 25) createRadioAccuracyCalibrationTable(db)
+        if (oldVersion < 26) {
+            db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_status TEXT NOT NULL DEFAULT 'trusted'")
+            db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_reason TEXT NOT NULL DEFAULT ''")
+            db.execSQL("CREATE INDEX IF NOT EXISTS radio_obs_quality ON radio_observations(quality_status, radio_type, identifier)")
+        }
     }
 
 
@@ -2007,6 +2015,20 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return RadioAccuracyCalibration.buildModel(provider, samples)
     }
 
+    private fun reclassifyRadioObservationQuality(db: SQLiteDatabase, type: String, identifier: String) {
+        val samples = ArrayList<RadioObservationQualitySample>()
+        db.rawQuery("SELECT id, observed_at, latitude, longitude, accuracy FROM radio_observations WHERE radio_type = ? AND identifier = ?", arrayOf(type, identifier)).use { c ->
+            while (c.moveToNext()) samples += RadioObservationQualitySample(c.getLong(0), c.getLong(1),
+                if (c.isNull(2)) null else c.getDouble(2), if (c.isNull(3)) null else c.getDouble(3),
+                if (c.isNull(4)) null else c.getDouble(4))
+        }
+        RadioObservationQualityPolicy.classify(type, samples).forEach { q ->
+            db.update("radio_observations", ContentValues().apply {
+                put("quality_status", q.status.token); put("quality_reason", q.reason)
+            }, "id = ?", arrayOf(q.observationId.toString()))
+        }
+    }
+
     fun recordScan(
         signals: List<RadioSignal>, reference: RadioReference?, estimate: RadioEstimate?,
         mode: String, wifiCount: Int, cellCount: Int, bleCount: Int, shouldRecord: Boolean,
@@ -2118,6 +2140,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                         }
                         recorded++
                     }
+                    reclassifyRadioObservationQuality(db, signal.type, signal.identifier)
                 }
                 // Keep only recent detail rows at the user's configured cap. Summary points and
                 // coordinates remain intact after their detailed observation history is trimmed.
@@ -2720,6 +2743,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                   AND o.observed_at >= ? AND o.observed_at <= ?
                   AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
                   AND o.position_source NOT IN (?, ?, ?)
+                  AND o.quality_status NOT IN ('suspect', 'outlier')
 
                 UNION ALL
 
@@ -2738,6 +2762,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                   AND o.observed_at >= ? AND o.observed_at <= ?
                   AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
                   AND o.position_source NOT IN (?, ?, ?)
+                  AND o.quality_status NOT IN ('suspect', 'outlier')
             )
             SELECT observed_at
             FROM candidates
@@ -2823,6 +2848,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
               AND o.observed_at IN ($placeholders)
               AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
               AND o.position_source NOT IN (?, ?, ?)
+              AND o.quality_status NOT IN ('suspect', 'outlier')
             ORDER BY observed_at DESC
             LIMIT 20000
         """.trimIndent()
@@ -8251,7 +8277,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     companion object {
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 25
+        private const val DB_VERSION = 26
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2
