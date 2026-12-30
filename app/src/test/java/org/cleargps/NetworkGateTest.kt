@@ -193,6 +193,8 @@ class NetworkGateTest {
     fun allowsEveryResourcePathUsedByTheLiveOpenFreeMapStyles() {
         val styleResources = listOf(
             "https://tiles.openfreemap.org/styles/liberty",
+            "https://tiles.openfreemap.org/planet",
+            "https://tiles.openfreemap.org/planet/20261122_124456_pt/1/1/1.pbf",
             "https://tiles.openfreemap.org/backup_planet",
             "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/1/1/1.pbf",
             "https://tiles.openfreemap.org/natural_earth/ne2sr/0/0/0.png",
@@ -214,13 +216,18 @@ class NetworkGateTest {
 
     @Test
     fun mapResourceAllowlistStillRejectsUnrelatedPaths() {
-        assertThrows(SecurityException::class.java) {
-            NetworkGate.validateRequest(
-                "https://tiles.openfreemap.org/private/data-export",
-                "GET",
-                NetworkGate.Operation.MAP_RESOURCE,
-                mapOnline = true
-            )
+        listOf(
+            "https://tiles.openfreemap.org/private/data-export",
+            "https://tiles.openfreemap.org/planetary/private"
+        ).forEach { url ->
+            assertThrows(SecurityException::class.java) {
+                NetworkGate.validateRequest(
+                    url,
+                    "GET",
+                    NetworkGate.Operation.MAP_RESOURCE,
+                    mapOnline = true
+                )
+            }
         }
     }
 

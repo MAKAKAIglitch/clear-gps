@@ -91,10 +91,11 @@ internal object NetworkGate {
 
             Operation.MAP_RESOURCE -> {
                 val path = uri.rawPath.orEmpty()
-                // OpenFreeMap's live Liberty/Dark styles use these resource paths:
-                // /backup_planet[/...], /natural_earth/..., /sprites/... and /fonts/...
-                // Keep the host and GET-only checks strict while allowing every style resource.
+                // OpenFreeMap's current vector styles load TileJSON and vector tiles from
+                // /planet[/...], alongside style, sprite, font and relief resources.
+                // Keep the host and GET-only checks strict while allowing only documented resource paths.
                 val approvedPath = path.startsWith("/styles/") ||
+                    path == "/planet" || path.startsWith("/planet/") ||
                     path == "/backup_planet" || path.startsWith("/backup_planet/") ||
                     path.startsWith("/natural_earth/") ||
                     path.startsWith("/sprites/") ||
