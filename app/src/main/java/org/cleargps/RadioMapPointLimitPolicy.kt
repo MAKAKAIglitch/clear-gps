@@ -50,6 +50,14 @@ internal object RadioMapPointLimitPolicy {
         return result.filterValues { it > 0 }
     }
 
+    /** Shrinks marker materialization under memory pressure while preserving the user's upper cap. */
+    fun adaptiveLimit(requestedLimit: Int, recommendedBatchSize: Int): Int {
+        val requested = requestedLimit.coerceIn(1, MAX_LIMIT)
+        val memoryCap = (recommendedBatchSize.coerceIn(128, 4_096) * 128)
+            .coerceIn(1_000, MAX_LIMIT)
+        return minOf(requested, memoryCap)
+    }
+
     fun normalizeLimit(requested: Int): Int =
         LIMIT_OPTIONS.firstOrNull { it == requested } ?: DEFAULT_LIMIT
 

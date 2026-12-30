@@ -6371,7 +6371,10 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
     /** Fetch geolocated points only; unlocated rows cannot consume the map marker limit. */
     fun listMapPoints(limit: Int = RadioMapPointLimitPolicy.DEFAULT_LIMIT): List<RadioPointRecord> {
-        val safeLimit = limit.coerceIn(1, RadioMapPointLimitPolicy.MAX_LIMIT)
+        val memorySnapshot = RadioDatabaseMemoryController.sample(appContext)
+        val safeLimit = RadioMapPointLimitPolicy.adaptiveLimit(
+            limit, memorySnapshot.recommendedBatchSize
+        )
         val db = readableDatabase
         val counts = LinkedHashMap<String, Int>()
         db.rawQuery(

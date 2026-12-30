@@ -5,6 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RadioMapPointLimitPolicyTest {
+    @Test fun adaptiveMapBudgetShrinksWithMemoryPressure() {
+        assertEquals(500_000, RadioMapPointLimitPolicy.adaptiveLimit(500_000, 4_096))
+        assertEquals(65_536, RadioMapPointLimitPolicy.adaptiveLimit(500_000, 512))
+        assertEquals(16_384, RadioMapPointLimitPolicy.adaptiveLimit(500_000, 128))
+        assertEquals(5_000, RadioMapPointLimitPolicy.adaptiveLimit(5_000, 128))
+    }
+
     @Test fun choicesAreIndependentAndReachFiveHundredThousand() {
         assertEquals(
             listOf(5_000, 10_000, 20_000, 50_000, 100_000, 250_000, 500_000),

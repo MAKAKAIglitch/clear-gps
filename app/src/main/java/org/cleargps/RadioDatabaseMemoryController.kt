@@ -34,9 +34,9 @@ internal object RadioDatabaseMemoryController {
             .coerceAtLeast(0L)
         val pressure = when {
             memory.lowMemory || available < 64L * 1024L * 1024L ||
-                heapHeadroom < 32L * 1024L * 1024L -> Pressure.CRITICAL
-            available < 192L * 1024L * 1024L ||
-                heapHeadroom < 96L * 1024L * 1024L -> Pressure.ELEVATED
+                heapHeadroom < 48L * 1024L * 1024L -> Pressure.CRITICAL
+            available < 384L * 1024L * 1024L ||
+                heapHeadroom < 256L * 1024L * 1024L -> Pressure.ELEVATED
             else -> Pressure.NORMAL
         }
         val batchSize = when (pressure) {
