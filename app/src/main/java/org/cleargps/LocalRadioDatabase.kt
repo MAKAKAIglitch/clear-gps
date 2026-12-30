@@ -816,14 +816,21 @@ internal fun lookupRadioFingerprintPosition(
         (2.0 * (a.accuracyMeters + b.accuracyMeters) + 50.0).coerceIn(100.0, 1_500.0)
 
     // Similar fingerprints can occur in multiple places (for example, apartment blocks
-    // or cloned SSIDs). Keep the best-ranked local cluster instead of suppressing the fix;
-    // enlarge its reported uncertainty to reflect the distance to competing candidates.
+    // or cloned SSIDs). A distant near-tie is not a valid point estimate; reject it and
+    // allow the caller to fall back to independently mapped radio anchors.
     val ambiguousCandidates = candidates.drop(1).filter { candidate ->
         candidate.score >= best.score * 0.88 &&
             radioDistanceMeters(best.latitude, best.longitude, candidate.latitude, candidate.longitude) >
                 clusterRadius(best, candidate)
     }
     val ambiguous = ambiguousCandidates.isNotEmpty()
+
+    // Two shared radios are too weak to distinguish repeated/nearby radio layouts.
+    // If similarly ranked fingerprints point to distant places, do not publish the
+    // top-ranked coordinate: let the caller try independently mapped radio anchors.
+    if (best.matchedSignals.size < 3 || ambiguous) {
+        return RadioFingerprintLookup(null, ambiguous = ambiguous)
+    }
 
     val selected = candidates.asSequence()
         .filter { it.score >= maxOf(0.12, best.score * 0.60) }
@@ -2449,17 +2456,20 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val fingerprintLookup = lookupRadioFingerprintPosition(current, usableHistory, now)
         val fingerprintScoringDurationMillis =
             ((System.nanoTime() - fingerprintScoringStartedAtNanos) / 1_000_000L).coerceAtLeast(0L)
+        if (fingerprintLookup.ambiguous) {
+            DiagnosticLogStore.log(
+                appContext, "RADIO_DB",
+                "Исторический fingerprint отклонён: похожие отпечатки соответствуют удалённым координатам; проверяем независимые координатные якоря",
+                "WARN"
+            )
+        }
         if (fingerprintLookup.estimate != null) {
             val estimate = fingerprintLookup.estimate
             DiagnosticLogStore.log(
                 appContext, "RADIO_DB",
-                if (fingerprintLookup.ambiguous) {
-                    "Исторические радиоснимки неоднозначны: выбран лучший кандидат; погрешность увеличена до ±${estimate.accuracyMeters.toInt()} м"
-                } else {
-                    "Найден исторический радиоснимок: совпадений=${estimate.matchedCount}, " +
-                        "погрешность≈${estimate.accuracyMeters.toInt()} м"
-                },
-                if (fingerprintLookup.ambiguous) "WARN" else "INFO"
+                "Найден исторический радиоснимок: совпадений=${estimate.matchedCount}, " +
+                    "погрешность≈${estimate.accuracyMeters.toInt()} м",
+                "INFO"
             )
             return PositionEstimateCalculation(
                 estimate = estimate,

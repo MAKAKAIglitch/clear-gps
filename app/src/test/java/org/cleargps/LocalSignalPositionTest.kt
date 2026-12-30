@@ -107,7 +107,7 @@ class LocalSignalPositionTest {
         assertTrue(abs(estimate.longitude - 40.0) < 0.001)
     }
 
-    @Test fun fingerprintSearchRefusesIdenticalFingerprintsAtDistantPlaces() {
+    @Test fun fingerprintSearchRejectsIdenticalFingerprintsAtDistantPlaces() {
         val now = 1_000_000L
         val current = listOf(
             RadioSignal("wifi", "same-a", -50),
@@ -123,14 +123,27 @@ class LocalSignalPositionTest {
         }
 
         val lookup = lookupRadioFingerprintPosition(current, history, now)
-        val estimate = requireNotNull(lookup.estimate)
         assertTrue(lookup.ambiguous)
-        // Ambiguity must widen uncertainty, not suppress the map/mock position completely.
-        assertTrue(estimate.accuracyMeters > 1_000.0)
-        assertTrue(
-            (abs(estimate.latitude - 55.0) < 0.002 && abs(estimate.longitude - 40.0) < 0.002) ||
-                (abs(estimate.latitude - 55.1) < 0.002 && abs(estimate.longitude - 40.1) < 0.002)
+        // Do not turn a distant near-tie into a point estimate: caller must use another source.
+        assertNull(lookup.estimate)
+    }
+
+    @Test fun fingerprintSearchRejectsCandidatesWithOnlyTwoMatchedRadios() {
+        val now = 1_000_000L
+        val current = listOf(
+            RadioSignal("wifi", "same-a", -50),
+            RadioSignal("wifi", "same-b", -60),
+            RadioSignal("wifi", "unmatched-c", -65),
+            RadioSignal("wifi", "unmatched-d", -70)
         )
+        val history = listOf(
+            RadioFingerprintSample("wifi", "same-a", 55.0, 40.0, 10.0, -50, now - 1_000, "android-location"),
+            RadioFingerprintSample("wifi", "same-b", 55.0, 40.0, 10.0, -60, now - 1_000, "android-location")
+        )
+
+        val lookup = lookupRadioFingerprintPosition(current, history, now)
+        assertFalse(lookup.ambiguous)
+        assertNull(lookup.estimate)
     }
 
     @Test fun fingerprintSearchIgnoresUnlocatedAndSelfEstimatedSamples() {

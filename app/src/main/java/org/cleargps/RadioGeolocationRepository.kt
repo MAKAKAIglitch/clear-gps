@@ -538,7 +538,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 "fusion=${fusionDurationMillis} мс, обработка после сбора сводки=${snapshotProcessingAgeMillis} мс; " +
                 "кандидаты=" + sourceEstimates.joinToString("; ") { source ->
                     "${source.source}[типы=${source.estimate.matchedRadioTypes.sorted().joinToString("+")}, " +
-                        "погрешность=${source.estimate.accuracyMeters.toInt()}м, доверие=${source.trustWeight}]"
+                        "погрешность=${source.estimate.accuracyMeters.toInt()}м, вес источника=${source.trustWeight}]"
                 }
         )
         val combinedEstimateBlocked = combinedEstimate?.let {
