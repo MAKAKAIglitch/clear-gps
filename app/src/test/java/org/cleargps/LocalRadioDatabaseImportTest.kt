@@ -61,6 +61,47 @@ bluetooth,aa:bb:cc:dd:ee:52,52.275,40.453,2026-01-02T03:05:05Z,neo-view,"{""macA
     }
 
     @Test
+    fun importsNeoViewCellRecordsWithStringMccAliasesAsDistinctTowers() {
+        val geoJson = """{
+          "type":"FeatureCollection",
+          "features":[
+            {
+              "type":"Feature",
+              "geometry":{"type":"Point","coordinates":[40.452,52.274]},
+              "properties":{
+                "kind":"cell","identifier":"LTE · 250-02 · TAC 36820 · CID 176395327",
+                "observed":"2026-01-02T03:04:05Z","radioType":"lte",
+                "mobileCountryCodeStr":"250","mobileNetworkCodeStr":"02",
+                "trackingAreaCode":36820,"cellId":176395327,"signalStrength":-91
+              }
+            },
+            {
+              "type":"Feature",
+              "geometry":{"type":"Point","coordinates":[40.463,52.285]},
+              "properties":{
+                "kind":"cell","identifier":"LTE · 250-02 · TAC 36820 · CID 176395328",
+                "observed":"2026-01-02T03:05:05Z","radioType":"lte",
+                "mccStr":"250","mncStr":"02","tac":36820,
+                "eci":176395328,"physicalCellId":73,"signalStrength":-87
+              }
+            }
+          ]
+        }"""
+
+        val result = database.importRadioCsv(ByteArrayInputStream(geoJson.toByteArray(Charsets.UTF_8)))
+
+        assertEquals("Neo View GeoJSON", result.format)
+        assertEquals(2, result.observationsImported)
+        assertEquals(2, result.uniqueRadios)
+        assertEquals(2, countRows("radio_points", "radio_type = ?", "cell"))
+        assertEquals(2, countRows("radio_observations", "radio_type = ?", "cell"))
+        assertEquals(1, countRows("radio_points", "radio_type = ? AND identifier = ?", "cell", "lte:25002:36820:176395327"))
+        assertEquals(1, countRows("radio_points", "radio_type = ? AND identifier = ?", "cell", "lte:25002:36820:176395328"))
+        assertEquals(52.274, sqlite.rawQuery("SELECT latitude FROM radio_points WHERE radio_type = 'cell' AND identifier = ?", arrayOf("lte:25002:36820:176395327")).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getDouble(0) }, 0.000001)
+        assertEquals(52.285, sqlite.rawQuery("SELECT latitude FROM radio_points WHERE radio_type = 'cell' AND identifier = ?", arrayOf("lte:25002:36820:176395328")).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getDouble(0) }, 0.000001)
+    }
+
+    @Test
     fun importsNeoViewAreaGeoJsonAsRadioObservations() {
         val geoJson = """{
           "type":"FeatureCollection",

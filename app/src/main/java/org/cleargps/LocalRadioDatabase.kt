@@ -7029,13 +7029,13 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             }
             else -> {
                 val cellId = properties.stringValue("cellId", "cid", "eci", "nci")
-                val radio = properties.stringValue("radioType", "networkType")
-                val mcc = properties.stringValue("mobileCountryCode", "mcc")
-                val mnc = properties.stringValue("mobileNetworkCode", "mnc")
-                val lac = properties.stringValue("locationAreaCode", "lac", "tac")
+                val radio = properties.stringValue("radioType", "networkType", "rat")
+                val mcc = properties.stringValue("mobileCountryCode", "mobileCountryCodeStr", "mcc", "mccStr")
+                val mnc = properties.stringValue("mobileNetworkCode", "mobileNetworkCodeStr", "mnc", "mncStr")
+                val lac = properties.stringValue("locationAreaCode", "trackingAreaCode", "lac", "tac")
                 if (cellId.isBlank() || radio.isBlank() || mcc.isBlank() || mnc.isBlank() || lac.isBlank()) return
                 listOf(timestamp, latitude, longitude, accuracy, cellId, radio, mcc, mnc, lac,
-                    properties.stringValue("primaryScramblingCode", "psc"), rssi,
+                    properties.stringValue("primaryScramblingCode", "psc", "physicalCellId", "pci", "bsic"), rssi,
                     properties.stringValue("asu"), properties.stringValue("arfcn"),
                     properties.stringValue("cellScanAge"))
             }
