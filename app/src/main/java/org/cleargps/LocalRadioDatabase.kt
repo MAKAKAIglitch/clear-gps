@@ -6377,6 +6377,31 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return deleted
     }
 
+    /** Deletes multiple radio points atomically and prunes empty Wi-Fi groups once. */
+    fun deletePoints(pointIds: Collection<Long>): Int {
+        val ids = pointIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            clearAllRadioDeletionUndo(db)
+            var deleted = 0
+            ids.chunked(900).forEach { chunk ->
+                val placeholders = chunk.joinToString(",") { "?" }
+                deleted += db.delete("radio_points", "id IN ($placeholders)", chunk.map(Long::toString).toTypedArray())
+            }
+            if (deleted > 0) db.execSQL(
+                "DELETE FROM wifi_network_groups WHERE id NOT IN (" +
+                    "SELECT DISTINCT group_id FROM wifi_network_group_members) OR id IN (" +
+                    "SELECT group_id FROM wifi_network_group_members GROUP BY group_id HAVING COUNT(*) < 2)"
+            )
+            db.setTransactionSuccessful()
+            return deleted
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun groupWifiPoints(pointIds: List<Long>): Long? {
         val ids = pointIds.filter { it > 0L }.distinct().take(64)
         if (ids.size < 2) return null

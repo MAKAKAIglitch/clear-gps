@@ -471,13 +471,18 @@ fun ClearGpsApp(
     var minimumPointSightings by remember {
         mutableStateOf(prefs.getInt(KEY_DATABASE_POINT_MIN_SIGHTINGS, 1).coerceIn(1, 100))
     }
+    val initialPendingPointDeletionIds = remember(prefs) {
+        (prefs.getString(RadioPointDeletionBatcher.PREF_KEY, "") ?: "")
+            .split(',').mapNotNull { it.toLongOrNull() }.filter { it > 0L }.toSet()
+    }
+    var pendingPointDeletionIds by remember { mutableStateOf(initialPendingPointDeletionIds) }
     var points by remember {
         mutableStateOf(
             radioRepository.loadLocalPoints(
                 limit = RADIO_POINT_LIST_LIMIT,
                 sort = RadioPointSort(pointSortField, pointSortDescending),
                 minimumSightings = minimumPointSightings
-            )
+            ).filterNot { it.id in initialPendingPointDeletionIds }
         )
     }
     var mapPoints by remember { mutableStateOf(emptyList<RadioPointRecord>()) }
@@ -749,7 +754,7 @@ fun ClearGpsApp(
             radioRepository.loadMapPoints(limit) to radioRepository.pointCounts().geolocated
         }
         if (limit == mapPointLimit) {
-            mapPoints = loaded.first
+            mapPoints = loaded.first.filterNot { it.id in pendingPointDeletionIds }
             geolocatedMapPointCount = loaded.second
             mapPointsRevision++
         }
@@ -785,7 +790,7 @@ fun ClearGpsApp(
                 limit = RADIO_POINT_LIST_LIMIT,
                 sort = sort,
                 minimumSightings = minimumPointSightings
-            )
+            ).filterNot { it.id in pendingPointDeletionIds }
         }
         refreshMapPointsInCurrentCoroutine(mapPointLimit)
         cellSiteRecords = withContext(Dispatchers.IO) { radioRepository.loadCellSites() }
@@ -804,6 +809,13 @@ fun ClearGpsApp(
 
     fun refreshLocalUi() {
         scope.launch { refreshLocalUiInCurrentCoroutine() }
+    }
+
+    val pointDeletionBatcher = remember(database) {
+        RadioPointDeletionBatcher(context.applicationContext, database, scope) { pendingIds, didFlush ->
+            pendingPointDeletionIds = pendingIds
+            if (didFlush) scope.launch { refreshLocalUiInCurrentCoroutine() }
+        }
     }
 
     suspend fun showRadioDeletionUndoSnackbar(message: String, undoToken: String?) {
@@ -3716,8 +3728,11 @@ fun ClearGpsApp(
                                         navigateToTab(AppTab.MAP)
                                         openRadioPointDetails(it.id)
                                     },
-                                    onDelete = {
-                                        database.deletePoint(it.id); refreshLocalUi()
+                                    onDelete = { point ->
+                                        pendingPointDeletionIds = pendingPointDeletionIds + point.id
+                                        points = points.filterNot { it.id == point.id }
+                                        mapPoints = mapPoints.filterNot { it.id == point.id }
+                                        pointDeletionBatcher.enqueue(point.id)
                                         Toast.makeText(context, "Точка удалена локально", Toast.LENGTH_SHORT).show()
                                     },
                                     onImport = { importLauncher.launch(arrayOf("*/*")) },
