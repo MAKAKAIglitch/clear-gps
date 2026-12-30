@@ -143,7 +143,10 @@ internal object SettingsZoneBackupCodec {
                 }
                 "Z" -> {
                     finishZone()
-                    require(fields.size == if (version >= 4) 7 else 6) { "Invalid risk-zone header." }
+                    val hasPurpose = fields.size == 7
+                    require(
+                        if (version >= 4) hasPurpose else fields.size == 6 || hasPurpose
+                    ) { "Invalid risk-zone header." }
                     require(zones.size < MAX_ZONES) { "Too many risk zones." }
                     val id = fromToken(fields[1]).also {
                         require(it.isNotBlank() && it.length <= 128 && zoneIds.add(it)) { "Invalid or duplicate risk-zone ID." }
@@ -154,10 +157,11 @@ internal object SettingsZoneBackupCodec {
                     val createdAt = fields[4].toLongOrNull()
                         ?.also { require(it in 0L..Long.MAX_VALUE) }
                         ?: throw IllegalArgumentException("Invalid risk-zone date.")
-                    val purpose = if (version >= 4) runCatching { ZonePurpose.valueOf(fields[5]) }
-                        .getOrElse { throw IllegalArgumentException("Invalid risk-zone purpose.") }
+                    val purpose = if (hasPurpose) runCatching {
+                        ZonePurpose.valueOf(fields[5])
+                    }.getOrElse { throw IllegalArgumentException("Invalid risk-zone purpose.") }
                     else ZonePurpose.SPOOF
-                    val pointsIndex = if (version >= 4) 6 else 5
+                    val pointsIndex = if (hasPurpose) 6 else 5
                     val pointsCount = fields[pointsIndex].toIntOrNull()
                         ?.also { require(it in 3..MAX_POINTS_PER_ZONE) }
                         ?: throw IllegalArgumentException("Invalid risk-zone point count.")

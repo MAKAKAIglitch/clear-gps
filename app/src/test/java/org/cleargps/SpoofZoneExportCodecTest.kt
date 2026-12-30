@@ -3,6 +3,7 @@ package org.cleargps
 import org.cleargps.core.SavedRiskZone
 import org.cleargps.core.ZonePoint
 import org.cleargps.core.ZonePurpose
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,7 +62,7 @@ class SpoofZoneExportCodecTest {
     fun rejectsUnsupportedVersionsAndOversizedInput() {
         val encoded = SpoofZoneExportCodec.encodeJson(zones())
         assertTrue(runCatching {
-            SpoofZoneExportCodec.decode(encoded.replace("\"version\":2", "\"version\":99"))
+            SpoofZoneExportCodec.decode(JSONObject(encoded).put("version", 99).toString())
         }.isFailure)
         assertTrue(runCatching {
             SpoofZoneExportCodec.decode("x".repeat(SpoofZoneExportCodec.MAX_BYTES + 1))
