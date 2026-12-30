@@ -4177,6 +4177,25 @@ fun ClearGpsApp(
                                     statusCellMemoryModeTitle = cellMemoryMode.title,
                                     detailedLogging = detailedLogging,
                                     diagnosticLogMaxKb = diagnosticLogMaxKb,
+                                    algorithmRecording = gnssReplayRecording,
+                                    algorithmRecordingBytes = gnssReplayBytes,
+                                    algorithmRecordingCanStart = GnssReplayRecorder.canStart(context),
+                                    onStartAlgorithmRecording = {
+                                        val ok = GnssReplayRecorder.start(context)
+                                        if (ok) LocationMonitorService.notifyReplayRecordingChanged(context)
+                                        gnssReplayRecording = GnssReplayRecorder.isRecording(context)
+                                        gnssReplayBytes = GnssReplayRecorder.fileSize(context)
+                                        gnssReplayStopReason = GnssReplayRecorder.lastStopReason(context)
+                                        if (!ok) Toast.makeText(context, "Не удалось начать запись: проверь мониторинг, режим и предыдущий файл.", Toast.LENGTH_LONG).show()
+                                    },
+                                    onStopAlgorithmRecording = {
+                                        GnssReplayRecorder.stop(context, "USER_STOP")
+                                        LocationMonitorService.notifyReplayRecordingChanged(context)
+                                        gnssReplayRecording = false
+                                        gnssReplayBytes = GnssReplayRecorder.fileSize(context)
+                                        gnssReplayStopReason = GnssReplayRecorder.lastStopReason(context)
+                                    },
+                                    onExportAlgorithmData = { exportGnssReplayLauncher.launch("clear-gps-algorithm-data.cgreplay") },
                                     beaconDbEnabled = beaconDbEnabled,
                                     beaconDbAutoRefinementEnabled = beaconDbAutoRefinementEnabled,
                                     openCellIdLocalDbAutoLookupEnabled = openCellIdLocalDbAutoLookupEnabled,
@@ -8882,6 +8901,9 @@ private fun SettingsScreen(
     statusPassiveCaptureEnabled: Boolean, statusMapSourceTitle: String, statusCellMemoryModeTitle: String,
     wifiSsidBlacklist: String, onWifiSsidBlacklist: (String) -> Unit,
     detailedLogging: Boolean, diagnosticLogMaxKb: Int,
+    algorithmRecording: Boolean, algorithmRecordingBytes: Long, algorithmRecordingCanStart: Boolean,
+    onStartAlgorithmRecording: () -> Unit, onStopAlgorithmRecording: () -> Unit,
+    onExportAlgorithmData: () -> Unit,
     beaconDbEnabled: Boolean,
     beaconDbAutoRefinementEnabled: Boolean,
     openCellIdLocalDbAutoLookupEnabled: Boolean,
@@ -8921,6 +8943,8 @@ private fun SettingsScreen(
     var showCapabilitiesTab by remember { mutableStateOf(false) }
     var showVibrationOptions by remember { mutableStateOf(false) }
     var showSettingsZoneBackupImportConfirm by remember { mutableStateOf(false) }
+    var showAlgorithmReports by remember { mutableStateOf(false) }
+    var algorithmReportsText by remember { mutableStateOf("") }
     var showMapOptions by remember { mutableStateOf(false) }
     var showRadioOptions by remember { mutableStateOf(false) }
     var showAdvancedOptions by remember { mutableStateOf(false) }
@@ -9788,52 +9812,90 @@ private fun SettingsScreen(
             )
         ) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    SettingSwitch(
-                        stringResource(R.string.settings_search_logging),
-                        stringResource(R.string.settings_logging_detail),
-                        detailedLogging,
-                        onDetailedLogging
-                    )
-                    Text(
-                        stringResource(R.string.settings_logs_privacy),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                    Text(stringResource(R.string.settings_log_max_size, diagnosticLogMaxKb), style = MaterialTheme.typography.titleSmall)
-                    Slider(
-                        value = pendingDiagnosticLogMaxKb,
-                        onValueChange = { pendingDiagnosticLogMaxKb = it },
-                        onValueChangeFinished = {
-                            val requested = pendingDiagnosticLogMaxKb.roundToInt()
-                            val normalized = (((requested + 32) / 64) * 64).coerceIn(
-                                DiagnosticLogStore.MIN_MAX_KB, DiagnosticLogStore.MAX_MAX_KB
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerHigh) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.History, null, tint = colors.primary)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Старые добрые логи", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("События приложения, службы и ошибок", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                            }
+                            SettingSwitch(stringResource(R.string.settings_search_logging), stringResource(R.string.settings_logging_detail), detailedLogging, onDetailedLogging)
+                            Text(stringResource(R.string.settings_logs_privacy), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.settings_log_max_size, diagnosticLogMaxKb), style = MaterialTheme.typography.titleSmall)
+                            Slider(
+                                value = pendingDiagnosticLogMaxKb,
+                                onValueChange = { pendingDiagnosticLogMaxKb = it },
+                                onValueChangeFinished = {
+                                    val requested = pendingDiagnosticLogMaxKb.roundToInt()
+                                    val normalized = (((requested + 32) / 64) * 64).coerceIn(DiagnosticLogStore.MIN_MAX_KB, DiagnosticLogStore.MAX_MAX_KB)
+                                    pendingDiagnosticLogMaxKb = normalized.toFloat()
+                                    if (normalized != diagnosticLogMaxKb) onDiagnosticLogMaxKb(normalized)
+                                },
+                                valueRange = DiagnosticLogStore.MIN_MAX_KB.toFloat()..DiagnosticLogStore.MAX_MAX_KB.toFloat(),
+                                steps = 6, modifier = Modifier.fillMaxWidth()
                             )
-                            pendingDiagnosticLogMaxKb = normalized.toFloat()
-                            if (normalized != diagnosticLogMaxKb) onDiagnosticLogMaxKb(normalized)
-                        },
-                        valueRange = DiagnosticLogStore.MIN_MAX_KB.toFloat()..DiagnosticLogStore.MAX_MAX_KB.toFloat(),
-                        steps = 6,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = onViewDiagnosticLogs,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Outlined.History, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.settings_view_logs))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = onViewDiagnosticLogs, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Outlined.History, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.settings_view_logs))
+                                }
+                                OutlinedButton(onClick = onClearDiagnosticLogs, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Outlined.DeleteOutline, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.common_clear))
+                                }
+                            }
                         }
-                        OutlinedButton(
-                            onClick = onClearDiagnosticLogs,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Outlined.DeleteOutline, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.common_clear))
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerHigh) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.GpsFixed, null, tint = colors.primary)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Данные для улучшения алгоритма", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("GNSS, Wi-Fi, сотовые сети, BLE и датчики", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                            }
+                            Text("Отдельная запись синхронизирует GNSS, радионаблюдения и IMU. Она запускается только при активном мониторинге и поддерживаемом режиме; экспорт выполняется вручную.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text("Файл: ${algorithmRecordingBytes / 1024} КБ", style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                if (algorithmRecording) {
+                                    OutlinedButton(onClick = onStopAlgorithmRecording, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                        Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(5.dp)); Text("Остановить")
+                                    }
+                                } else {
+                                    FilledTonalButton(onClick = onStartAlgorithmRecording, enabled = algorithmRecordingCanStart, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                        Icon(Icons.Outlined.RadioButtonChecked, null); Spacer(Modifier.width(5.dp)); Text("Начать запись")
+                                    }
+                                }
+                                OutlinedButton(onClick = onExportAlgorithmData, enabled = algorithmRecordingBytes > 0L && !algorithmRecording, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Экспорт")
+                                }
+                            }
+                            OutlinedButton(onClick = { algorithmReportsText = AlgorithmRunReportStore.read(LocalContext.current); showAlgorithmReports = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.Assessment, null); Spacer(Modifier.width(7.dp)); Text("Отчёты самодиагностики")
+                            }
+                            Text("Отчёты запусков сохраняются автоматически локально. Постоянные радиоидентификаторы и точные координаты в них не записываются.", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    val findings = buildList {
+                        if (!statusMonitorEnabled) add("Мониторинг выключен.")
+                        else if (statusLastScanAt <= 0L) add("Нет сохранённого результата сканирования.")
+                        else if (System.currentTimeMillis() - statusLastScanAt > 120_000L) add("Последнее сканирование старше двух минут.")
+                        else if (statusWifiCount + statusCellCount + statusBleCount == 0) add("Последнее сканирование не обнаружило радиоточек.")
+                        if (statusMonitorEnabled && statusScanMessage.contains("ошиб", ignoreCase = true)) add("В последнем статусе службы упоминается ошибка.")
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = if (findings.isEmpty()) colors.secondaryContainer else colors.tertiaryContainer) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (findings.isEmpty()) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null)
+                                Spacer(Modifier.width(8.dp)); Text("Самодиагностика", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                            if (findings.isEmpty()) Text("По доступным показателям явных проблем не обнаружено.", style = MaterialTheme.typography.bodySmall)
+                            else findings.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                            Text("Это эвристическая проверка состояния службы и последнего сканирования, а не гарантия точности GPS.", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -9846,6 +9908,25 @@ private fun SettingsScreen(
         }
         }
 }
+    if (showAlgorithmReports) AlertDialog(
+        onDismissRequest = { showAlgorithmReports = false },
+        containerColor = colors.surfaceContainerHigh,
+        title = { Text("Отчёты запусков") },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                Text(algorithmReportsText.ifBlank { "Отчётов пока нет." }, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val ctx = LocalContext.current
+                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS run reports", algorithmReportsText))
+            }) { Text("Скопировать") }
+        },
+        dismissButton = { TextButton(onClick = { showAlgorithmReports = false }) { Text("Закрыть") } }
+    )
+
     if (showSettingsZoneBackupImportConfirm) AlertDialog(
         onDismissRequest = { showSettingsZoneBackupImportConfirm = false },
         title = { Text(stringResource(R.string.settings_import_title)) },
