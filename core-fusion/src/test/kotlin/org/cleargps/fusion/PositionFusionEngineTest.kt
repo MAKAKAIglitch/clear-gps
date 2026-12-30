@@ -182,6 +182,53 @@ class PositionFusionEngineTest {
         assertEquals(setOf(PositionMeasurementSource.RADIO), next.estimate!!.sourcesUsed)
     }
 
+    @Test
+    fun repeatedLowSpeedGpsNoiseKeepsStationaryCoordinateStable() {
+        val engine = PositionFusionEngine()
+        val offsets = listOf(0.0, 3.0, -2.0, 4.0, -3.0, 2.0)
+        var stationaryAnchorLongitude: Double? = null
+
+        offsets.forEachIndexed { index, offsetMeters ->
+            val longitude = longitudeAfterEastwardTravel(0.0, 52.0, offsetMeters)
+            val result = engine.update(
+                measurement(52.0, longitude, 4.0, (index + 1).toLong()).copy(
+                    initialSpeedMetersPerSecond = 0.1
+                )
+            )
+            assertTrue(result.status != PositionFusionUpdateStatus.REJECTED)
+            if (index == 2) stationaryAnchorLongitude = result.estimate!!.longitude
+        }
+
+        val estimate = engine.estimate(seconds(6))
+        assertNotNull(estimate)
+        assertEquals(stationaryAnchorLongitude!!, estimate!!.longitude, 0.000000001)
+        assertEquals(0.0, estimate.speedMetersPerSecond, 0.000001)
+    }
+
+    @Test
+    fun reportedMovementReleasesStationaryAnchor() {
+        val engine = PositionFusionEngine()
+        for (second in 1L..3L) {
+            val result = engine.update(
+                measurement(52.0, 0.0, 4.0, second).copy(initialSpeedMetersPerSecond = 0.0)
+            )
+            assertTrue(result.status != PositionFusionUpdateStatus.REJECTED)
+        }
+        val stationary = engine.estimate(seconds(3))!!
+        val movedLongitude = longitudeAfterEastwardTravel(0.0, 52.0, 20.0)
+
+        val moving = engine.update(
+            measurement(52.0, movedLongitude, 4.0, 4).copy(
+                initialSpeedMetersPerSecond = 2.0,
+                initialBearingDegrees = 90.0
+            )
+        )
+
+        assertEquals(PositionFusionUpdateStatus.UPDATED, moving.status)
+        assertNotNull(moving.estimate)
+        assertTrue(moving.estimate!!.longitude > stationary.longitude)
+    }
+
     private fun measurement(
         latitude: Double,
         longitude: Double,
