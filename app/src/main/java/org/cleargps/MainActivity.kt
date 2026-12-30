@@ -2,6 +2,7 @@ package org.cleargps
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Build
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
@@ -20,14 +21,23 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.crash_loop_safe_mode_notice, Toast.LENGTH_LONG).show()
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        setLegacySystemBarColors()
 
         MapLibre.getInstance(this)
         // Configure the resource interceptor only after the SDK has initialized its HTTP module.
         NetworkGate.installMapLibre(applicationContext)
         setContent {
             ClearGpsApp(onMapViewCreated = ::attachMapView, onMapViewDisposed = ::detachMapView)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setLegacySystemBarColors() {
+        // Android 15+ enforces edge-to-edge transparent system bars for this target SDK.
+        // Keep explicit transparent colors only for Android 8 through 14.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
         }
     }
 

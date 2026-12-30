@@ -1,7 +1,7 @@
 package org.cleargps
 
 import android.Manifest
-import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -78,7 +78,7 @@ internal fun AppStatusScreen(
     val wifiEnabled = runCatching {
         (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isWifiEnabled == true
     }.getOrDefault(false)
-    val bluetoothEnabled = runCatching { BluetoothAdapter.getDefaultAdapter()?.isEnabled == true }
+    val bluetoothEnabled = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
         .getOrDefault(false)
     val internetAvailable = NetworkAccessPolicy.hasValidatedInternet(context)
     val safeMode = CrashLoopGuard.isSafeModeActive(context)

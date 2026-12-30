@@ -220,6 +220,7 @@ internal class BleGattObd2Transport(
         pendingWrite?.complete(status)
     }
 
+    @Deprecated("Use the value overload on Android 13 and newer.")
     @Suppress("DEPRECATION")
     override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
         if (characteristic.uuid == notifyCharacteristic?.uuid) {

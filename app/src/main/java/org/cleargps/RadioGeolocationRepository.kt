@@ -41,6 +41,26 @@ import kotlin.math.roundToInt
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
+@Suppress("DEPRECATION")
+private fun requestWifiScan(manager: WifiManager): Boolean = manager.startScan()
+
+@Suppress("DEPRECATION")
+private fun legacyWifiSsid(result: WifiScanResult): String? = result.SSID
+
+private fun readWifiSsid(result: WifiScanResult): String {
+    val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        result.wifiSsid?.toString()?.removeSurrounding("\"")
+    } else {
+        legacyWifiSsid(result)
+    }
+    return raw.orEmpty()
+        .takeUnless { name ->
+            name == WifiManager.UNKNOWN_SSID || name.equals("<unknown ssid>", ignoreCase = true)
+        }
+        .orEmpty()
+        .take(100)
+}
+
 private data class CellObservation(
     val metadata: CellSignalMetadata,
     val rssi: Int
@@ -1035,7 +1055,7 @@ class RadioGeolocationRepository(private val context: Context) {
                         val acceptable = coordinate != null &&
                             coordinate.accuracyMeters in 1.0..BeaconDbAutoRefinementPolicy.MAX_ACCEPTED_ACCURACY_METERS &&
                             !zoneBlocked && !result.fromCache
-                        val saved = if (acceptable && coordinate != null) {
+                        val saved = if (acceptable) {
                             withContext(Dispatchers.IO) {
                                 database.saveAutoRefinementBatch(
                                     provider = "beacondb",
@@ -1372,7 +1392,7 @@ class RadioGeolocationRepository(private val context: Context) {
             }
             wifiScanRequestTimesElapsedMs += nowElapsedMs
             scanRequested = try {
-                manager.startScan()
+                requestWifiScan(manager)
             } catch (_: SecurityException) {
                 false
             } catch (_: RuntimeException) {
@@ -1461,9 +1481,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 .sortedByDescending { it.level }
                 .take(MAX_WIFI)
                 .map {
-                    val ssid = it.SSID.orEmpty().takeUnless { name ->
-                        name == WifiManager.UNKNOWN_SSID || name.equals("<unknown ssid>", ignoreCase = true)
-                    }.orEmpty().take(100)
+                    val ssid = readWifiSsid(it)
                     val mldMac = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         try {
                             it.getApMldMacAddress()?.toString()?.lowercase(Locale.ROOT)

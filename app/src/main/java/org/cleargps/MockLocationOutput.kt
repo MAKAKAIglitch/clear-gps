@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
+import android.location.provider.ProviderProperties
 import android.os.Build
 import android.os.SystemClock
 import com.google.android.gms.common.ConnectionResult
@@ -205,6 +206,26 @@ class MockLocationOutput(context: Context) {
         }
 
     private fun addTestProvider(provider: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val properties = ProviderProperties.Builder()
+                .setHasNetworkRequirement(false)
+                .setHasSatelliteRequirement(false)
+                .setHasCellRequirement(false)
+                .setHasMonetaryCost(false)
+                .setHasAltitudeSupport(true)
+                .setHasSpeedSupport(true)
+                .setHasBearingSupport(true)
+                .setPowerUsage(ProviderProperties.POWER_USAGE_HIGH)
+                .setAccuracy(ProviderProperties.ACCURACY_FINE)
+                .build()
+            manager.addTestProvider(provider, properties)
+        } else {
+            addLegacyTestProvider(provider)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun addLegacyTestProvider(provider: String) {
         manager.addTestProvider(
             provider,
             false, false, false, false,

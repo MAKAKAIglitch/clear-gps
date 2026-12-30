@@ -5867,7 +5867,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             db.execSQL(
                 "UPDATE cell_osm_attempts SET result_status = ? WHERE id = (" +
                     "SELECT id FROM cell_osm_attempts WHERE task_id = ? ORDER BY attempted_at DESC, id DESC LIMIT 1)",
-                arrayOf(attemptResult, taskId)
+                arrayOf<Any?>(attemptResult, taskId)
             )
             db.setTransactionSuccessful()
             finished = true

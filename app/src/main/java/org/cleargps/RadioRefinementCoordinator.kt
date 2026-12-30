@@ -247,7 +247,7 @@ internal class RadioRefinementCoordinator(context: Context) {
                 coordinate.accuracyMeters in 1.0..BeaconDbAutoRefinementPolicy.MAX_ACCEPTED_ACCURACY_METERS &&
                 !zoneBlocked
 
-            val saved = if (acceptable && coordinate != null) {
+            val saved = if (acceptable) {
                 withContext(Dispatchers.IO) {
                     database.saveAutoRefinementBatch(
                         provider = "beacondb",

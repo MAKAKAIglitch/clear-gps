@@ -161,7 +161,12 @@ class Obd2Repository(context: Context) {
         }
     }
 
-    /** Match the destination against an on-link Wi-Fi prefix, not a generic default route. */
+    /**
+     * Match against every tracked Wi-Fi network, including local-only OBD networks without
+     * internet access. This one-shot lookup needs a point-in-time enumeration; a callback-based
+     * NetworkRequest would require changing the suspend connection flow and its lifecycle.
+     */
+    @Suppress("DEPRECATION")
     private fun findWifiNetworkForHost(host: String): Network {
         val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: throw IllegalStateException("Android не предоставляет информацию о сетях.")

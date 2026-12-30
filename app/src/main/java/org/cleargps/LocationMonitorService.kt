@@ -1525,7 +1525,7 @@ class LocationMonitorService : Service(), LocationListener {
                             this@LocationMonitorService, "RADIO_FIX",
                             "Резерв radio fix: $canHold; возраст подтверждённой позиции=${if (ageMs == Long.MAX_VALUE) "unknown" else ageMs / 1_000} s; причина=$rejectionReason"
                         )
-                        if (canHold && confirmed != null) {
+                        if (canHold) {
                             // In Auto RADIO mode, continue the fused trajectory from the last
                             // absolute anchor while its bounded prediction window remains valid.
                             // Other radio-only modes retain the existing static, uncertainty-grown hold.
@@ -1638,7 +1638,7 @@ class LocationMonitorService : Service(), LocationListener {
                     val ageMs = if (confirmedAt > 0L && nowElapsedMs >= confirmedAt) nowElapsedMs - confirmedAt else Long.MAX_VALUE
                     val canHold = prefs.getBoolean(KEY_MOCK_ENABLED, false) && confirmed != null &&
                         RadioFixReliability.shouldHoldLastRadioMockFix(confirmedAt, nowElapsedMs, intervalMs)
-                    if (canHold && confirmed != null) {
+                    if (canHold) {
                         val held = Location(confirmed).apply {
                             accuracy = RadioFixReliability.mockAccuracyWithAge(confirmed.accuracy, ageMs)
                             // A repeated publication doesn't create a new radio measurement.
@@ -2123,7 +2123,7 @@ class LocationMonitorService : Service(), LocationListener {
                     val measurement = radioEstimate?.let {
                         PositionFusionLocationAdapter.radioMeasurement(it, nowElapsedRealtimeNanos)
                     }
-                    if (measurement == null || radioEstimate == null) {
+                    if (measurement == null) {
                         DiagnosticLogStore.log(
                             this@LocationMonitorService, "FUSION",
                             "Radio measurement skipped: no sufficiently fresh, timestamped local estimate"
@@ -3157,8 +3157,7 @@ class LocationMonitorService : Service(), LocationListener {
     }
 
     private fun notification(text: String): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
-            else Notification.Builder(this)
+        val builder = Notification.Builder(this, CHANNEL)
         return builder.setContentTitle("Clear GPS").setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(true).build()
     }
