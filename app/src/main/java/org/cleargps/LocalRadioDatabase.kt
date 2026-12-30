@@ -6442,6 +6442,15 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     fun pointCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM radio_points", null)
         .use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
+    fun pointCountsByType(): Map<String, Int> = buildMap {
+        readableDatabase.rawQuery(
+            "SELECT LOWER(radio_type), COUNT(*) FROM radio_points GROUP BY LOWER(radio_type)",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1))
+        }
+    }
+
     fun observationCount(): Int = countObservations(readableDatabase)
 
     fun observationRetentionLimit(): Int {

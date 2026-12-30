@@ -903,6 +903,9 @@
     <string name="database_beacon_source_detail">Используется только уже полученная кешированная оценка. Новые запросы — отдельно вручную и только при разрешении BeaconDB в настройках.</string>
     <string name="database_opencell_source_detail">Используются координаты текущих вышек из локального кэша; обычное сканирование API не вызывает.</string>
     <string name="database_point_count">%1$d точек · %2$d наблюдений</string>
+    <string name="database_type_wifi">Wi-Fi · %1$d</string>
+    <string name="database_type_cell">Соты · %1$d</string>
+    <string name="database_type_ble">Bluetooth LE · %1$d</string>
     <string name="database_loaded_count">Загружено в список: %1$d из %2$d; отображается после фильтра: %3$d. На карте загружено %4$d из %5$d точек с координатами. Точки без координат остаются в базе, но не отображаются маркерами.</string>
     <string name="database_refresh_list">Обновить список</string>
     <string name="database_retention_title">Лимит подробных наблюдений</string>

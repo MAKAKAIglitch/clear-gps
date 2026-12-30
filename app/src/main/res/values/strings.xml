@@ -903,6 +903,9 @@
     <string name="database_beacon_source_detail">Only an already received cached estimate is used. New requests are separate, manual, and require BeaconDB permission in settings.</string>
     <string name="database_opencell_source_detail">Coordinates of current cell sites from the local cache are used; normal scanning does not call the API.</string>
     <string name="database_point_count">%1$d points · %2$d observations</string>
+    <string name="database_type_wifi">Wi-Fi · %1$d</string>
+    <string name="database_type_cell">Cellular · %1$d</string>
+    <string name="database_type_ble">Bluetooth LE · %1$d</string>
     <string name="database_loaded_count">Loaded into list: %1$d of %2$d; shown after filtering: %3$d. Loaded on map: %4$d of %5$d points with coordinates. Points without coordinates remain in the database but are not shown as markers.</string>
     <string name="database_refresh_list">Refresh list</string>
     <string name="database_retention_title">Detailed observation limit</string>

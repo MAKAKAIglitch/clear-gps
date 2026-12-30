@@ -516,6 +516,9 @@ fun ClearGpsApp(
     var sourceDaysBySource by remember { mutableStateOf(database.listRadioSourceDays().groupBy { it.sourceId }) }
     var sourceSegmentsBySource by remember { mutableStateOf(database.listRadioSourceSegments().groupBy { it.sourceId }) }
     var pointCount by remember { mutableStateOf(initialRadioPointCounts.total) }
+    var wifiDatabasePointCount by remember { mutableStateOf(initialRadioPointCounts.wifi) }
+    var cellDatabasePointCount by remember { mutableStateOf(initialRadioPointCounts.cell) }
+    var bleDatabasePointCount by remember { mutableStateOf(initialRadioPointCounts.ble) }
     var observationCount by remember { mutableStateOf(database.observationCount()) }
     var observationRetentionLimit by remember { mutableStateOf(database.observationRetentionLimit()) }
     var retentionLimitUpdating by remember { mutableStateOf(false) }
@@ -810,7 +813,11 @@ fun ClearGpsApp(
         radioSources = withContext(Dispatchers.IO) { database.listRadioSources() }
         sourceDaysBySource = withContext(Dispatchers.IO) { database.listRadioSourceDays().groupBy { it.sourceId } }
         sourceSegmentsBySource = withContext(Dispatchers.IO) { database.listRadioSourceSegments().groupBy { it.sourceId } }
-        pointCount = withContext(Dispatchers.IO) { radioRepository.pointCounts().total }
+        val refreshedPointCounts = withContext(Dispatchers.IO) { radioRepository.pointCounts() }
+        pointCount = refreshedPointCounts.total
+        wifiDatabasePointCount = refreshedPointCounts.wifi
+        cellDatabasePointCount = refreshedPointCounts.cell
+        bleDatabasePointCount = refreshedPointCounts.ble
         observationCount = withContext(Dispatchers.IO) { database.observationCount() }
         zones = ZoneStore.loadAll(context)
     }
@@ -3520,6 +3527,9 @@ fun ClearGpsApp(
                                     points = points, history = history, sources = radioSources, sourceDaysBySource = sourceDaysBySource,
                                     sourceSegmentsBySource = sourceSegmentsBySource,
                                     pointCount = pointCount, observationCount = observationCount,
+                                    wifiPointCount = wifiDatabasePointCount,
+                                    cellPointCount = cellDatabasePointCount,
+                                    blePointCount = bleDatabasePointCount,
                                     mapPointLoadedCount = mapPoints.size,
                                     geolocatedPointCount = geolocatedMapPointCount,
                                     onSetSourceEnabled = { source, enabled ->
@@ -6424,6 +6434,7 @@ private fun MapHomeScreen(
 @Composable
 private fun DatabaseScreen(
     points: List<RadioPointRecord>, history: List<RadioScanHistoryItem>, pointCount: Int, observationCount: Int,
+    wifiPointCount: Int, cellPointCount: Int, blePointCount: Int,
     mapPointLoadedCount: Int, geolocatedPointCount: Int,
     observationRetentionLimit: Int, retentionLimitUpdating: Boolean, onObservationRetentionLimit: (Int) -> Unit,
     searchQuery: String, onSearch: (String) -> Unit,
@@ -6588,6 +6599,26 @@ private fun DatabaseScreen(
                 Text(stringResource(R.string.database_local_source), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.database_point_count, pointCount, observationCount),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AssistChip(
+                        onClick = { onTypeFilter(RadioPointTypeFilter.WIFI) },
+                        label = { Text(stringResource(R.string.database_type_wifi, wifiPointCount)) },
+                        leadingIcon = { Icon(Icons.Outlined.Wifi, contentDescription = null) }
+                    )
+                    AssistChip(
+                        onClick = { onTypeFilter(RadioPointTypeFilter.CELL) },
+                        label = { Text(stringResource(R.string.database_type_cell, cellPointCount)) },
+                        leadingIcon = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) }
+                    )
+                    AssistChip(
+                        onClick = { onTypeFilter(RadioPointTypeFilter.BLE) },
+                        label = { Text(stringResource(R.string.database_type_ble, blePointCount)) },
+                        leadingIcon = { Icon(Icons.Outlined.Bluetooth, contentDescription = null) }
+                    )
+                }
                 Text(
                     stringResource(R.string.database_loaded_count, points.size, pointCount, filteredPoints.size, mapPointLoadedCount, geolocatedPointCount),
                     style = MaterialTheme.typography.labelSmall,

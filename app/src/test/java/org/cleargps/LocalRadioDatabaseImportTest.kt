@@ -55,6 +55,7 @@ bluetooth,aa:bb:cc:dd:ee:52,52.275,40.453,2026-01-02T03:05:05Z,neo-view,"{""macA
         assertEquals(2, result.uniqueRadios)
         assertEquals(1, countRows("radio_observations", "radio_type = ?", "wifi"))
         assertEquals(1, countRows("radio_observations", "radio_type = ?", "ble"))
+        assertEquals(mapOf("wifi" to 1, "ble" to 1), database.pointCountsByType())
         assertEquals("neostumbler-import", readPointPositionSource("aa:bb:cc:dd:ee:51"))
         assertEquals(52.274, readPointCoordinate("aa:bb:cc:dd:ee:51", "latitude")!!, 0.000001)
     }

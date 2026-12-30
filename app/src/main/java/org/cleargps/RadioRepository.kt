@@ -23,7 +23,10 @@ import org.cleargps.cell.SectorAzimuthEstimator
  */
 internal data class RadioPointCounts(
     val total: Int,
-    val geolocated: Int
+    val geolocated: Int,
+    val wifi: Int,
+    val cell: Int,
+    val ble: Int
 )
 
 internal enum class RadioPointSortField(
@@ -292,10 +295,16 @@ internal class RadioRepository(
         return unlocked
     }
 
-    fun pointCounts(): RadioPointCounts = RadioPointCounts(
-        total = database.pointCount(),
-        geolocated = database.mapPointCount()
-    )
+    fun pointCounts(): RadioPointCounts {
+        val byType = database.pointCountsByType()
+        return RadioPointCounts(
+            total = byType.values.sum(),
+            geolocated = database.mapPointCount(),
+            wifi = byType["wifi"] ?: 0,
+            cell = byType["cell"] ?: 0,
+            ble = byType["ble"] ?: 0
+        )
+    }
 
     private fun normalizeListLimit(limit: Int): Int =
         limit.coerceIn(1, MAX_LIST_LIMIT)
