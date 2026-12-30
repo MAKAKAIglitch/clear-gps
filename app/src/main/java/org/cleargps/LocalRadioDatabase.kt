@@ -825,11 +825,12 @@ internal fun lookupRadioFingerprintPosition(
     }
     val ambiguous = ambiguousCandidates.isNotEmpty()
 
-    // Two shared radios are too weak to distinguish repeated/nearby radio layouts.
-    // If similarly ranked fingerprints point to distant places, do not publish the
-    // top-ranked coordinate: let the caller try independently mapped radio anchors.
-    if (best.matchedSignals.size < 3 || ambiguous) {
-        return RadioFingerprintLookup(null, ambiguous = ambiguous)
+    // A two-radio fingerprint can still be useful when the history has one coherent
+    // location cluster (for example, one Wi-Fi AP plus one cell). Reject it only when
+    // similarly ranked matches point to distant places; never turn that ambiguity into
+    // a point estimate.
+    if (ambiguous) {
+        return RadioFingerprintLookup(null, ambiguous = true)
     }
 
     val selected = candidates.asSequence()

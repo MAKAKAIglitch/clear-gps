@@ -128,21 +128,39 @@ class LocalSignalPositionTest {
         assertNull(lookup.estimate)
     }
 
-    @Test fun fingerprintSearchRejectsCandidatesWithOnlyTwoMatchedRadios() {
+    @Test fun fingerprintSearchAcceptsTwoMatchedRadiosWhenHistoryHasOneCoherentPlace() {
         val now = 1_000_000L
         val current = listOf(
             RadioSignal("wifi", "same-a", -50),
-            RadioSignal("wifi", "same-b", -60),
-            RadioSignal("wifi", "unmatched-c", -65),
-            RadioSignal("wifi", "unmatched-d", -70)
+            RadioSignal("cell", "lte:250:1:123:456789", -60),
+            RadioSignal("wifi", "unmatched-c", -65)
         )
         val history = listOf(
             RadioFingerprintSample("wifi", "same-a", 55.0, 40.0, 10.0, -50, now - 1_000, "android-location"),
-            RadioFingerprintSample("wifi", "same-b", 55.0, 40.0, 10.0, -60, now - 1_000, "android-location")
+            RadioFingerprintSample("cell", "lte:250:1:123:456789", 55.0001, 40.0001, 20.0, -60, now - 1_000, "android-location")
         )
 
         val lookup = lookupRadioFingerprintPosition(current, history, now)
         assertFalse(lookup.ambiguous)
+        assertNotNull(lookup.estimate)
+        assertEquals(2, lookup.estimate!!.matchedCount)
+    }
+
+    @Test fun fingerprintSearchRejectsTwoMatchedRadiosWhenHistoryHasDistantNearTie() {
+        val now = 1_000_000L
+        val current = listOf(
+            RadioSignal("wifi", "same-a", -50),
+            RadioSignal("cell", "lte:250:1:123:456789", -60)
+        )
+        val history = listOf(55.0 to 40.0, 55.1 to 40.1).flatMapIndexed { index, (lat, lon) ->
+            listOf(
+                RadioFingerprintSample("wifi", "same-a", lat, lon, 10.0, -50, now - index * 1_000L, "android-location"),
+                RadioFingerprintSample("cell", "lte:250:1:123:456789", lat, lon, 10.0, -60, now - index * 1_000L, "android-location")
+            )
+        }
+
+        val lookup = lookupRadioFingerprintPosition(current, history, now)
+        assertTrue(lookup.ambiguous)
         assertNull(lookup.estimate)
     }
 
