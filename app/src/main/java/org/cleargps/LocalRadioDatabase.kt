@@ -6450,7 +6450,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val limit = RadioDatabaseRetentionPolicy.normalizeLimit(requestedLimit)
         appContext.getSharedPreferences(ClearGpsPreferences.PREFS, Context.MODE_PRIVATE)
             .edit().putInt(ClearGpsPreferences.KEY_RADIO_OBSERVATION_LIMIT, limit).apply()
-        return pruneToObservationLimit(limit)
+        // Unlimited mode preserves all rows already stored; it cannot restore rows deleted earlier.
+        return if (RadioDatabaseRetentionPolicy.isUnlimited(limit)) 0 else pruneToObservationLimit(limit)
     }
 
     private fun pruneToObservationLimit(limit: Int): Int {
@@ -6467,6 +6468,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     }
 
     private fun pruneObservations(db: SQLiteDatabase, requestedLimit: Int): Int {
+        if (RadioDatabaseRetentionPolicy.isUnlimited(requestedLimit)) return 0
         val limit = RadioDatabaseRetentionPolicy.normalizeLimit(requestedLimit)
         val before = countObservations(db)
         if (RadioDatabaseRetentionPolicy.recordsToDelete(before, limit) == 0) return 0
@@ -6479,6 +6481,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     }
 
     private fun prunePassiveObservations(db: SQLiteDatabase) {
+        // The passive-capture sub-cap is disabled together with the global history cap.
+        if (RadioDatabaseRetentionPolicy.isUnlimited(observationRetentionLimit())) return
         db.execSQL(
             "DELETE FROM radio_observations WHERE source_id IN " +
                 "(SELECT id FROM radio_sources WHERE fingerprint LIKE 'clear-gps-passive-v1:%') " +

@@ -519,6 +519,15 @@ fun ClearGpsApp(
     var observationCount by remember { mutableStateOf(database.observationCount()) }
     var observationRetentionLimit by remember { mutableStateOf(database.observationRetentionLimit()) }
     var retentionLimitUpdating by remember { mutableStateOf(false) }
+    var databaseMemorySnapshot by remember {
+        mutableStateOf(RadioDatabaseMemoryController.sample(context.applicationContext))
+    }
+    LaunchedEffect(database) {
+        while (true) {
+            databaseMemorySnapshot = RadioDatabaseMemoryController.sample(context.applicationContext)
+            delay(3_000L)
+        }
+    }
     var searchQuery by remember { mutableStateOf("") }
     var pointTypeFilter by remember { mutableStateOf(RadioPointTypeFilter.ALL) }
     var selectedMapPoint by remember { mutableStateOf<RadioPointRecord?>(null) }
@@ -3674,6 +3683,7 @@ fun ClearGpsApp(
                                     },
                                     observationRetentionLimit = observationRetentionLimit,
                                     retentionLimitUpdating = retentionLimitUpdating,
+                                    memorySnapshot = databaseMemorySnapshot,
                                     onObservationRetentionLimit = { requestedLimit ->
                                         if (!retentionLimitUpdating && requestedLimit != observationRetentionLimit) {
                                             retentionLimitUpdating = true
@@ -3685,10 +3695,12 @@ fun ClearGpsApp(
                                                     }
                                                     observationRetentionLimit = normalized
                                                     refreshLocalUiInCurrentCoroutine()
-                                                    val message = if (removed > 0) {
-                                                        "Лимит применён: удалено старых наблюдений $removed. Точки и координаты сохранены."
-                                                    } else {
-                                                        "Лимит наблюдений обновлён; удалять старые записи не пришлось."
+                                                    val message = when {
+                                                        normalized == RadioDatabaseRetentionPolicy.UNLIMITED_LIMIT ->
+                                                            "Режим «Без лимита» включён. Защита оперативной памяти продолжает работать."
+                                                        removed > 0 ->
+                                                            "Лимит 450 000 применён: удалено старых наблюдений $removed. Точки и координаты сохранены."
+                                                        else -> "Лимит 450 000 наблюдений включён."
                                                     }
                                                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                                                 } catch (error: Exception) {
@@ -6424,6 +6436,7 @@ private fun DatabaseScreen(
     points: List<RadioPointRecord>, history: List<RadioScanHistoryItem>, pointCount: Int, observationCount: Int,
     mapPointLoadedCount: Int, geolocatedPointCount: Int,
     observationRetentionLimit: Int, retentionLimitUpdating: Boolean, onObservationRetentionLimit: (Int) -> Unit,
+    memorySnapshot: RadioDatabaseMemoryController.Snapshot,
     searchQuery: String, onSearch: (String) -> Unit,
     sources: List<RadioSourceRecord>,
     sourceDaysBySource: Map<Long, List<RadioSourceDayRecord>>,
@@ -6601,7 +6614,24 @@ private fun DatabaseScreen(
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(stringResource(R.string.database_retention_title), fontWeight = FontWeight.SemiBold)
                 Text(
-                    stringResource(R.string.database_retention_detail, observationCount, observationRetentionLimit),
+                    if (observationRetentionLimit == RadioDatabaseRetentionPolicy.UNLIMITED_LIMIT)
+                        observationCount.toString() + " наблюдений · без лимита количества записей"
+                    else observationCount.toString() + " / 450 000 наблюдений",
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
+                )
+                Text(
+                    "RAM: свободно " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.availableDeviceBytes) +
+                        " · Clear GPS: " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.appHeapUsedBytes) +
+                        " / " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.appHeapMaxBytes),
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
+                )
+                Text(
+                    "Бюджет БД: до " + RadioDatabaseMemoryController.formatBytes(memorySnapshot.effectiveWorkBudgetBytes) +
+                        " · пакет " + memorySnapshot.recommendedBatchSize + " · " + when (memorySnapshot.pressure) {
+                            RadioDatabaseMemoryController.Pressure.NORMAL -> "нормальная нагрузка"
+                            RadioDatabaseMemoryController.Pressure.ELEVATED -> "повышенная нагрузка"
+                            RadioDatabaseMemoryController.Pressure.CRITICAL -> "критическая нагрузка"
+                        },
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
                 Row(
