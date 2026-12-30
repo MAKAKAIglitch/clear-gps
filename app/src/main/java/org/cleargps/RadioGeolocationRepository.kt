@@ -1939,6 +1939,8 @@ class RadioGeolocationRepository(private val context: Context) {
             val seenDetails = linkedSetOf<String>()
             val resultLock = Any()
             val completed = AtomicBoolean(false)
+            val continuationRef =
+                AtomicReference<CancellableContinuation<BleScanPayload>?>(continuation)
             val handler = Handler(Looper.getMainLooper())
             lateinit var callback: ScanCallback
 
@@ -1950,7 +1952,8 @@ class RadioGeolocationRepository(private val context: Context) {
             // coroutine, and callbacks cannot mutate results after the scan has completed.
             fun finish(results: BleScanPayload) {
                 if (!completed.compareAndSet(false, true)) return
-                if (continuation.isActive) continuation.resume(results)
+                val activeContinuation = continuationRef.getAndSet(null) ?: return
+                if (activeContinuation.isActive) activeContinuation.resume(results)
             }
 
             val stopTask = object : Runnable {
@@ -2061,7 +2064,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     results.forEach { onScanResult(0, it) }
                 }
                 override fun onScanFailed(errorCode: Int) {
-                    DiagnosticLogStore.log(context, "RADIO_BLE", "BLE scan failed: Android errorCode=$errorCode")
+                    DiagnosticLogStore.log(applicationContext, "RADIO_BLE", "BLE scan failed: Android errorCode=$errorCode")
                     handler.removeCallbacks(stopTask)
                     try { scanner.stopScan(this) } catch (_: SecurityException) { } catch (_: RuntimeException) { }
                     finish(snapshot())
@@ -2071,13 +2074,16 @@ class RadioGeolocationRepository(private val context: Context) {
                 scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build(), callback)
                 handler.postDelayed(stopTask, BLE_SCAN_MS)
             } catch (error: SecurityException) {
-                DiagnosticLogStore.log(context, "RADIO_BLE", "BLE scan запрещён Android: ${error.message ?: "SecurityException"}", "ERROR")
+                DiagnosticLogStore.log(applicationContext, "RADIO_BLE", "BLE scan запрещён Android: ${error.message ?: "SecurityException"}", "ERROR")
                 finish(BleScanPayload(emptyList(), emptySet(), emptyList()))
             } catch (error: RuntimeException) {
-                DiagnosticLogStore.log(context, "RADIO_BLE", "Ошибка запуска BLE scan: ${error.javaClass.simpleName}", "ERROR")
+                DiagnosticLogStore.log(applicationContext, "RADIO_BLE", "Ошибка запуска BLE scan: ${error.javaClass.simpleName}", "ERROR")
                 finish(BleScanPayload(emptyList(), emptySet(), emptyList()))
             }
             continuation.invokeOnCancellation {
+                // Detach the Activity/Compose coroutine immediately. Android may keep its
+                // ScanCallback wrapper alive briefly even after stopScan().
+                continuationRef.set(null)
                 completed.set(true)
                 handler.removeCallbacks(stopTask)
                 try { scanner.stopScan(callback) } catch (_: SecurityException) { } catch (_: RuntimeException) { }
