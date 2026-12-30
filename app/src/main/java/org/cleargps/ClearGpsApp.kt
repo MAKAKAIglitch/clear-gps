@@ -6605,7 +6605,7 @@ private fun DatabaseScreen(
                 Text(
                     if (observationRetentionLimit == RadioDatabaseRetentionPolicy.UNLIMITED_LIMIT)
                         observationCount.toString() + " наблюдений · без лимита количества записей"
-                    else observationCount.toString() + " / 450 000 наблюдений",
+                    else observationCount.toString() + " / " + observationRetentionLimit + " наблюдений",
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant
                 )
                 RadioDatabaseMemoryStatus()
