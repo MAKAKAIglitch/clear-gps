@@ -27,6 +27,7 @@ import android.telephony.TelephonyManager
 import org.cleargps.cell.CellSignalMetadata
 import org.cleargps.cell.CellTechnology
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
 @Suppress("DEPRECATION")
@@ -1624,48 +1626,61 @@ class RadioGeolocationRepository(private val context: Context) {
         return try {
             withTimeoutOrNull(CellInfoRefreshPolicy.CALLBACK_TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
+                    // Android exposes no cancellation handle for requestCellInfoUpdate().
+                    // The framework may therefore retain its callback after this coroutine is
+                    // cancelled. Keep the continuation in a detachable holder so the callback
+                    // cannot retain the caller's Activity/Compose coroutine context.
+                    val continuationRef =
+                        AtomicReference<CancellableContinuation<List<CellInfo>>?>(continuation)
+                    continuation.invokeOnCancellation {
+                        continuationRef.set(null)
+                    }
+
+                    fun complete(result: List<CellInfo>) {
+                        val activeContinuation = continuationRef.getAndSet(null) ?: return
+                        if (activeContinuation.isActive) activeContinuation.resume(result)
+                    }
+
                     try {
                         telephony.requestCellInfoUpdate(
-                            context.mainExecutor,
+                            applicationContext.mainExecutor,
                             object : TelephonyManager.CellInfoCallback() {
                                 override fun onCellInfo(cellInfo: MutableList<CellInfo>) {
-                                    if (continuation.isActive) {
-                                        continuation.resume(cellInfo.toList())
-                                    }
+                                    complete(cellInfo.toList())
                                 }
 
                                 override fun onError(errorCode: Int, detail: Throwable?) {
                                     DiagnosticLogStore.log(
-                                        context,
+                                        applicationContext,
                                         "RADIO_CELL",
                                         "Android не обновил CellInfo: modem error=$errorCode, detail=${detail?.javaClass?.simpleName ?: "none"}",
                                         "WARN"
                                     )
-                                    if (continuation.isActive) continuation.resume(emptyList())
+                                    complete(emptyList())
                                 }
                             }
                         )
                     } catch (error: SecurityException) {
                         DiagnosticLogStore.log(
-                            context, "RADIO_CELL",
+                            applicationContext, "RADIO_CELL",
                             "Запрос свежих CellInfo запрещён Android: ${error.message ?: "SecurityException"}",
                             "WARN"
                         )
-                        if (continuation.isActive) continuation.resume(emptyList())
+                        complete(emptyList())
                     } catch (error: UnsupportedOperationException) {
                         DiagnosticLogStore.log(
-                            context, "RADIO_CELL",
+                            applicationContext, "RADIO_CELL",
                             "Модем не поддерживает requestCellInfoUpdate(): ${error.javaClass.simpleName}",
                             "WARN"
                         )
-                        if (continuation.isActive) continuation.resume(emptyList())
+                        complete(emptyList())
                     } catch (error: RuntimeException) {
                         DiagnosticLogStore.log(
-                            context, "RADIO_CELL",
+                            applicationContext, "RADIO_CELL",
                             "Не удалось запросить обновление CellInfo: ${error.javaClass.simpleName}",
                             "WARN"
                         )
-                        if (continuation.isActive) continuation.resume(emptyList())
+                        complete(emptyList())
                     }
                 }
             }
