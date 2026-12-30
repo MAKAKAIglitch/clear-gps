@@ -2252,7 +2252,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             .sortedByDescending { it.rssi }
             .take(24)
             .toList()
-        if (eligible.size < 3) return null
+        if (eligible.isEmpty()) return null
 
         val arguments = ArrayList<String>(eligible.size)
         val values = eligible.joinToString(",") {
@@ -2294,6 +2294,21 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 }
             }
         }
+        val proximityRanges = BleBeaconProximityProfile.estimate(anchors)
+        if (proximityRanges.isNotEmpty()) {
+            val rangeSummary = proximityRanges.joinToString("; ") { range ->
+                "дистанция≈${range.distanceMeters.toInt()} м " +
+                    "(диапазон ${range.minimumDistanceMeters.toInt()}–${range.maximumDistanceMeters.toInt()} м)"
+            }
+            DiagnosticLogStore.log(
+                appContext, "RADIO_BLE_PROXIMITY",
+                "Известные маяки: ${proximityRanges.size}; режим близости активен; $rangeSummary"
+            )
+        }
+        // One/two anchors provide proximity annuli only. A 2-D coordinate fix still
+        // requires at least three calibrated, geometrically useful beacon locations.
+        if (anchors.size < 3) return null
+
         val estimate = BleBeaconCentroidProfile.estimate(anchors) ?: return null
         return RadioEstimate(
             latitude = estimate.latitude,
