@@ -156,6 +156,18 @@ class ClearGpsMapController {
         mapView.setBackgroundColor(
             Color.parseColor(if (darkMode) MAP_BACKGROUND_DARK else MAP_BACKGROUND_LIGHT)
         )
+        mapView.addOnDidFinishLoadingStyleListener {
+            DiagnosticLogStore.log(context, "MAP", "MapLibre style loaded successfully")
+        }
+        mapView.addOnDidFailLoadingMapListener {
+            // MapLibre's error may contain complete resource URLs, so never persist it.
+            DiagnosticLogStore.log(
+                context,
+                "MAP",
+                "MapLibre reported a map/style loading failure; error details redacted",
+                "WARN"
+            )
+        }
         mapView.getMapAsync { mapObject ->
             if (attachedMapView !== mapView) return@getMapAsync
             map = mapObject

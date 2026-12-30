@@ -45,7 +45,7 @@ internal object NetworkGate {
     private const val MAP_LOG_INTERVAL_MS = 60_000L
 
     private val mapLogLock = Any()
-    private var lastMapLogAtElapsedMs = 0L
+    private val lastMapLogAtElapsedMs = mutableMapOf<String, Long>()
     @Volatile private var mapResourceClient: OkHttpClient? = null
 
     /**
@@ -196,8 +196,9 @@ internal object NetworkGate {
         val client = OkHttpClient.Builder()
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
+                val resource = mapResourceCategory(request.url.encodedPath)
+                val online = isOnlineMapEnabled(appContext)
                 try {
-                    val online = isOnlineMapEnabled(appContext)
                     validateRequest(
                         request.url.toString(),
                         request.method,
@@ -206,11 +207,48 @@ internal object NetworkGate {
                         mapOnline = online
                     )
                 } catch (blocked: SecurityException) {
-                    logMapDecision(appContext, allowed = false)
+                    val reason = when {
+                        !online -> "offline_mode"
+                        request.method != "GET" -> "method"
+                        request.url.host != MAP_HOST -> "host"
+                        else -> "path"
+                    }
+                    logMapEvent(
+                        appContext,
+                        "blocked:$resource:$reason",
+                        "MapLibre request blocked by policy; resource=$resource reason=$reason",
+                        "WARN"
+                    )
                     throw IOException("Map resource blocked by Clear GPS network policy", blocked)
                 }
-                logMapDecision(appContext, allowed = true)
-                chain.proceed(request)
+
+                val response = try {
+                    chain.proceed(request)
+                } catch (failure: IOException) {
+                    logMapEvent(
+                        appContext,
+                        "io:$resource:${failure.javaClass.simpleName}",
+                        "MapLibre network request failed; resource=$resource error=${failure.javaClass.simpleName}",
+                        "WARN"
+                    )
+                    throw failure
+                }
+                if (!response.isSuccessful) {
+                    logMapEvent(
+                        appContext,
+                        "http:$resource:${response.code}",
+                        "MapLibre HTTP response unsuccessful; resource=$resource status=${response.code}",
+                        "WARN"
+                    )
+                } else {
+                    logMapEvent(
+                        appContext,
+                        "success:$resource",
+                        "MapLibre resource request succeeded; resource=$resource",
+                        "INFO"
+                    )
+                }
+                response
             }
             .build()
 
@@ -283,23 +321,27 @@ internal object NetworkGate {
         DiagnosticLogStore.log(context, "NETWORK", "Allowed $description; URL query/body omitted")
     }
 
-    private fun logMapDecision(context: Context, allowed: Boolean) {
+    private fun mapResourceCategory(path: String): String = when {
+        path == "/planet" || path.startsWith("/planet/") ||
+            path == "/backup_planet" || path.startsWith("/backup_planet/") -> "vector"
+        path.startsWith("/styles/") -> "style"
+        path.startsWith("/fonts/") -> "glyph"
+        path.startsWith("/sprites/") -> "sprite"
+        path.startsWith("/natural_earth/") -> "relief"
+        path.startsWith("/data/") || path.startsWith("/assets/") -> "asset"
+        else -> "other"
+    }
+
+    private fun logMapEvent(context: Context, key: String, message: String, level: String) {
         val now = SystemClock.elapsedRealtime()
         val shouldLog = synchronized(mapLogLock) {
-            if (lastMapLogAtElapsedMs == 0L || now - lastMapLogAtElapsedMs >= MAP_LOG_INTERVAL_MS) {
-                lastMapLogAtElapsedMs = now
+            val previous = lastMapLogAtElapsedMs[key] ?: 0L
+            if (previous == 0L || now - previous >= MAP_LOG_INTERVAL_MS) {
+                lastMapLogAtElapsedMs[key] = now
                 true
             } else false
         }
-        if (shouldLog) {
-            DiagnosticLogStore.log(
-                context,
-                "NETWORK",
-                if (allowed) "MapLibre HTTPS GET allowed; tile URL omitted"
-                else "MapLibre request blocked by host/method/online-map policy",
-                if (allowed) "INFO" else "WARN"
-            )
-        }
+        if (shouldLog) DiagnosticLogStore.log(context, "NETWORK", message, level)
     }
 
     private fun reject(): Nothing =
