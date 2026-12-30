@@ -538,6 +538,15 @@
     <string name="home_source_radio_detail">Position estimate from matching Wi-Fi, Bluetooth, and cellular points.</string>
     <string name="home_source_beacondb_title">BeaconDB</string>
     <string name="home_source_beacondb_detail">External radio correction and fallback. Network lookups require separate consent.</string>
+    <string name="zones_spoof_default_name">Spoofing zone</string>
+    <string name="zones_privacy_default_name">Privacy zone</string>
+    <string name="zones_save_privacy_title">Save privacy zone</string>
+    <string name="zones_save_spoof_title">Save spoofing zone</string>
+    <string name="beacondb_source_enabled">BeaconDB is enabled as a radio-position correction and fallback source.</string>
+    <string name="beacondb_source_disabled">BeaconDB is disabled in the home-screen sources.</string>
+    <string name="beacondb_privacy_blocked">BeaconDB is disabled because the device is inside a privacy zone or its position cannot be verified.</string>
+    <string name="beacondb_rate_limited">BeaconDB rate limit is active: changed sets retry after 2 minutes, successful identical requests refresh after 15 minutes, and failed requests retry after 5 minutes.</string>
+    <string name="beacondb_rate_limit_store_failed">Could not save the BeaconDB rate limit. The request was not sent.</string>
     <string name="home_sources_aux_heading">AUXILIARY SIGNALS</string>
     <string name="home_obd_connected">Connected · auxiliary signal</string>
     <string name="home_obd_disconnected">Not connected · open connection</string>

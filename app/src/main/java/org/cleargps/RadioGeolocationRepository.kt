@@ -351,15 +351,21 @@ class RadioGeolocationRepository(private val context: Context) {
         val beaconDbPrivacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
             it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
         }
-        val privacyReference = preferredPosition ?: localEstimateWithFreshness?.let {
-            Triple(it.latitude, it.longitude, it.accuracyMeters)
+        val privacyReferences = buildList {
+            preferredPosition?.let { add(it) }
+            localEstimateWithFreshness?.let {
+                add(Triple(it.latitude, it.longitude, it.accuracyMeters))
+            }
         }
-        val beaconDbPrivacyBlocked = BeaconDbPrivacyZonePolicy.blocksLookup(
-            latitude = privacyReference?.first,
-            longitude = privacyReference?.second,
-            accuracyMeters = privacyReference?.third,
-            enabledZones = beaconDbPrivacyZones
-        )
+        val beaconDbPrivacyBlocked = if (privacyReferences.isEmpty()) {
+            beaconDbPrivacyZones.isNotEmpty()
+        } else {
+            privacyReferences.any { reference ->
+                BeaconDbPrivacyZonePolicy.blocksLookup(
+                    reference.first, reference.second, reference.third, beaconDbPrivacyZones
+                )
+            }
+        }
 
         // Build one normalized radio snapshot for both the short-lived cache and the
         // network fallback. BeaconDB is a geolocation service, not a downloadable database.
@@ -531,7 +537,12 @@ class RadioGeolocationRepository(private val context: Context) {
                         },
                         contributingSources = setOf("beacondb")
                     )
-                    if (BeaconDbCorrectionPolicy.shouldUse(
+                    val beaconResultInSpoofZone = spoofZoneService.assess(
+                        beaconEstimate.latitude,
+                        beaconEstimate.longitude,
+                        beaconEstimate.accuracyMeters
+                    ).blocksRadioData
+                    if (!beaconResultInSpoofZone && BeaconDbCorrectionPolicy.shouldUse(
                             bestLocalCorrectionReference, beaconEstimate
                         )
                     ) {
@@ -545,10 +556,12 @@ class RadioGeolocationRepository(private val context: Context) {
                             )
                         )
                     } else {
-                        DiagnosticLogStore.log(
-                            context, "BEACONDB",
+                        val reason = if (beaconResultInSpoofZone) {
+                            "Оценка BeaconDB попала в зону спуфинга и отклонена."
+                        } else {
                             "Оценка не использована: локальная позиция точнее или координаты источников несовместимы."
-                        )
+                        }
+                        DiagnosticLogStore.log(context, "BEACONDB", reason)
                     }
                 }
             }
@@ -1224,7 +1237,7 @@ class RadioGeolocationRepository(private val context: Context) {
         ) {
             return BeaconDbLookupResult(
                 cells = emptyList(),
-                message = "BeaconDB отключена: устройство находится в зоне приватности или его положение неизвестно при активных зонах."
+                message = context.getString(R.string.beacondb_privacy_blocked)
             )
         }
         if (CrashLoopGuard.isSafeModeActive(context)) {
@@ -1331,7 +1344,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 unsupportedCellCount = unsupportedCount,
                 wifiAccessPoints = request.wifiAccessPoints,
                 bluetoothBeacons = request.bluetoothBeacons,
-                message = "Действует ограничение частоты BeaconDB. Изменённый набор можно отправить через 2 минуты; успешный одинаковый запрос обновляется через 15 минут."
+                message = context.getString(R.string.beacondb_rate_limited)
             )
         }
         val reserved = autoPrefs.edit()
@@ -1344,7 +1357,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 unsupportedCellCount = unsupportedCount,
                 wifiAccessPoints = request.wifiAccessPoints,
                 bluetoothBeacons = request.bluetoothBeacons,
-                message = "Не удалось сохранить ограничение частоты BeaconDB. Запрос не отправлялся."
+                message = context.getString(R.string.beacondb_rate_limit_store_failed)
             )
         }
         val lookup = BeaconDbClient.lookup(context, request, unsupportedCount)

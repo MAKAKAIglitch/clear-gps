@@ -31,8 +31,12 @@ class BeaconDbPrivacyZonePolicyTest {
         assertTrue(BeaconDbPrivacyZonePolicy.blocksLookup(null, null, null, listOf(zone)))
     }
 
+    @Test fun blocksLookupWhenUncertaintyOverlapsPrivacyZone() {
+        assertTrue(BeaconDbPrivacyZonePolicy.blocksLookup(10.015, 10.005, 900.0, listOf(zone)))
+    }
+
     @Test fun blocksLookupWhenPositionUncertaintyIsTooLargeToCheckZone() {
-        assertTrue(BeaconDbPrivacyZonePolicy.blocksLookup(10.005, 10.005, 900.0, listOf(zone)))
+        assertTrue(BeaconDbPrivacyZonePolicy.blocksLookup(10.005, 10.005, 100_000.0, listOf(zone)))
     }
 
     @Test fun disabledZonesDoNotBlockLookup() {

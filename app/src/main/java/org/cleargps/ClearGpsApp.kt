@@ -297,6 +297,8 @@ fun ClearGpsApp(
     var airportCatalogRefreshing by remember { mutableStateOf(false) }
     var draftZone by remember { mutableStateOf(emptyList<ZonePoint>()) }
     var draftZonePurpose by remember { mutableStateOf(ZonePurpose.SPOOF) }
+    val spoofZoneDefaultName = stringResource(R.string.zones_spoof_default_name)
+    val privacyZoneDefaultName = stringResource(R.string.zones_privacy_default_name)
     var mapTapMode by remember { mutableStateOf(MapTapMode.NONE) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedCarSubTab by remember { mutableStateOf(CarSubTab.ANDROID_AUTO) }
@@ -3391,9 +3393,9 @@ fun ClearGpsApp(
                                         beaconDbPositionSourceEnabled = enabled
                                         prefs.edit().putBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, enabled).apply()
                                         beaconDbMessage = if (enabled) {
-                                            "BeaconDB включена как источник коррекции и резервной радио-позиции."
+                                            context.getString(R.string.beacondb_source_enabled)
                                         } else {
-                                            "BeaconDB отключена в источниках главного экрана."
+                                            context.getString(R.string.beacondb_source_disabled)
                                         }
                                     }
                                 )
@@ -3892,7 +3894,7 @@ fun ClearGpsApp(
                                     },
                                     onSaveDraft = {
                                         if (draftZone.size >= 3) {
-                                            zoneName = (if (draftZonePurpose == ZonePurpose.PRIVACY) "Зона приватности " else "Зона спуфинга ") + (zones.size + 1); showZoneNameDialog = true
+                                            zoneName = (if (draftZonePurpose == ZonePurpose.PRIVACY) privacyZoneDefaultName else spoofZoneDefaultName) + " " + (zones.size + 1); showZoneNameDialog = true
                                         } else Toast.makeText(context, "Нужно минимум 3 точки на карте.", Toast.LENGTH_SHORT).show()
                                     },
                                     onToggle = { zone, enabled ->
@@ -4535,12 +4537,12 @@ fun ClearGpsApp(
             onDismissRequest = { showZoneNameDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text(if (draftZonePurpose == ZonePurpose.PRIVACY) "Сохранить зону приватности" else "Сохранить зону спуфинга") },
-            text = { OutlinedTextField(value = zoneName, onValueChange = { zoneName = it.take(80) }, label = { Text("Название зоны") }, singleLine = true) },
+            title = { Text(stringResource(if (draftZonePurpose == ZonePurpose.PRIVACY) R.string.zones_save_privacy_title else R.string.zones_save_spoof_title)) },
+            text = { OutlinedTextField(value = zoneName, onValueChange = { zoneName = it.take(80) }, label = { Text(stringResource(R.string.zone_editor_name)) }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     if (draftZone.size >= 3) {
-                        val defaultName = if (draftZonePurpose == ZonePurpose.PRIVACY) "Зона приватности" else "Зона спуфинга"
+                        val defaultName = if (draftZonePurpose == ZonePurpose.PRIVACY) privacyZoneDefaultName else spoofZoneDefaultName
                         zones = zones + SavedRiskZone(
                             name = zoneName.trim().ifBlank { defaultName },
                             points = draftZone.toList(),

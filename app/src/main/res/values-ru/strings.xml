@@ -538,6 +538,15 @@
     <string name="home_source_radio_detail">Оценка положения по совпадениям Wi-Fi и Bluetooth/сотовых точек.</string>
     <string name="home_source_beacondb_title">BeaconDB</string>
     <string name="home_source_beacondb_detail">Внешняя коррекция и резерв радио-позиции. Для сетевых запросов нужно отдельное разрешение.</string>
+    <string name="zones_spoof_default_name">Зона спуфинга</string>
+    <string name="zones_privacy_default_name">Зона приватности</string>
+    <string name="zones_save_privacy_title">Сохранить зону приватности</string>
+    <string name="zones_save_spoof_title">Сохранить зону спуфинга</string>
+    <string name="beacondb_source_enabled">BeaconDB включена как источник коррекции и резервной радио-позиции.</string>
+    <string name="beacondb_source_disabled">BeaconDB отключена в источниках главного экрана.</string>
+    <string name="beacondb_privacy_blocked">BeaconDB отключена: устройство находится в зоне приватности или его положение нельзя надёжно определить.</string>
+    <string name="beacondb_rate_limited">Действует ограничение частоты BeaconDB: новый набор — через 2 минуты, успешный повтор — через 15 минут, повтор после ошибки — через 5 минут.</string>
+    <string name="beacondb_rate_limit_store_failed">Не удалось сохранить ограничение частоты BeaconDB. Запрос не отправлялся.</string>
     <string name="home_sources_aux_heading">ВСПОМОГАТЕЛЬНЫЕ СИГНАЛЫ</string>
     <string name="home_obd_connected">Подключён · вспомогательный сигнал</string>
     <string name="home_obd_disconnected">Не подключён · открыть подключение</string>
