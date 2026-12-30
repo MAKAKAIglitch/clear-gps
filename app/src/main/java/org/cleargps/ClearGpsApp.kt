@@ -7924,43 +7924,78 @@ private fun RadioPointDetailsSheet(
                     .padding(bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-            // Keep the former bottom-sheet handle's vertical breathing room without drawing a handle.
-            Spacer(Modifier.height(28.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = iconContainer,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.width(32.dp).height(4.dp),
+                    shape = RoundedCornerShape(50),
+                    color = colors.outlineVariant
+                ) {}
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.primaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = RoundedCornerShape(17.dp),
+                        color = iconContainer,
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                pointIcon,
+                                contentDescription = kind,
+                                tint = iconTint,
+                                modifier = Modifier.size(27.dp)
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            point.ssid.ifBlank { point.label.ifBlank { kind } },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onPrimaryContainer,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = colors.surface.copy(alpha = 0.72f)
+                            ) {
+                                Text(
+                                    kind,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onSurface
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.radio_point_sightings, point.sightings),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onPrimaryContainer
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
                         Icon(
-                            pointIcon,
-                            contentDescription = kind,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp)
+                            Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.radio_details_close),
+                            tint = colors.onPrimaryContainer
                         )
                     }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        point.ssid.ifBlank { point.label.ifBlank { kind } },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        stringResource(R.string.radio_point_sightings, point.sightings).let { "$kind · $it" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.radio_details_close))
                 }
             }
             HorizontalDivider(color = colors.outlineVariant)
@@ -7969,37 +8004,83 @@ private fun RadioPointDetailsSheet(
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 item(key = "transmitter-ground-truth-action") {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = onSetTransmitterLocation,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(18.dp),
                         enabled = point.type in setOf("wifi", "cell", "ble")
                     ) {
                         Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.radio_details_set_physical))
+                        Text(stringResource(R.string.radio_details_set_physical), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 item(key = "summary") {
                     Surface(
                         Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = colors.surfaceContainerHigh
+                        shape = RoundedCornerShape(22.dp),
+                        color = colors.surfaceContainer
                     ) {
                         Column(
-                            Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            Text(
-                                stringResource(R.string.radio_details_network_info),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = colors.secondaryContainer,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSecondaryContainer)
+                                    }
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Text(
+                                    stringResource(R.string.radio_details_network_info),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.secondaryContainer
+                                ) {
+                                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("RSSI", style = MaterialTheme.typography.labelMedium, color = colors.onSecondaryContainer)
+                                        Text(
+                                            "${point.rssi} dBm",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.tertiaryContainer
+                                ) {
+                                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Пик сигнала", style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryContainer)
+                                        Text(
+                                            "${point.peakRssi} dBm",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.onTertiaryContainer
+                                        )
+                                    }
+                                }
+                            }
                             Text("MAC / ID: " + point.identifier, style = MaterialTheme.typography.bodySmall)
                             if (point.type == "wifi") {
                                 Text("SSID: " + point.ssid.ifBlank { stringResource(R.string.radio_details_ssid_unknown) })
                             }
-                            Text(stringResource(R.string.radio_details_last_rssi, point.rssi, point.peakRssi))
                             if (point.frequency > 0) Text(stringResource(R.string.radio_details_last_frequency, point.frequency))
                             val frequencies = observations.map { it.frequency }.filter { it > 0 }.distinct().sorted()
                             if (point.type == "wifi" && frequencies.isNotEmpty()) {
@@ -8092,7 +8173,7 @@ private fun RadioPointDetailsSheet(
                     item(key = "wifi-network-group") {
                         Surface(
                             Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = colors.secondaryContainer
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -8146,7 +8227,7 @@ private fun RadioPointDetailsSheet(
                     items(wifiNetworkCandidates, key = { "wifi-candidate-${it.point.id}" }) { candidate ->
                         Surface(
                             Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(15.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = colors.surfaceContainerHigh
                         ) {
                             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -8217,13 +8298,13 @@ private fun RadioPointDetailsSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) { Text(stringResource(R.string.radio_details_close_button)) }
                 FilledTonalButton(
                     onClick = onEdit,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
