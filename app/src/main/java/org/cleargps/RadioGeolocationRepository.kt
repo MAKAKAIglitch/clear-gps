@@ -62,18 +62,14 @@ private fun readWifiSsid(result: WifiScanResult): String {
 }
 
 private data class CellObservation(
-    val metadata: CellSignalMetadata,
-    val rssi: Int
+    val technology: CellTechnology,
+    val identifier: String,
+    val rssi: Int,
+    val metadata: CellSignalMetadata? = null
 ) {
-    val type: String get() = metadata.technology.token
-    val mcc: String get() = metadata.mcc
-    val mnc: String get() = metadata.mnc
-    val area: Long get() = metadata.areaCode
-    val cellId: Long get() = metadata.cellId
-
     fun toSignal() = RadioSignal(
         type = "cell",
-        identifier = "$type:$mcc:$mnc:$area:$cellId",
+        identifier = identifier,
         rssi = rssi,
         cellMetadata = metadata
     )
@@ -1576,7 +1572,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 parseCell(info)?.let { observation -> info to observation }
             }
                 .distinctBy { (_, observation) ->
-                    "${observation.type}:${observation.mcc}:${observation.mnc}:${observation.area}:${observation.cellId}"
+                    observation.identifier
                 }
                 .sortedByDescending { (_, observation) -> observation.rssi }
                 .take(MAX_CELLS)
@@ -1676,7 +1672,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     id.mcc,
                     id.mnc,
                     stringMncAvailable = Build.VERSION.SDK_INT >= 28
-                ) ?: return null
+                ) ?: Triple("", "", false)
                 cell(
                     CellTechnology.GSM, plmn.first, plmn.second, plmn.third,
                     id.lac.toLong(), id.cid.toLong(), info.cellSignalStrength.dbm,
@@ -1696,7 +1692,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     id.mcc,
                     id.mnc,
                     stringMncAvailable = Build.VERSION.SDK_INT >= 28
-                ) ?: return null
+                ) ?: Triple("", "", false)
                 cell(
                     CellTechnology.WCDMA, plmn.first, plmn.second, plmn.third,
                     id.lac.toLong(), id.cid.toLong(), info.cellSignalStrength.dbm,
@@ -1716,7 +1712,7 @@ class RadioGeolocationRepository(private val context: Context) {
                     id.mcc,
                     id.mnc,
                     stringMncAvailable = Build.VERSION.SDK_INT >= 28
-                ) ?: return null
+                ) ?: Triple("", "", false)
                 val strength = info.cellSignalStrength
                 cell(
                     CellTechnology.LTE, plmn.first, plmn.second, plmn.third,
@@ -1740,7 +1736,7 @@ class RadioGeolocationRepository(private val context: Context) {
                         legacyMcc = -1,
                         legacyMnc = -1,
                         stringMncAvailable = true
-                    ) ?: return null
+                    ) ?: Triple("", "", false)
                     val strength = info.cellSignalStrength as? CellSignalStrengthNr ?: return null
                     cell(
                         CellTechnology.NR, plmn.first, plmn.second, plmn.third,
@@ -1798,12 +1794,25 @@ class RadioGeolocationRepository(private val context: Context) {
         timingAdvanceValue: Int? = null,
         timingAdvanceUnit: String? = null
     ): CellObservation? {
-        if (!mcc.matches(Regex("^[0-9]{3}$")) ||
-            !mnc.matches(if (mncLengthKnown) Regex("^[0-9]{2,3}$") else Regex("^[0-9]{1,3}$")) ||
-            area < 0L || id <= 0L || rssi !in -160..0
-        ) return null
-        if (technology != CellTechnology.NR && id > Int.MAX_VALUE.toLong()) return null
-        if (technology == CellTechnology.NR && id > 68_719_476_735L) return null
+        if (rssi !in -160..0) return null
+        val validPlmn = mcc.matches(Regex("^[0-9]{3}$")) &&
+            mnc.matches(if (mncLengthKnown) Regex("^[0-9]{2,3}$") else Regex("^[0-9]{1,3}$"))
+        val validCellId = area >= 0L && id > 0L &&
+            ((technology == CellTechnology.NR && id <= 68_719_476_735L) ||
+                (technology != CellTechnology.NR && id <= Int.MAX_VALUE.toLong()))
+        if (!validPlmn || !validCellId) {
+            val physicalId = when (technology) {
+                CellTechnology.GSM -> bsic?.let { "bsic:$it" }
+                CellTechnology.WCDMA -> psc?.let { "psc:$it" }
+                CellTechnology.LTE, CellTechnology.NR -> pci?.let { "pci:$it" }
+            }
+            if (channelNumber == null && physicalId == null) return null
+            val operator = if (validPlmn) "$mcc:$mnc" else "operator-unknown"
+            val signature = listOf("env", technology.token, operator,
+                "channel:${channelNumber ?: "unknown"}",
+                physicalId ?: "physical-id-unknown").joinToString(":")
+            return CellObservation(technology, signature, rssi)
+        }
         val metadata = runCatching {
             CellSignalMetadata(
                 technology = technology,
@@ -1825,7 +1834,12 @@ class RadioGeolocationRepository(private val context: Context) {
                 timingAdvanceUnit = timingAdvanceValue?.let { timingAdvanceUnit }
             )
         }.getOrNull() ?: return null
-        return CellObservation(metadata, rssi)
+        return CellObservation(
+            technology = technology,
+            identifier = "${technology.token}:$mcc:$mnc:$area:$id",
+            rssi = rssi,
+            metadata = metadata
+        )
     }
 
     private suspend fun collectBluetooth(passiveBleOnly: Boolean = false): TimedRadioSignals {
