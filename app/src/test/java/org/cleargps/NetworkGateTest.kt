@@ -215,38 +215,55 @@ class NetworkGateTest {
     }
 
     @Test
-    fun mapResourceAllowlistStillRejectsUnrelatedPaths() {
+    fun mapResourcePolicyAllowsAllPathsOnOpenFreeMapAndEsriDomains() {
+        val providerResources = listOf(
+            "https://tiles.openfreemap.org/styles/liberty",
+            "https://assets.openfreemap.com/unrestricted/provider/resource.bin",
+            "https://subdomain.openfreemap.org/any/path",
+            "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/1/2/3",
+            "https://static-map-tiles-api.arcgis.com/any/path",
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/2/3",
+            "https://services.esri.com/any/path"
+        )
+        providerResources.forEach { url ->
+            val uri = NetworkGate.validateRequest(url, "GET", NetworkGate.Operation.MAP_RESOURCE, mapOnline = true)
+            assertEquals("https", uri.scheme)
+        }
+    }
+
+    @Test
+    fun mapProviderPolicyRejectsLookalikeDomainsAndNonProviderHosts() {
         listOf(
-            "https://tiles.openfreemap.org/private/data-export",
-            "https://tiles.openfreemap.org/planetary/private"
+            "https://evilopenfreemap.org/any/path",
+            "https://openfreemap.org.attacker.example/any/path",
+            "https://evilarcgis.com/any/path",
+            "https://arcgisonline.com.attacker.example/any/path",
+            "https://unrelated.example/any/path"
         ).forEach { url ->
             assertThrows(SecurityException::class.java) {
-                NetworkGate.validateRequest(
-                    url,
-                    "GET",
-                    NetworkGate.Operation.MAP_RESOURCE,
-                    mapOnline = true
-                )
+                NetworkGate.validateRequest(url, "GET", NetworkGate.Operation.MAP_RESOURCE, mapOnline = true)
             }
         }
     }
 
     @Test
-    fun mapRequestsAreBlockedWhenOfflineOrRedirectedOutsideTheAllowlist() {
+    fun mapRequestsRemainHttpsGetOnlyAndBlockedWhenOffline() {
+        listOf(
+            "http://tiles.openfreemap.org/any/path" to "GET",
+            "https://tiles.openfreemap.org/any/path" to "POST",
+            "https://ibasemaps-api.arcgis.com/any/path" to "PUT",
+            "https://tiles.openfreemap.org:8443/any/path" to "GET"
+        ).forEach { (url, method) ->
+            assertThrows(SecurityException::class.java) {
+                NetworkGate.validateRequest(url, method, NetworkGate.Operation.MAP_RESOURCE, mapOnline = true)
+            }
+        }
         assertThrows(SecurityException::class.java) {
             NetworkGate.validateRequest(
                 "https://tiles.openfreemap.org/data/v3/1/1/1.pbf",
                 "GET",
                 NetworkGate.Operation.MAP_RESOURCE,
                 mapOnline = false
-            )
-        }
-        assertThrows(SecurityException::class.java) {
-            NetworkGate.validateRequest(
-                "https://other.openfreemap.org/data/v3/1/1/1.pbf",
-                "GET",
-                NetworkGate.Operation.MAP_RESOURCE,
-                mapOnline = true
             )
         }
     }

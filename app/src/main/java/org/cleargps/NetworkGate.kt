@@ -18,10 +18,11 @@ import javax.net.ssl.HttpsURLConnection
  * - BeaconDB: its documented Ichnaea-compatible /v1/geolocate endpoint requires POST.
  *   This is the one narrow POST exception and is available only after explicit opt-in.
  * - OpenCellID: GET /cell/get only, with the independent source/network switch enabled.
- * - MapLibre: GET resources from the configured OpenFreeMap host while online maps are selected.
+ * - MapLibre: HTTPS GET resources from OpenFreeMap and Esri domains while online maps are selected.
  *
- * No contribution, upload, arbitrary host, redirect target, cleartext URL or other HTTP method
- * is allowlisted. Query strings and request bodies are never written to diagnostics.
+ * Map provider domains are intentionally broad because styles and tile services can reference
+ * different paths and provider subdomains. Writes, cleartext URLs, non-provider hosts and
+ * non-default ports remain blocked. Query strings and request bodies are never logged.
  */
 internal object NetworkGate {
     internal enum class Operation {
@@ -36,7 +37,13 @@ internal object NetworkGate {
     private const val BEACONDB_PATH = "/v1/geolocate"
     private const val OPENCELLID_HOST = "opencellid.org"
     private const val OPENCELLID_PATH = "/cell/get"
-    private const val MAP_HOST = "tiles.openfreemap.org"
+    private val MAP_PROVIDER_DOMAINS = setOf(
+        "openfreemap.org",
+        "openfreemap.com",
+        "arcgis.com",
+        "arcgisonline.com",
+        "esri.com"
+    )
     private const val AIRPORT_CATALOG_HOST = "davidmegginson.github.io"
     private const val AIRPORT_CATALOG_PATH = "/ourairports-data/airports.csv"
     private const val OPENSTREETMAP_HOST = "overpass-api.de"
@@ -90,20 +97,11 @@ internal object NetworkGate {
             }
 
             Operation.MAP_RESOURCE -> {
-                val path = uri.rawPath.orEmpty()
-                // OpenFreeMap's current vector styles load TileJSON and vector tiles from
-                // /planet[/...], alongside style, sprite, font and relief resources.
-                // Keep the host and GET-only checks strict while allowing only documented resource paths.
-                val approvedPath = path.startsWith("/styles/") ||
-                    path == "/planet" || path.startsWith("/planet/") ||
-                    path == "/backup_planet" || path.startsWith("/backup_planet/") ||
-                    path.startsWith("/natural_earth/") ||
-                    path.startsWith("/sprites/") ||
-                    path.startsWith("/data/") ||
-                    path.startsWith("/fonts/") ||
-                    path.startsWith("/assets/")
+                // Permit all provider resource paths and subdomains: styles may reference
+                // separate asset/tile services, and redirects are revalidated per exchange.
+                // Exact suffix boundaries prevent lookalike domains such as evilarcgis.com.
                 if (!mapOnline || normalizedMethod != "GET" ||
-                    host != MAP_HOST || !approvedPath
+                    !isMapProviderHost(host)
                 ) reject()
             }
 
@@ -258,6 +256,11 @@ internal object NetworkGate {
         HttpRequestUtil.setOkHttpClient(client)
         mapResourceClient = client
     }
+
+    private fun isMapProviderHost(host: String): Boolean =
+        MAP_PROVIDER_DOMAINS.any { domain ->
+            host == domain || host.endsWith(".$domain")
+        }
 
     @Suppress("DEPRECATION")
     private fun applicationVersionName(context: Context): String =
