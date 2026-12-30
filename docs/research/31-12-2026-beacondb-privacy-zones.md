@@ -21,6 +21,13 @@ Privacy: this note contains only implementation details; no personal coordinates
 - Privacy zones have a separate green map overlay and a map-layer visibility setting that defaults to hidden. Creating a privacy zone enables its map layer so the newly created polygon is immediately visible.
 - JSON/GeoJSON zone exports and settings-zone backups preserve zone purpose; legacy formats import as spoofing zones.
 
+## Current public BeaconDB API and privacy notes (checked 31-12-2026)
+
+- Official developer information describes `POST /v1/geolocate` as MLS/Ichnaea-compatible and labels BeaconDB experimental; coverage and estimates may be incomplete or unreliable.
+- The current Clear GPS request body already sets `considerIp=false` and disables both `lacf` and `ipf` fallbacks. A BeaconDB answer therefore cannot silently fall back to IP-only or coarse cell positioning when radio matches are absent.
+- The official privacy notice says submitted request-body identifiers (such as queried MAC addresses) and returned coordinates are not recorded in request logs. It does state that standard HTTP logs include the caller IP address, timestamp, URL, and User-Agent, retained for 28 days. Privacy zones prevent the request entirely; outside them, the service still sees normal network metadata.
+- The public geolocation documentation does not clearly guarantee that BLE contributes to `/v1/geolocate`. An independent test published on 25-10-2025 found that BLE was accepted/stored but did not change location resolution at that time. Keep BLE in the combined request for forward compatibility, but treat it as unverified until a controlled live test proves it affects the returned coordinate.
+
 ## Important limitations and follow-up
 
 - BeaconDB accuracy is provider-reported and may be optimistic. The spoof-zone rejection, 15% comparison, and spatial compatibility check are conservative admission heuristics, not an empirically calibrated accuracy guarantee.
