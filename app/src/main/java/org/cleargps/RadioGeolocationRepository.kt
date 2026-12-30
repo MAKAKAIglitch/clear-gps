@@ -436,9 +436,8 @@ class RadioGeolocationRepository(private val context: Context) {
             "cell-sites-local" to it
         }
 
-        // If local SQLite/fingerprint and local cell catalogues cannot produce a fix,
-        // actively ask BeaconDB using the current radio snapshot. A persistent cooldown
-        // prevents repeated scans from flooding the service; user consent is rechecked by
+        // Ask BeaconDB for a correction or fallback using the current combined radio snapshot.
+        // A persistent cooldown prevents repeated scans from flooding the service; consent is rechecked by
         // NetworkGate immediately before the HTTPS request.
         val beaconResultForFusion = beaconCachedResult ?: if (
             beaconSourceEnabled &&
@@ -460,6 +459,11 @@ class RadioGeolocationRepository(private val context: Context) {
             null
         }
 
+        val bestLocalCorrectionReference = listOfNotNull(
+            localEstimateWithFreshness,
+            selectedCellCatalogueEstimate?.second,
+            snapshot.wifiRttEstimate
+        ).minByOrNull { it.accuracyMeters }
         val sourceEstimates = buildList {
             localEstimateWithFreshness
                 ?.takeIf { estimate ->
@@ -523,15 +527,25 @@ class RadioGeolocationRepository(private val context: Context) {
                         },
                         contributingSources = setOf("beacondb")
                     )
-                    add(
-                        RadioPositionFusion.SourceEstimate(
-                            "beacondb",
-                            beaconEstimate,
-                            trustWeight = RadioSourceTrustPolicy.beaconDbTrustWeight(
-                                beaconEstimate.matchedRadioTypes
+                    if (BeaconDbCorrectionPolicy.shouldUse(
+                            bestLocalCorrectionReference, beaconEstimate
+                        )
+                    ) {
+                        add(
+                            RadioPositionFusion.SourceEstimate(
+                                "beacondb",
+                                beaconEstimate,
+                                trustWeight = RadioSourceTrustPolicy.beaconDbTrustWeight(
+                                    beaconEstimate.matchedRadioTypes
+                                )
                             )
                         )
-                    )
+                    } else {
+                        DiagnosticLogStore.log(
+                            context, "BEACONDB",
+                            "Оценка не использована: локальная позиция точнее или координаты источников несовместимы."
+                        )
+                    }
                 }
             }
         }
@@ -1132,7 +1146,7 @@ class RadioGeolocationRepository(private val context: Context) {
     }
 
     /**
-     * Automatic fallback for a radio fix when no local source produced coordinates.
+     * Automatic BeaconDB correction/fallback for the current radio snapshot.
      * The same cooldown policy as the background refresher is used: a changed radio
      * fingerprint can be queried after 2 minutes, successful identical requests refresh
      * after 15 minutes, and failures retry after 5 minutes.
@@ -1196,6 +1210,19 @@ class RadioGeolocationRepository(private val context: Context) {
      * Explicit consent is checked here and again immediately before networking.
      */
     suspend fun lookupBeaconDbAllRadios(): BeaconDbLookupResult {
+        val privacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
+            it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
+        }
+        val trustedPosition = spoofZoneService.lastTrustedPhysicalFix()
+        if (BeaconDbPrivacyZonePolicy.blocksLookup(
+                trustedPosition?.latitude, trustedPosition?.longitude, trustedPosition?.accuracyMeters, privacyZones
+            )
+        ) {
+            return BeaconDbLookupResult(
+                cells = emptyList(),
+                message = "BeaconDB отключена: устройство находится в зоне приватности или его положение неизвестно при активных зонах."
+            )
+        }
         if (CrashLoopGuard.isSafeModeActive(context)) {
             return BeaconDbLookupResult(
                 cells = emptyList(),

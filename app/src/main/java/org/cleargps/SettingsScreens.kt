@@ -185,6 +185,7 @@ import org.cleargps.core.RiskFeedbackCodec
 import org.cleargps.core.RiskFeedbackLabel
 import org.cleargps.core.RiskFeedbackRecord
 import org.cleargps.core.SavedRiskZone
+import org.cleargps.core.ZonePurpose
 import org.cleargps.core.ZonePoint
 import org.cleargps.core.ZoneGeometry
 import org.cleargps.core.ZoneStore
@@ -309,7 +310,7 @@ internal fun ZonesScreen(
     onAirportAvoidanceEnabled: (Boolean) -> Unit, onAirportRadiusMeters: (Int) -> Unit,
     onAirportExclusions: (String) -> Unit, onAirportCatalogOnlineEnabled: (Boolean) -> Unit,
     onRefreshAirportCatalog: () -> Unit,
-    onStartDraw: () -> Unit, onSaveDraft: () -> Unit,
+    onStartDraw: (ZonePurpose) -> Unit, onSaveDraft: () -> Unit,
     onToggle: (SavedRiskZone, Boolean) -> Unit, onEdit: (SavedRiskZone) -> Unit,
     onExportJson: () -> Unit, onExportGeoJson: () -> Unit, onImport: () -> Unit,
     onDelete: (SavedRiskZone) -> Unit, onCancelDraw: () -> Unit
@@ -514,29 +515,35 @@ internal fun ZonesScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.zones_draw_start), style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 FilledTonalButton(
-                    onClick = onStartDraw,
-                    modifier = Modifier.weight(1.15f).heightIn(min = 58.dp),
-                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+                    onClick = { onStartDraw(ZonePurpose.SPOOF) },
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(Icons.Outlined.EditLocationAlt, contentDescription = null)
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        if (mapTapMode == MapTapMode.DRAW_ZONE) stringResource(R.string.zones_draw_enabled)
-                        else stringResource(R.string.zones_draw_start)
-                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.zones_create_spoof))
                 }
                 FilledTonalButton(
-                    onClick = onSaveDraft,
-                    enabled = draftZone.size >= 3,
-                    modifier = Modifier.weight(0.85f).heightIn(min = 58.dp),
-                    shape = RoundedCornerShape(topStart = 12.dp, topEnd = 22.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
+                    onClick = { onStartDraw(ZonePurpose.PRIVACY) },
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                    Icon(Icons.Outlined.Shield, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.zones_save_draft, draftZone.size))
+                    Text(stringResource(R.string.zones_create_privacy))
                 }
+            }
+            FilledTonalButton(
+                onClick = onSaveDraft,
+                enabled = draftZone.size >= 3,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.zones_save_draft, draftZone.size))
             }
             AnimatedVisibility(visible = mapTapMode == MapTapMode.DRAW_ZONE) {
                 Surface(
@@ -650,6 +657,12 @@ internal fun ZonesScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(zone.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (zone.purpose == ZonePurpose.PRIVACY) stringResource(R.string.zones_privacy_label)
+                                    else stringResource(R.string.zones_spoof_label),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (zone.purpose == ZonePurpose.PRIVACY) colors.tertiary else colors.primary
+                                )
                                 Text(
                                     if (zone.enabled) stringResource(R.string.zones_vertices_enabled, zone.points.size)
                                     else stringResource(R.string.zones_vertices_disabled, zone.points.size),

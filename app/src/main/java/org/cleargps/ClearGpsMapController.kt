@@ -13,6 +13,7 @@ import android.location.Location
 import android.net.Uri
 import android.view.animation.DecelerateInterpolator
 import org.cleargps.core.SavedRiskZone
+import org.cleargps.core.ZonePurpose
 import org.cleargps.core.ZonePoint
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.camera.CameraPosition
@@ -52,6 +53,8 @@ class ClearGpsMapController {
     private var accuracySource: GeoJsonSource? = null
     private var anchorSource: GeoJsonSource? = null
     private var polygonSource: GeoJsonSource? = null
+    private var privacyPolygonSource: GeoJsonSource? = null
+    private var privacyLineSource: GeoJsonSource? = null
     private var lineSource: GeoJsonSource? = null
     private var inertialTrailSource: GeoJsonSource? = null
     private var inertialTrailCoordinates: List<MapCoordinate> = emptyList()
@@ -1153,6 +1156,8 @@ class ClearGpsMapController {
         calculatedLocationSource = GeoJsonSource(CALCULATED_SOURCE, emptyCollection())
         calculatedAccuracySource = GeoJsonSource(CALCULATED_ACCURACY_SOURCE, emptyCollection())
         polygonSource = GeoJsonSource(POLYGON_SOURCE, emptyCollection())
+        privacyPolygonSource = GeoJsonSource(PRIVACY_POLYGON_SOURCE, emptyCollection())
+        privacyLineSource = GeoJsonSource(PRIVACY_LINE_SOURCE, emptyCollection())
         lineSource = GeoJsonSource(LINE_SOURCE, emptyCollection())
         inertialTrailSource = GeoJsonSource(INERTIAL_TRAIL_SOURCE, emptyCollection())
         zonePointsSource = GeoJsonSource(ZONE_POINTS_SOURCE, emptyCollection())
@@ -1183,7 +1188,7 @@ class ClearGpsMapController {
             OPENSTREETMAP_STRUCTURES_SOURCE, emptyCollection(), auxiliaryPointSourceOptions
         )
         listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
-            polygonSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
+            polygonSource, privacyPolygonSource, privacyLineSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
             radioPointsSource, beaconDbSource, openCellIdSource,
             cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
@@ -1191,6 +1196,12 @@ class ClearGpsMapController {
 
         style.addLayer(FillLayer(POLYGON_LAYER, POLYGON_SOURCE).withProperties(
             PropertyFactory.fillColor("#E85D75"), PropertyFactory.fillOpacity(0.17f)
+        ))
+        style.addLayer(FillLayer(PRIVACY_POLYGON_LAYER, PRIVACY_POLYGON_SOURCE).withProperties(
+            PropertyFactory.fillColor("#2EAD68"), PropertyFactory.fillOpacity(0.16f)
+        ))
+        style.addLayer(LineLayer(PRIVACY_LINE_LAYER, PRIVACY_LINE_SOURCE).withProperties(
+            PropertyFactory.lineColor("#218A50"), PropertyFactory.lineWidth(3.0f), PropertyFactory.lineOpacity(0.95f)
         ))
         style.addLayer(LineLayer(LINE_LAYER, LINE_SOURCE).withProperties(
             PropertyFactory.lineColor("#D94B68"), PropertyFactory.lineWidth(3.0f), PropertyFactory.lineOpacity(0.95f)
@@ -1464,9 +1475,14 @@ class ClearGpsMapController {
     private fun renderZones() {
         if (!mapReady) return
         val polygons = ArrayList<Feature>()
+        val privacyPolygons = ArrayList<Feature>()
         val zoneLines = ArrayList<Feature>()
+        val privacyLines = ArrayList<Feature>()
         val labels = ArrayList<Feature>()
-        savedZones.filter { it.enabled && layerVisibility.showRiskZones }.forEach { zone ->
+        savedZones.filter { zone ->
+            zone.enabled && ((zone.purpose == ZonePurpose.SPOOF && layerVisibility.showRiskZones) ||
+                (zone.purpose == ZonePurpose.PRIVACY && layerVisibility.showPrivacyZones))
+        }.forEach { zone ->
             val progress = if (zone.id == animatingZoneId) zoneAnimationProgress else 1f
             val center = zoneCenter(zone.points)
             val animated = if (center != null && progress < 1f) zone.points.map { point ->
@@ -1477,18 +1493,30 @@ class ClearGpsMapController {
             if (points.size >= 3) {
                 val ring = points.toMutableList()
                 if (ring.first() != ring.last()) ring.add(ring.first())
-                polygons.add(Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
+                val polygon = Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
                     addStringProperty("zoneId", zone.id)
                     addStringProperty("zoneName", zone.name)
-                })
-                zoneLines.add(Feature.fromGeometry(LineString.fromLngLats(ring)))
-                center?.let { labels.add(Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)).apply {
-                    addStringProperty("zoneId", zone.id)
-                    addStringProperty("zoneName", zone.name)
-                }) }
-            } else if (points.size >= 2) zoneLines.add(Feature.fromGeometry(LineString.fromLngLats(points)))
+                }
+                val line = Feature.fromGeometry(LineString.fromLngLats(ring))
+                if (zone.purpose == ZonePurpose.PRIVACY) {
+                    privacyPolygons.add(polygon)
+                    privacyLines.add(line)
+                } else {
+                    polygons.add(polygon)
+                    zoneLines.add(line)
+                    center?.let { labels.add(Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)).apply {
+                        addStringProperty("zoneId", zone.id)
+                        addStringProperty("zoneName", zone.name)
+                    }) }
+                }
+            } else if (points.size >= 2) {
+                val line = Feature.fromGeometry(LineString.fromLngLats(points))
+                if (zone.purpose == ZonePurpose.PRIVACY) privacyLines.add(line) else zoneLines.add(line)
+            }
         }
         polygonSource?.setGeoJson(FeatureCollection.fromFeatures(polygons.toTypedArray()))
+        privacyPolygonSource?.setGeoJson(FeatureCollection.fromFeatures(privacyPolygons.toTypedArray()))
+        privacyLineSource?.setGeoJson(FeatureCollection.fromFeatures(privacyLines.toTypedArray()))
         zoneLabelsSource?.setGeoJson(FeatureCollection.fromFeatures(labels.toTypedArray()))
         val draftPoints = draftZone.map { Point.fromLngLat(it.longitude, it.latitude) }
         if (draftPoints.size >= 2) zoneLines.add(Feature.fromGeometry(LineString.fromLngLats(draftPoints)))
@@ -1715,6 +1743,8 @@ class ClearGpsMapController {
         private const val ACCURACY_SOURCE = "cleargps-accuracy"
         private const val ANCHOR_SOURCE = "cleargps-anchor"
         private const val POLYGON_SOURCE = "cleargps-risk-polygon"
+        private const val PRIVACY_POLYGON_SOURCE = "cleargps-privacy-polygon"
+        private const val PRIVACY_LINE_SOURCE = "cleargps-privacy-line"
         private const val LINE_SOURCE = "cleargps-risk-line"
         private const val ZONE_POINTS_SOURCE = "cleargps-zone-points"
         private const val ZONE_LABELS_SOURCE = "cleargps-zone-labels"
@@ -1760,6 +1790,8 @@ class ClearGpsMapController {
         private const val ANCHOR_HALO_LAYER = "cleargps-anchor-halo"
         private const val ANCHOR_DOT_LAYER = "cleargps-anchor-dot"
         private const val POLYGON_LAYER = "cleargps-risk-polygon-layer"
+        private const val PRIVACY_POLYGON_LAYER = "cleargps-privacy-polygon-layer"
+        private const val PRIVACY_LINE_LAYER = "cleargps-privacy-line-layer"
         private const val LINE_LAYER = "cleargps-risk-line-layer"
         private const val INERTIAL_TRAIL_SOURCE = "cleargps-inertial-trail-source"
         private const val INERTIAL_TRAIL_LAYER = "cleargps-inertial-trail-layer"

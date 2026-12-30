@@ -500,6 +500,12 @@
     <string name="map_layer_zones_title">Зоны</string>
     <string name="map_layer_spoof_zones">Зоны спуфинга</string>
     <string name="map_layer_spoof_zones_detail">Сохранённые зоны; черновик рисования остаётся видимым.</string>
+    <string name="map_layer_privacy_zones">Зоны приватности</string>
+    <string name="map_layer_privacy_zones_detail">Внутри этих зон запросы BeaconDB и использование её кэша отключены.</string>
+    <string name="zones_create_spoof">Зона спуфинга</string>
+    <string name="zones_create_privacy">Зона приватности</string>
+    <string name="zones_privacy_label">Зона приватности · блокирует BeaconDB</string>
+    <string name="zones_spoof_label">Зона спуфинга</string>
     <string name="home_open_map">Открыть карту</string>
     <string name="home_current_position">Текущее положение</string>
     <string name="home_mock_active">Mock GPS активен</string>

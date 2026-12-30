@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.cleargps.core.SavedRiskZone
 import org.cleargps.core.ZonePoint
+import org.cleargps.core.ZonePurpose
 import java.io.InputStream
 import java.util.Base64
 
@@ -24,7 +25,8 @@ internal data class SettingsZoneBackupSnapshot(
 internal object SettingsZoneBackupCodec {
     const val LEGACY_HEADER = "CLEAR_GPS_SETTINGS_ZONES|1"
     const val VERSION_2_HEADER = "CLEAR_GPS_SETTINGS_ZONES|2"
-    const val HEADER = "CLEAR_GPS_SETTINGS_ZONES|3"
+    const val VERSION_3_HEADER = "CLEAR_GPS_SETTINGS_ZONES|3"
+    const val HEADER = "CLEAR_GPS_SETTINGS_ZONES|4"
     const val MAX_BYTES = 2 * 1024 * 1024
     const val MAX_ZONES = 100
     const val MAX_POINTS_PER_ZONE = 1_000
@@ -46,6 +48,7 @@ internal object SettingsZoneBackupCodec {
         val enabled: Boolean,
         val createdAt: Long,
         val expectedPoints: Int,
+        val purpose: ZonePurpose = ZonePurpose.SPOOF,
         val points: MutableList<ZonePoint> = mutableListOf()
     )
 
@@ -74,7 +77,7 @@ internal object SettingsZoneBackupCodec {
             require(seenIds.add(zone.id)) { "Duplicate risk-zone ID." }
             lines += listOf(
                 "Z", token(zone.id), token(zone.name), bit(zone.enabled),
-                zone.createdAt.toString(), zone.points.size.toString()
+                zone.createdAt.toString(), zone.purpose.name, zone.points.size.toString()
             ).joinToString("|")
             zone.points.forEach { point ->
                 lines += listOf(
@@ -97,7 +100,8 @@ internal object SettingsZoneBackupCodec {
         val version = when (header) {
             LEGACY_HEADER -> 1
             VERSION_2_HEADER -> 2
-            HEADER -> 3
+            VERSION_3_HEADER -> 3
+            HEADER -> 4
             else -> throw IllegalArgumentException("Unsupported settings backup format.")
         }
         val acceptedSettingKeys = when (version) {
@@ -120,7 +124,8 @@ internal object SettingsZoneBackupCodec {
                 name = pending.name,
                 points = pending.points.toList(),
                 enabled = pending.enabled,
-                createdAt = pending.createdAt
+                createdAt = pending.createdAt,
+                purpose = pending.purpose
             )
             current = null
         }
@@ -138,7 +143,7 @@ internal object SettingsZoneBackupCodec {
                 }
                 "Z" -> {
                     finishZone()
-                    require(fields.size == 6) { "Invalid risk-zone header." }
+                    require(fields.size == if (version >= 4) 7 else 6) { "Invalid risk-zone header." }
                     require(zones.size < MAX_ZONES) { "Too many risk zones." }
                     val id = fromToken(fields[1]).also {
                         require(it.isNotBlank() && it.length <= 128 && zoneIds.add(it)) { "Invalid or duplicate risk-zone ID." }
@@ -149,10 +154,14 @@ internal object SettingsZoneBackupCodec {
                     val createdAt = fields[4].toLongOrNull()
                         ?.also { require(it in 0L..Long.MAX_VALUE) }
                         ?: throw IllegalArgumentException("Invalid risk-zone date.")
-                    val pointsCount = fields[5].toIntOrNull()
+                    val purpose = if (version >= 4) runCatching { ZonePurpose.valueOf(fields[5]) }
+                        .getOrElse { throw IllegalArgumentException("Invalid risk-zone purpose.") }
+                    else ZonePurpose.SPOOF
+                    val pointsIndex = if (version >= 4) 6 else 5
+                    val pointsCount = fields[pointsIndex].toIntOrNull()
                         ?.also { require(it in 3..MAX_POINTS_PER_ZONE) }
                         ?: throw IllegalArgumentException("Invalid risk-zone point count.")
-                    current = PendingZone(id, name, enabled, createdAt, pointsCount)
+                    current = PendingZone(id, name, enabled, createdAt, pointsCount, purpose)
                 }
                 "P" -> {
                     require(fields.size == 4) { "Invalid risk-zone point." }

@@ -185,6 +185,7 @@ import org.cleargps.core.RiskFeedbackCodec
 import org.cleargps.core.RiskFeedbackLabel
 import org.cleargps.core.RiskFeedbackRecord
 import org.cleargps.core.SavedRiskZone
+import org.cleargps.core.ZonePurpose
 import org.cleargps.core.ZonePoint
 import org.cleargps.core.ZoneGeometry
 import org.cleargps.core.ZoneStore
@@ -295,6 +296,7 @@ fun ClearGpsApp(
     var airportCatalogSnapshot by remember { mutableStateOf(AirportCatalogStore.load(context)) }
     var airportCatalogRefreshing by remember { mutableStateOf(false) }
     var draftZone by remember { mutableStateOf(emptyList<ZonePoint>()) }
+    var draftZonePurpose by remember { mutableStateOf(ZonePurpose.SPOOF) }
     var mapTapMode by remember { mutableStateOf(MapTapMode.NONE) }
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedCarSubTab by remember { mutableStateOf(CarSubTab.ANDROID_AUTO) }
@@ -3871,15 +3873,16 @@ fun ClearGpsApp(
                                             }
                                         }
                                     },
-                                    onStartDraw = {
+                                    onStartDraw = { purpose ->
                                         draftZone = emptyList()
+                                        draftZonePurpose = purpose
                                         mapTapMode = MapTapMode.DRAW_ZONE
                                         mapController.updateZones(zones, draftZone)
                                         navigateToTab(AppTab.MAP)
                                     },
                                     onSaveDraft = {
                                         if (draftZone.size >= 3) {
-                                            zoneName = "Зона спуфинга " + (zones.size + 1); showZoneNameDialog = true
+                                            zoneName = (if (draftZonePurpose == ZonePurpose.PRIVACY) "Зона приватности " else "Зона спуфинга ") + (zones.size + 1); showZoneNameDialog = true
                                         } else Toast.makeText(context, "Нужно минимум 3 точки на карте.", Toast.LENGTH_SHORT).show()
                                     },
                                     onToggle = { zone, enabled ->
@@ -4518,13 +4521,23 @@ fun ClearGpsApp(
             onDismissRequest = { showZoneNameDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("Сохранить зону спуфинга") },
+            title = { Text(if (draftZonePurpose == ZonePurpose.PRIVACY) "Сохранить зону приватности" else "Сохранить зону спуфинга") },
             text = { OutlinedTextField(value = zoneName, onValueChange = { zoneName = it.take(80) }, label = { Text("Название зоны") }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     if (draftZone.size >= 3) {
-                        zones = zones + SavedRiskZone(name = zoneName.trim().ifBlank { "Зона спуфинга" }, points = draftZone.toList())
-                        ZoneStore.saveAll(context, zones); draftZone = emptyList(); mapTapMode = MapTapMode.NONE
+                        val defaultName = if (draftZonePurpose == ZonePurpose.PRIVACY) "Зона приватности" else "Зона спуфинга"
+                        zones = zones + SavedRiskZone(
+                            name = zoneName.trim().ifBlank { defaultName },
+                            points = draftZone.toList(),
+                            purpose = draftZonePurpose
+                        )
+                        ZoneStore.saveAll(context, zones)
+                        if (draftZonePurpose == ZonePurpose.PRIVACY) {
+                            mapLayerVisibility = mapLayerVisibility.copy(showPrivacyZones = true)
+                            MapLayerPreferences.save(prefs, mapLayerVisibility)
+                        }
+                        draftZone = emptyList(); mapTapMode = MapTapMode.NONE
                         mapController.updateZones(zones, draftZone); showZoneNameDialog = false
                         Toast.makeText(context, "Зона сохранена на устройстве", Toast.LENGTH_SHORT).show()
                     }

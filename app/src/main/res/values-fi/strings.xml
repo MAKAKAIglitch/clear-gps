@@ -500,6 +500,12 @@
     <string name="map_layer_zones_title">Zones</string>
     <string name="map_layer_spoof_zones">Spoofing zones</string>
     <string name="map_layer_spoof_zones_detail">Saved zones; the drawing draft remains visible.</string>
+    <string name="map_layer_privacy_zones">Privacy zones</string>
+    <string name="map_layer_privacy_zones_detail">BeaconDB lookups and cached estimates are disabled inside these zones.</string>
+    <string name="zones_create_spoof">Spoofing zone</string>
+    <string name="zones_create_privacy">Privacy zone</string>
+    <string name="zones_privacy_label">Privacy zone · blocks BeaconDB</string>
+    <string name="zones_spoof_label">Spoofing zone</string>
     <string name="home_open_map">Open map</string>
     <string name="home_current_position">Current position</string>
     <string name="home_mock_active">Mock GPS active</string>

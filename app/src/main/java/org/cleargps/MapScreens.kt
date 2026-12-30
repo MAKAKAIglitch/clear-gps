@@ -563,6 +563,9 @@ internal fun MapLayersBottomSheet(
             MapLayerToggleRow(stringResource(R.string.map_layer_spoof_zones), stringResource(R.string.map_layer_spoof_zones_detail), visibility.showRiskZones) {
                 onVisibilityChange(visibility.copy(showRiskZones = it))
             }
+            MapLayerToggleRow(stringResource(R.string.map_layer_privacy_zones), stringResource(R.string.map_layer_privacy_zones_detail), visibility.showPrivacyZones) {
+                onVisibilityChange(visibility.copy(showPrivacyZones = it))
+            }
             Spacer(Modifier.height(18.dp))
         }
     }

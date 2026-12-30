@@ -8,6 +8,7 @@ data class MapLayerVisibility(
     val showCellPoints: Boolean = true,
     val showBlePoints: Boolean = true,
     val showRiskZones: Boolean = true,
+    val showPrivacyZones: Boolean = false,
     val showPositionCenters: Boolean = true,
     val showManualAnchor: Boolean = true,
     val showBeaconDbEstimate: Boolean = true,
@@ -30,6 +31,7 @@ internal object MapLayerPreferences {
     private const val KEY_CELLS = "map_layer_cells"
     private const val KEY_BLE = "map_layer_ble"
     private const val KEY_ZONES = "map_layer_zones"
+    private const val KEY_PRIVACY_ZONES = "map_layer_privacy_zones"
     private const val KEY_CENTERS = "map_layer_centers"
     private const val KEY_ANCHOR = "map_layer_manual_anchor"
     private const val KEY_BEACONDB = "map_layer_beacondb"
@@ -42,6 +44,7 @@ internal object MapLayerPreferences {
         showCellPoints = prefs.getBoolean(KEY_CELLS, true),
         showBlePoints = prefs.getBoolean(KEY_BLE, true),
         showRiskZones = prefs.getBoolean(KEY_ZONES, true),
+        showPrivacyZones = prefs.getBoolean(KEY_PRIVACY_ZONES, false),
         showPositionCenters = prefs.getBoolean(KEY_CENTERS, true),
         showManualAnchor = prefs.getBoolean(KEY_ANCHOR, true),
         showBeaconDbEstimate = prefs.getBoolean(KEY_BEACONDB, true),
@@ -56,6 +59,7 @@ internal object MapLayerPreferences {
             .putBoolean(KEY_CELLS, value.showCellPoints)
             .putBoolean(KEY_BLE, value.showBlePoints)
             .putBoolean(KEY_ZONES, value.showRiskZones)
+            .putBoolean(KEY_PRIVACY_ZONES, value.showPrivacyZones)
             .putBoolean(KEY_CENTERS, value.showPositionCenters)
             .putBoolean(KEY_ANCHOR, value.showManualAnchor)
             .putBoolean(KEY_BEACONDB, value.showBeaconDbEstimate)

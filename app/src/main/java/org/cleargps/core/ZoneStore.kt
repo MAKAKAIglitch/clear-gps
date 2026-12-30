@@ -76,7 +76,7 @@ object ZoneStore {
             obj.put("points", points)
             array.put(obj)
         }
-        val legacy = valid.firstOrNull { it.enabled } ?: valid.firstOrNull()
+        val legacy = valid.firstOrNull { it.enabled && it.purpose == ZonePurpose.SPOOF } ?: valid.firstOrNull { it.purpose == ZonePurpose.SPOOF }
         val legacyValue = legacy?.points?.joinToString("\n") { it.latitude.toString() + "," + it.longitude } 
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_ZONES, array.toString())
@@ -86,14 +86,14 @@ object ZoneStore {
 
     /** Compatibility method for the original single-zone service API. */
     fun load(context: Context): List<ZonePoint> =
-        loadAll(context).firstOrNull { it.enabled }?.points ?: emptyList()
+        loadAll(context).firstOrNull { it.enabled && it.purpose == ZonePurpose.SPOOF }?.points ?: emptyList()
 
     /** Compatibility method for callers that still save a single risk zone. */
     fun save(context: Context, points: List<ZonePoint>) {
         val valid = points.filter { validPoint(it.latitude, it.longitude) }
         val current = loadAll(context)
         val replacement = if (valid.size >= 3) {
-            val existing = current.firstOrNull()
+            val existing = current.firstOrNull { it.purpose == ZonePurpose.SPOOF }
             val zone = SavedRiskZone(
                 id = existing?.id ?: UUID.randomUUID().toString(),
                 name = existing?.name ?: "Зона риска",

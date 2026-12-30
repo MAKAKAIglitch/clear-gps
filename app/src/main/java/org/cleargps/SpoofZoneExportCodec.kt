@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.cleargps.core.SavedRiskZone
 import org.cleargps.core.ZonePoint
+import org.cleargps.core.ZonePurpose
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -13,7 +14,7 @@ internal object SpoofZoneExportCodec {
     const val MAX_ZONES = 100
     const val MAX_POINTS_PER_ZONE = 1_000
     private const val FORMAT = "clear-gps-spoof-zones"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun encodeJson(zones: List<SavedRiskZone>): String {
         validateZones(zones)
@@ -27,6 +28,7 @@ internal object SpoofZoneExportCodec {
                         .put("name", zone.name)
                         .put("enabled", zone.enabled)
                         .put("createdAt", zone.createdAt)
+                        .put("purpose", zone.purpose.name)
                         .put("points", JSONArray().apply {
                             zone.points.forEach { point ->
                                 put(JSONObject().put("lat", point.latitude).put("lon", point.longitude))
@@ -62,6 +64,7 @@ internal object SpoofZoneExportCodec {
                             .put("name", zone.name)
                             .put("enabled", zone.enabled)
                             .put("createdAt", zone.createdAt)
+                            .put("purpose", zone.purpose.name)
                         )
                         .put("geometry", JSONObject()
                             .put("type", "Polygon")
@@ -81,7 +84,7 @@ internal object SpoofZoneExportCodec {
         val zones = when (root.optString("type")) {
             "FeatureCollection" -> decodeGeoJson(root)
             else -> {
-                require(root.optString("format") == FORMAT && root.optInt("version") == VERSION) {
+                require(root.optString("format") == FORMAT && root.optInt("version") in 1..VERSION) {
                     "Неизвестный формат JSON/GeoJSON зон."
                 }
                 decodeJsonZones(root.optJSONArray("zones")
@@ -137,7 +140,9 @@ internal object SpoofZoneExportCodec {
                         name = zone.optString("name").ifBlank { "Imported zone ${index + 1}" },
                         points = parsePoints(points, longitudeFirst = false),
                         enabled = zone.optBoolean("enabled", true),
-                        createdAt = zone.optLong("createdAt", 0L)
+                        createdAt = zone.optLong("createdAt", 0L),
+                        purpose = runCatching { ZonePurpose.valueOf(zone.optString("purpose", "SPOOF").uppercase()) }
+                            .getOrDefault(ZonePurpose.SPOOF)
                     )
                 )
             }
@@ -172,7 +177,9 @@ internal object SpoofZoneExportCodec {
                         name = properties.optString("name").ifBlank { "Imported zone ${index + 1}" },
                         points = parsePoints(outerRing, longitudeFirst = true),
                         enabled = properties.optBoolean("enabled", true),
-                        createdAt = properties.optLong("createdAt", 0L)
+                        createdAt = properties.optLong("createdAt", 0L),
+                        purpose = runCatching { ZonePurpose.valueOf(properties.optString("purpose", "SPOOF").uppercase()) }
+                            .getOrDefault(ZonePurpose.SPOOF)
                     )
                 )
             }
