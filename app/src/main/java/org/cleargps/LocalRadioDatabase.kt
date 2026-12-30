@@ -930,9 +930,11 @@ internal fun estimateWifiBandCentroidPosition(
     }
     val selected = WifiBandCentroidProfile.estimate(anchors).selected ?: return null
     val matchedSignals = wifiMatches.map { it.first }
-        .filter { it.identifier in selected.matchedIdentifiers &&
-            WifiBandCentroidProfile.Band.fromFrequencyMhz(it.frequency) == selected.band }
-        .distinctBy { it.identifier.lowercase(Locale.ROOT) }
+        .filter {
+            canonicalRadioIdentifier(it.identifier) in selected.matchedIdentifiers &&
+                WifiBandCentroidProfile.Band.fromFrequencyMhz(it.frequency) == selected.band
+        }
+        .distinctBy { canonicalRadioIdentifier(it.identifier) }
     if (matchedSignals.size < 2) return null
     val fingerprint = radioSignalHash(matchedSignals)
     return RadioEstimate(
@@ -960,9 +962,18 @@ internal fun estimateRadioAnchorPosition(
 ): RadioEstimate? {
     // BLE observations are receiver locations, not transmitter locations. BLE anchors
     // are handled only by estimateBleBeaconCentroidPosition using transmitter_ground_truth.
-    val candidates = matches.asSequence()
+    // Several exported MAC spellings can resolve to the same stored radio point.
+    // Keep only the strongest observation for each canonical transmitter identity.
+    val strongestMatches = matches
+        .asSequence()
         .filter { it.first.type != "ble" }
-        .distinctBy { it.first.type + "|" + it.first.identifier }
+        .groupBy { (signal, _) ->
+            signal.type + "|" + canonicalRadioIdentifier(signal.identifier)
+        }
+        .values
+        .mapNotNull { aliases -> aliases.maxByOrNull { it.first.rssi } }
+
+    val candidates = strongestMatches.asSequence()
         .mapNotNull { (signal, point) ->
             val lat = point.latitude ?: return@mapNotNull null
             val lon = point.longitude ?: return@mapNotNull null

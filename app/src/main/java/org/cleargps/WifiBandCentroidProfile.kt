@@ -88,7 +88,6 @@ internal object WifiBandCentroidProfile {
 
     fun estimate(input: List<Anchor>): Evaluation {
         val valid = input.asSequence()
-            .distinctBy { it.identifier.lowercase() + "|" + it.frequencyMhz }
             .filter { anchor ->
                 anchor.latitude.isFinite() && anchor.latitude in -90.0..90.0 &&
                     anchor.longitude.isFinite() && anchor.longitude in -180.0..180.0 &&
@@ -98,8 +97,13 @@ internal object WifiBandCentroidProfile {
                     anchor.positionSource.isNotBlank() &&
                     Band.fromFrequencyMhz(anchor.frequencyMhz) != null
             }
+            // Validate before grouping so a malformed alias cannot hide a valid observation.
+            .groupBy {
+                canonicalRadioIdentifier(it.identifier) + "|" + it.frequencyMhz
+            }
+            .values
+            .mapNotNull { aliases -> aliases.maxByOrNull { it.rssiDbm } }
             .take(120)
-            .toList()
 
         val bandEstimates = Band.values().mapNotNull { band ->
             estimateBand(valid.filter { Band.fromFrequencyMhz(it.frequencyMhz) == band }, band)
@@ -114,7 +118,10 @@ internal object WifiBandCentroidProfile {
     }
 
     private fun estimateBand(input: List<Anchor>, band: Band): Estimate? {
-        val uniqueAnchors = input.distinctBy { it.identifier.lowercase() }
+        val uniqueAnchors = input
+            .groupBy { canonicalRadioIdentifier(it.identifier) }
+            .values
+            .mapNotNull { aliases -> aliases.maxByOrNull { it.rssiDbm } }
         if (uniqueAnchors.size < MIN_ANCHORS) return null
         val config = settings.getValue(band)
         val candidates = uniqueAnchors.map { anchor ->
@@ -185,7 +192,9 @@ internal object WifiBandCentroidProfile {
             accuracyMeters = accuracy,
             anchorCount = inliers.size,
             averageRssiDbm = averageRssi,
-            matchedIdentifiers = inliers.map { it.anchor.identifier }.toSet()
+            matchedIdentifiers = inliers.map {
+                canonicalRadioIdentifier(it.anchor.identifier)
+            }.toSet()
         )
     }
 

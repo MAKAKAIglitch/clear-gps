@@ -190,6 +190,42 @@ class LocalSignalPositionTest {
         assertTrue(old.accuracyMeters > fresh.accuracyMeters)
     }
 
+    @Test fun anchorEstimatorCountsMacAliasesAsOnePhysicalTransmitter() {
+        val now = 1_000_000L
+        fun point(id: Long, identifier: String, lat: Double, lon: Double) =
+            RadioPointRecord(
+                id = id, type = "wifi", identifier = identifier, label = "", ssid = "", notes = "",
+                latitude = lat, longitude = lon, accuracyMeters = 100.0,
+                rssi = -60, peakRssi = -55, frequency = 2412,
+                firstSeen = now - 5_000, lastSeen = now - 1_000, sightings = 4,
+                positionSource = "manual-edit"
+            )
+
+        val matches = listOf(
+            RadioSignal("wifi", "AA:BB:CC:DD:EE:01", -80) to
+                point(1, "aa:bb:cc:dd:ee:01", 55.0000, 40.0000),
+            // Same physical AP in another export format, with a stronger observation.
+            RadioSignal("wifi", "aabb.ccdd.ee01", -45) to
+                point(1, "aa:bb:cc:dd:ee:01", 55.0000, 40.0000),
+            RadioSignal("wifi", "aa:bb:cc:dd:ee:02", -60) to
+                point(2, "aa:bb:cc:dd:ee:02", 55.0002, 40.0001),
+            RadioSignal("wifi", "aa:bb:cc:dd:ee:03", -62) to
+                point(3, "aa:bb:cc:dd:ee:03", 54.9999, 40.0002)
+        )
+
+        val estimate = requireNotNull(estimateRadioAnchorPosition(matches, now))
+
+        assertEquals(3, estimate.matchedCount)
+        assertEquals(
+            setOf(
+                "wifi|aa:bb:cc:dd:ee:01",
+                "wifi|aa:bb:cc:dd:ee:02",
+                "wifi|aa:bb:cc:dd:ee:03"
+            ),
+            estimate.matchedRadioIdentifiers
+        )
+    }
+
     @Test fun bleAnchorsExpireEarlierThanWifiAnchors() {
         val day = 24L * 60L * 60L * 1_000L
         assertTrue(radioAnchorMaxAgeMillis("wifi") >= 5L * 365L * day)

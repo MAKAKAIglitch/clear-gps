@@ -79,6 +79,25 @@ class WifiBandCentroidProfileTest {
     }
 
     @Test
+    fun macAliasesCountAsOneAnchorAndKeepTheStrongestObservation() {
+        val estimate = Wifi24GHzCentroidProfile.estimate(listOf(
+            anchor("AA:BB:CC:DD:EE:01", 0.0, 0.0, 2_412, rssi = -90),
+            anchor("aa-bb-cc-dd-ee-01", 5_000.0, 5_000.0, 2_412, rssi = -45),
+            anchor("AA:BB:CC:DD:EE:02", 30.0, 0.0, 2_412, rssi = -55)
+        ))
+
+        assertNotNull(estimate)
+        assertEquals(2, estimate!!.anchorCount)
+        assertEquals(
+            setOf("aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"),
+            estimate.matchedIdentifiers
+        )
+        // The stronger alias is selected, not the distant weaker duplicate.
+        assertTrue(abs(estimate.longitude - baseLon) < 0.001)
+        assertTrue(abs(estimate.latitude - baseLat) < 0.001)
+    }
+
+    @Test
     fun namedProfileRejectsOtherBands() {
         val mixed = square(2_412, "24-") + square(5_180, "5-")
 
