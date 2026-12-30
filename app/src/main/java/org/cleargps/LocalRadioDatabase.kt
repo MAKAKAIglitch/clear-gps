@@ -977,7 +977,7 @@ internal fun estimateWifiBandCentroidPosition(
         matchedCount = selected.anchorCount,
         matchedRadioTypes = setOf("wifi"),
         matchedRadioIdentifiers = matchedSignals.map {
-            "wifi|\u0024{canonicalRadioIdentifier(it.identifier)}"
+            "wifi|${canonicalRadioIdentifier(it.identifier)}"
         }.toSet(),
         measurementElapsedRealtimeNanos = matchedSignals.mapNotNull {
             it.observedAtElapsedRealtimeNanos

@@ -220,6 +220,11 @@ class WifiBandCentroidProfileTest {
         assertNotNull(estimate)
         assertEquals(setOf("wifi"), estimate!!.matchedRadioTypes)
         assertEquals(4, estimate.matchedCount)
+        assertEquals(estimate.matchedCount, estimate.matchedRadioIdentifiers.size)
+        assertEquals(
+            setOf("wifi|wifi-a", "wifi|wifi-b", "wifi|wifi-c", "wifi|wifi-d"),
+            estimate.matchedRadioIdentifiers
+        )
         assertTrue(estimate.matchedRadioIdentifiers.all { it.startsWith("wifi|") })
         assertEquals(setOf(Wifi24GHzCentroidProfile.PROFILE_ID), estimate.contributingSources)
     }
