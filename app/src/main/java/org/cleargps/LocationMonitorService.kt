@@ -2522,7 +2522,7 @@ class LocationMonitorService : Service(), LocationListener {
         // still report an active output; repeated external mock callbacks must not repeatedly
         // unregister providers or flood diagnostic logs.
         val ownOutputActive = prefs.getBoolean(KEY_MOCK_OUTPUT_ACTIVE, false) ||
-            prefs.getBoolean(KEY_FUSED_MOCK_ACTIVE, false)
+            prefs.getBoolean(KEY_SYSTEM_FUSED_MOCK_ACTIVE, false)
         if (ownOutputActive) mock?.disable()
         persistDecision(result)
         prefs.edit()
@@ -3187,8 +3187,7 @@ class LocationMonitorService : Service(), LocationListener {
         const val KEY_MOCK_ENABLED = "mock_enabled"
         const val KEY_MOCK_OUTPUT_ACTIVE = "mock_output_active"
         const val KEY_MOCK_LAST_PUBLISHED_ELAPSED_MS = "mock_last_published_elapsed_ms"
-        const val KEY_FUSED_MOCK_ACTIVE = "fused_mock_active"
-        const val KEY_FUSED_MOCK_STATUS = "fused_mock_status"
+        const val KEY_SYSTEM_FUSED_MOCK_ACTIVE = "fused_mock_active"
         const val KEY_STATE = "state"
         const val KEY_SCORE = "risk_score"
         const val KEY_REASONS = "risk_reasons"

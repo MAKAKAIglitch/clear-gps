@@ -9,7 +9,7 @@ class MockLocationOutputPolicyTest {
     private val apiLevels = listOf(26, 30, 31, 35)
 
     @Test
-    fun gpsAndAutoModesNeverReplacePhysicalGpsOrNetworkInputs() {
+    fun gpsAndAutoModesPreservePhysicalInputsWhenSystemFusedIsUnavailable() {
         for (apiLevel in apiLevels) {
             val expected = if (apiLevel >= 31) listOf("fused") else emptyList()
             assertEquals(
@@ -69,7 +69,7 @@ class MockLocationOutputPolicyTest {
     }
 
     @Test
-    fun fusedSystemProviderAppearsAtAndroid12AndLaterOnly() {
+    fun androidSystemFusedProviderAppearsAtAndroid12AndLaterOnly() {
         assertFalse(systemMockProviderNames(true, false, 30).contains("fused"))
         assertTrue(systemMockProviderNames(true, false, 31).contains("fused"))
     }

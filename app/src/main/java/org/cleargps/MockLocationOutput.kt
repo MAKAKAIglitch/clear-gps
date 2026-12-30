@@ -7,13 +7,6 @@ import android.location.LocationManager
 import android.location.provider.ProviderProperties
 import android.os.Build
 import android.os.SystemClock
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
-import com.google.android.gms.location.FusedLocationProviderClient
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.tasks.Tasks
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Reject invalid coordinates before creating or publishing an Android mock location.
@@ -50,31 +43,12 @@ internal fun systemMockProviderNames(
     if (apiLevel >= Build.VERSION_CODES.S) add("fused")
 }
 
-/** Publishes a calculated fix through Android's test providers and Google Play services FLP. */
+/** Publishes a calculated fix through Android's system test providers. */
 class MockLocationOutput(context: Context) {
     private val appContext = context.applicationContext
     private val manager = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val providerLock = Any()
     private val registeredProviders = linkedSetOf<String>()
-
-    private val fusedClient: FusedLocationProviderClient? = try {
-        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(appContext) ==
-            ConnectionResult.SUCCESS
-        ) LocationServices.getFusedLocationProviderClient(appContext) else null
-    } catch (_: RuntimeException) {
-        null
-    }
-
-    private val fusedLock = Any()
-    private val fusedExecutor = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "ClearGPS-FusedMock").apply { isDaemon = true }
-    }
-    private var fusedDesiredEnabled = false
-    private var fusedPendingLocation: Location? = null
-    private var fusedGeneration = 0L
-    private var fusedWorkerRunning = false
-    private var fusedModeActive = false
-    private var fusedRetryAfterElapsedMs = 0L
 
     @Volatile
     var lastError: String? = null
@@ -88,14 +62,11 @@ class MockLocationOutput(context: Context) {
     var lastPublishedProviders: Set<String> = emptySet()
         private set
 
-    @Volatile
-    private var lastFusedError: String? = null
-
     /**
      * @param publishGpsProvider false in GPS/Auto modes so test-provider registration does not
      * replace the physical GPS input that Clear GPS is actively filtering.
      * @param alsoPublishNetworkProvider true in radio-only mode, where Android network location is
-     * not used as an input. The system fused provider and Google FLP are updated independently.
+     * not used as an input. The system fused provider is updated when supported.
      */
     fun publish(
         source: Location,
@@ -139,20 +110,17 @@ class MockLocationOutput(context: Context) {
         }
         lastPublishedProviders = successfulProviders.toSet()
 
-        val fusedQueued = queueFusedLocation(makeOutputLocation(source, LocationManager.GPS_PROVIDER))
+        persistSystemFusedProviderActive("fused" in successfulProviders)
         if (successfulProviders.isNotEmpty()) {
             appContext.getSharedPreferences(LocationMonitorService.PREFS, Context.MODE_PRIVATE).edit()
                 .putLong(LocationMonitorService.KEY_MOCK_LAST_PUBLISHED_ELAPSED_MS, SystemClock.elapsedRealtime())
                 .apply()
         }
 
-        if (successfulProviders.isNotEmpty() || fusedQueued) {
+        if (successfulProviders.isNotEmpty()) {
             lastError = null
             lastWarning = providerErrors.takeIf { it.isNotEmpty() }?.joinToString(" ")
-            val routeText = buildList {
-                if (successfulProviders.isNotEmpty()) add("system=" + successfulProviders.joinToString(","))
-                if (fusedQueued) add("Google FLP queued")
-            }.joinToString("; ")
+            val routeText = "system=" + successfulProviders.joinToString(",")
             DiagnosticLogStore.log(
                 appContext, "MOCK",
                 "Mock update accepted; " + routeText + "; accuracy≈" +
@@ -162,7 +130,7 @@ class MockLocationOutput(context: Context) {
             return true
         }
 
-        val reasons = providerErrors + listOfNotNull(lastFusedError)
+        val reasons = providerErrors
         return fail(
             "Не удалось опубликовать рассчитанное местоположение. " +
                 reasons.joinToString(" ") +
@@ -260,145 +228,10 @@ class MockLocationOutput(context: Context) {
         }
     }
 
-    private fun queueFusedLocation(location: Location): Boolean {
-        val client = fusedClient
-        if (client == null) {
-            lastFusedError = "Google Play services Fused Location Provider недоступен."
-            persistFusedStatus(
-                false,
-                "Google Play services недоступны: публикация через Google Fused Location Provider не используется."
-            )
-            return false
-        }
-        synchronized(fusedLock) {
-            if (SystemClock.elapsedRealtime() < fusedRetryAfterElapsedMs) return false
-            fusedDesiredEnabled = true
-            fusedPendingLocation = Location(location)
-            fusedGeneration++
-            if (!fusedWorkerRunning) {
-                fusedWorkerRunning = true
-                try {
-                    fusedExecutor.execute { drainFusedQueue(client) }
-                } catch (error: RuntimeException) {
-                    fusedWorkerRunning = false
-                    fusedPendingLocation = null
-                    fusedDesiredEnabled = false
-                    lastFusedError = "Не удалось запустить Fused Location Provider: " +
-                        error.javaClass.simpleName
-                    persistFusedStatus(false, lastFusedError.orEmpty())
-                    return false
-                }
-            }
-        }
-        return true
-    }
-
-    private data class FusedWork(
-        val enable: Boolean,
-        val generation: Long,
-        val location: Location?,
-        val enableModeFirst: Boolean
-    )
-
-    /** Serialize Fused mode/location changes off the main thread and keep only the newest fix queued. */
-    private fun drainFusedQueue(client: FusedLocationProviderClient) {
-        while (true) {
-            val work = synchronized(fusedLock) {
-                if (fusedDesiredEnabled) {
-                    val pending = fusedPendingLocation
-                    if (pending == null) {
-                        fusedWorkerRunning = false
-                        return
-                    }
-                    fusedPendingLocation = null
-                    FusedWork(true, fusedGeneration, Location(pending), !fusedModeActive)
-                } else {
-                    if (!fusedModeActive) {
-                        fusedWorkerRunning = false
-                        return
-                    }
-                    FusedWork(false, fusedGeneration, null, false)
-                }
-            }
-
-            try {
-                if (!work.enable) {
-                    Tasks.await(client.setMockMode(false), FUSED_TASK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                    synchronized(fusedLock) { fusedModeActive = false }
-                    lastFusedError = null
-                    persistFusedStatus(false, "Google Fused Location Provider: mock-режим выключен.")
-                    continue
-                }
-                if (work.enableModeFirst) {
-                    Tasks.await(client.setMockMode(true), FUSED_TASK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                    synchronized(fusedLock) { fusedModeActive = true }
-                }
-                val stillCurrent = synchronized(fusedLock) {
-                    fusedDesiredEnabled && fusedGeneration == work.generation
-                }
-                if (!stillCurrent) continue
-                val location = work.location ?: continue
-                Tasks.await(client.setMockLocation(location), FUSED_TASK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                appContext.getSharedPreferences(LocationMonitorService.PREFS, Context.MODE_PRIVATE).edit()
-                    .putLong(LocationMonitorService.KEY_MOCK_LAST_PUBLISHED_ELAPSED_MS, SystemClock.elapsedRealtime())
-                    .apply()
-                synchronized(fusedLock) { fusedRetryAfterElapsedMs = 0L }
-                lastFusedError = null
-                persistFusedStatus(true, "Google Fused Location Provider подтвердил публикацию рассчитанной позиции.")
-            } catch (error: Exception) {
-                val superseded = synchronized(fusedLock) {
-                    fusedGeneration != work.generation || (!fusedDesiredEnabled && work.enable)
-                }
-                if (superseded) continue
-
-                var modeDisabled = !synchronized(fusedLock) { fusedModeActive }
-                if (!modeDisabled) {
-                    modeDisabled = try {
-                        Tasks.await(client.setMockMode(false), FUSED_TASK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                        true
-                    } catch (_: Exception) {
-                        false
-                    }
-                }
-                val failureMessage = "Google Fused Location Provider не принял координаты: " +
-                    (error.message?.take(150)?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName) +
-                    ". Проверь Google Play services и выбор Clear GPS в настройках mock location."
-                synchronized(fusedLock) {
-                    if (fusedGeneration == work.generation && fusedDesiredEnabled) {
-                        fusedDesiredEnabled = false
-                        fusedPendingLocation = null
-                        fusedGeneration++
-                        fusedRetryAfterElapsedMs = SystemClock.elapsedRealtime() + FUSED_RETRY_BACKOFF_MS
-                    }
-                    if (modeDisabled) fusedModeActive = false
-                }
-                lastFusedError = failureMessage
-                persistFusedStatus(false, failureMessage)
-                val hasSystemProvider = synchronized(providerLock) { registeredProviders.isNotEmpty() }
-                if (!hasSystemProvider) {
-                    appContext.getSharedPreferences(LocationMonitorService.PREFS, Context.MODE_PRIVATE).edit()
-                        .putBoolean(LocationMonitorService.KEY_MOCK_OUTPUT_ACTIVE, false)
-                        .putBoolean(LocationMonitorService.KEY_HAS_OUTPUT, false)
-                        .remove(LocationMonitorService.KEY_LAT)
-                        .remove(LocationMonitorService.KEY_LON)
-                        .remove(LocationMonitorService.KEY_ACCURACY)
-                        .apply()
-                }
-            }
-        }
-    }
-
-    private fun persistFusedStatus(active: Boolean, text: String) {
-        val p = appContext.getSharedPreferences(LocationMonitorService.PREFS, Context.MODE_PRIVATE)
-        val changed = p.getBoolean(LocationMonitorService.KEY_FUSED_MOCK_ACTIVE, false) != active ||
-            p.getString(LocationMonitorService.KEY_FUSED_MOCK_STATUS, "") != text
-        p.edit()
-            .putBoolean(LocationMonitorService.KEY_FUSED_MOCK_ACTIVE, active)
-            .putString(LocationMonitorService.KEY_FUSED_MOCK_STATUS, text)
+    private fun persistSystemFusedProviderActive(active: Boolean) {
+        appContext.getSharedPreferences(LocationMonitorService.PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(LocationMonitorService.KEY_SYSTEM_FUSED_MOCK_ACTIVE, active)
             .apply()
-        if (changed) DiagnosticLogStore.log(
-            appContext, "MOCK_FUSED", text, if (active) "INFO" else "WARN"
-        )
     }
 
     private fun cleanupProviderLocked(provider: String) {
@@ -428,38 +261,14 @@ class MockLocationOutput(context: Context) {
             staleNames.toSet().forEach { cleanupProviderLocked(it) }
             registeredProviders.clear()
         }
-        synchronized(fusedLock) {
-            fusedDesiredEnabled = false
-            fusedPendingLocation = null
-            fusedGeneration++
-            if (!fusedWorkerRunning && fusedClient != null && fusedModeActive) {
-                fusedWorkerRunning = true
-                try {
-                    fusedExecutor.execute { drainFusedQueue(fusedClient) }
-                } catch (error: RuntimeException) {
-                    fusedWorkerRunning = false
-                    persistFusedStatus(false, "Не удалось завершить Google Fused mock mode: " +
-                        error.javaClass.simpleName)
-                }
-            }
-        }
-        if (fusedClient == null) {
-            persistFusedStatus(false, "Google Fused Location Provider недоступен на этом устройстве.")
-        } else if (lastFusedError == null) {
-            persistFusedStatus(false, "Отключение Google Fused mock mode запрошено.")
-        }
+        persistSystemFusedProviderActive(false)
         DiagnosticLogStore.log(appContext, "MOCK", "Системные mock-провайдеры удалены")
     }
 
-    fun close() {
-        disable()
-        fusedExecutor.shutdown()
-    }
+    fun close() = disable()
 
     private companion object {
         const val DEFAULT_ACCURACY_METERS = 100f
         const val MAX_ACCURACY_METERS = 100_000f
-        const val FUSED_TASK_TIMEOUT_MS = 8_000L
-        const val FUSED_RETRY_BACKOFF_MS = 30_000L
     }
 }
