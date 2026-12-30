@@ -19,6 +19,7 @@ internal object RadioMapPointPreparation {
     ): PreparedRadioMapPoints {
         val context = currentCoroutineContext()
         val safeLimit = limit.coerceAtLeast(0)
+        if (safeLimit == 0) return PreparedRadioMapPoints(emptyList(), emptyList())
         val filtered = ArrayList<RadioPointRecord>(minOf(points.size, safeLimit))
         for (index in points.indices) {
             if (index % CANCELLATION_CHECK_INTERVAL == 0) context.ensureActive()

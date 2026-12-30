@@ -132,7 +132,6 @@ class ClearGpsMapController {
     private var esriApiKey: String? = null
     private var hybridMode = false
     private var showRadioPoints = true
-    private val maxRadioPoints = RadioMapPointLimitPolicy.MAX_LIMIT
     var onMapTap: ((Double, Double) -> Boolean)? = null
     var onPrimaryLocationTap: ((MapCoordinate, Double?) -> Unit)? = null
     /** Multi-hit callback for overlapping radio records; the legacy callback remains supported. */

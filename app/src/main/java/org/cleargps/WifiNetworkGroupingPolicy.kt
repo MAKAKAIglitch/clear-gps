@@ -43,10 +43,10 @@ internal object WifiNetworkGroupingPolicy {
         points.forEachIndexed { index, point ->
             if ((index and 0xFF) == 0) ensureActive()
             val latitude = point.latitude ?: return@forEachIndexed
-            val longitude = point.longitude ?: return@forEach
+            val longitude = point.longitude ?: return@forEachIndexed
             if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
                 !longitude.isFinite() || longitude !in -180.0..180.0
-            ) return@forEach
+            ) return@forEachIndexed
 
             val mld = if (point.type == "wifi") normalizeMac(point.wifiMldMac) else null
             val key = if (mld != null) "wifi-mld:$mld" else "point:${point.id}"
