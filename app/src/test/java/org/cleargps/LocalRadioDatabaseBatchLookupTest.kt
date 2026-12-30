@@ -304,12 +304,10 @@ class LocalRadioDatabaseBatchLookupTest {
 
         assertEquals(2, evaluation.matchCounts.knownRadios)
         assertEquals(2, evaluation.matchCounts.usableCoordinateRadios)
-        // Estimation retains both distinct observed MAC string forms in the Wi-Fi profile;
-        // diagnostics normalize them to one radio identity.
+        // Two spellings resolve to one physical Wi-Fi AP. Together with the BLE
+        // receiver observation they must not fabricate a multi-anchor Wi-Fi fix.
         assertEquals(3, evaluation.candidateSignalCount)
-        assertNotNull(evaluation.estimate)
-        assertEquals(2, evaluation.estimate!!.matchedCount)
-        assertEquals(setOf("wifi"), evaluation.estimate!!.matchedRadioTypes)
+        assertNull(evaluation.estimate)
     }
 
     @Test

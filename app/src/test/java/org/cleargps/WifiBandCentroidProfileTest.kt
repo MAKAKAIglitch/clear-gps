@@ -81,8 +81,8 @@ class WifiBandCentroidProfileTest {
     @Test
     fun macAliasesCountAsOneAnchorAndKeepTheStrongestObservation() {
         val estimate = Wifi24GHzCentroidProfile.estimate(listOf(
-            anchor("AA:BB:CC:DD:EE:01", 0.0, 0.0, 2_412, rssi = -90),
-            anchor("aa-bb-cc-dd-ee-01", 5_000.0, 5_000.0, 2_412, rssi = -45),
+            anchor("AA:BB:CC:DD:EE:01", 5_000.0, 5_000.0, 2_412, rssi = -90),
+            anchor("aa-bb-cc-dd-ee-01", 0.0, 0.0, 2_412, rssi = -45),
             anchor("AA:BB:CC:DD:EE:02", 30.0, 0.0, 2_412, rssi = -55)
         ))
 
