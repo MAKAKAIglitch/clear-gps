@@ -46,6 +46,7 @@ import org.cleargps.fusion.PositionFusionConfig
 import org.cleargps.fusion.PositionFusionMotionModel
 import org.cleargps.fusion.PositionFusionTimeline
 import org.cleargps.fusion.PositionMeasurement
+import org.cleargps.fusion.PositionMotionState
 
 private const val AUTO_RADIO_MAXIMUM_PREDICTION_AGE_NANOS = 30_000_000_000L
 
@@ -111,6 +112,7 @@ class LocationMonitorService : Service(), LocationListener {
     private var serviceHeartbeatJob: Job? = null
     private var barometerReader: AndroidBarometerSensorReader? = null
     private var imuMotionReader: AndroidImuMotionReader? = null
+    private var motionActivityReader: AndroidMotionActivityReader? = null
     private var demSampleJob: Job? = null
     private var demSampleGeneration = 0L
     private var lastDemSampleRequestElapsedRealtimeNanos = 0L
@@ -379,6 +381,7 @@ class LocationMonitorService : Service(), LocationListener {
         mock = MockLocationOutput(this)
         barometerReader = AndroidBarometerSensorReader(this)
         imuMotionReader = AndroidImuMotionReader(this)
+        motionActivityReader = AndroidMotionActivityReader(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notification_monitor_channel), NotificationManager.IMPORTANCE_LOW))
@@ -967,6 +970,9 @@ class LocationMonitorService : Service(), LocationListener {
             startAutoRadioDatabaseRefreshLoop()
             // IMU is opt-in. It may adjust a bounded prediction, but never creates an absolute anchor.
             barometerReader?.start()
+            // Low-power activity sensors run independently of optional inertial dead reckoning.
+            // They only classify motion; they never create coordinates or trust GNSS speed.
+            motionActivityReader?.start()
             if (prefs.getBoolean(KEY_INERTIAL_NAV_ENABLED, false)) imuMotionReader?.start()
             else imuMotionReader?.stop()
             configureReplayRadioCapture(nextPositionMode)
@@ -1833,7 +1839,7 @@ class LocationMonitorService : Service(), LocationListener {
             )
         } else null
         if (gpsSeedMeasurement != null) {
-            autoRadioPositionFusionEngine.update(gpsSeedMeasurement)
+            autoRadioPositionFusionEngine.update(gpsSeedMeasurement, motionActivityReader?.state(SystemClock.elapsedRealtimeNanos()) ?: PositionMotionState.UNKNOWN)
             val anchor = requireNotNull(recentTrustedGpsAnchor)
             lastRadioMockFix = Location(LocationManager.NETWORK_PROVIDER).apply {
                 latitude = anchor.latitude
@@ -1971,7 +1977,7 @@ class LocationMonitorService : Service(), LocationListener {
             !AutoRadioMotionPolicy.allows(radioOnlyMotionAnchor, measurement)
         ) return null
 
-        val update = radioOnlyPositionFusionEngine.update(measurement)
+        val update = radioOnlyPositionFusionEngine.update(measurement, motionActivityReader?.state(SystemClock.elapsedRealtimeNanos()) ?: PositionMotionState.UNKNOWN)
         if (update.status == org.cleargps.fusion.PositionFusionUpdateStatus.REJECTED) {
             DiagnosticLogStore.log(
                 this, "RADIO_FIX",
@@ -2058,7 +2064,7 @@ class LocationMonitorService : Service(), LocationListener {
                 initialBearingDegrees = motionSeed.bearing.toDouble()
             )
         } else measurement
-        val update = autoRadioPositionFusionEngine.update(anchoredMeasurement)
+        val update = autoRadioPositionFusionEngine.update(anchoredMeasurement, motionActivityReader?.state(SystemClock.elapsedRealtimeNanos()) ?: PositionMotionState.UNKNOWN)
         if (update.status == org.cleargps.fusion.PositionFusionUpdateStatus.REJECTED) {
             DiagnosticLogStore.log(this, "AUTO_MODE", "Auto RADIO measurement rejected by position filter: ${update.rejectionReason ?: "unknown"}", "WARN")
             return null
@@ -2177,7 +2183,7 @@ class LocationMonitorService : Service(), LocationListener {
                     }
                     if (!radioFusionCurrentlyAllowed()) continue
 
-                    val update = positionFusionEngine.update(measurement)
+                    val update = positionFusionEngine.update(measurement, motionActivityReader?.state(SystemClock.elapsedRealtimeNanos()) ?: PositionMotionState.UNKNOWN)
                     if (update.status == org.cleargps.fusion.PositionFusionUpdateStatus.REJECTED) {
                         DiagnosticLogStore.log(
                             this@LocationMonitorService, "FUSION",
@@ -2410,6 +2416,7 @@ class LocationMonitorService : Service(), LocationListener {
         lastAltitudeDiagnosticKey = null
         barometerReader?.stop()
         imuMotionReader?.stop()
+        motionActivityReader?.stop()
         InertialNavigationTrailStore.clear()
         positionFusionEngine.reset()
         GnssReplayRecorder.stop(this, "SERVICE_STOP")
@@ -2680,7 +2687,7 @@ class LocationMonitorService : Service(), LocationListener {
                         reasons = (result.reasons + getString(R.string.service_gps_measurement_invalid)).distinct()
                     )
                 } else {
-                    val fusionUpdate = positionFusionEngine.update(fusionInput)
+                    val fusionUpdate = positionFusionEngine.update(fusionInput, motionActivityReader?.state(SystemClock.elapsedRealtimeNanos()) ?: PositionMotionState.UNKNOWN)
                     val nowElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                     val fusedEstimate = positionFusionEngine.estimate(nowElapsedRealtimeNanos)
                 ?.let { motionCompensatedEstimate(it, nowElapsedRealtimeNanos) }

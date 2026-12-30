@@ -15,6 +15,9 @@ enum class PositionMeasurementSource {
     RADIO
 }
 
+/** Motion classification from independent device sensors; GNSS speed is deliberately excluded. */
+enum class PositionMotionState { UNKNOWN, STATIONARY, MOVING }
+
 /**
  * Position measurements use WGS84 coordinates and a conservative, source-normalized horizontal
  * uncertainty in metres. Android Location.accuracy must be normalized by an adapter before use.
@@ -81,10 +84,6 @@ data class PositionFusionConfig(
     val maximumPredictionAgeNanos: Long = 2_000_000_000L,
     val maximumMeasurementGapNanos: Long = 15_000_000_000L,
     val reanchorDistanceMeters: Double = 20_000.0,
-    /** Require repeated low-speed physical fixes before freezing small stationary jitter. */
-    val stationarySpeedThresholdMetersPerSecond: Double = 0.6,
-    /** Hysteresis threshold: real movement releases the stationary anchor immediately. */
-    val stationaryReleaseSpeedMetersPerSecond: Double = 1.2,
     val stationaryConfirmationMeasurements: Int = 3,
     val stationaryAnchorRadiusMeters: Double = 6.0
 ) {
@@ -98,10 +97,6 @@ data class PositionFusionConfig(
         require(maximumPredictionAgeNanos > 0L)
         require(maximumMeasurementGapNanos > 0L)
         require(reanchorDistanceMeters.isFinite() && reanchorDistanceMeters >= 1_000.0)
-        require(stationarySpeedThresholdMetersPerSecond.isFinite() &&
-            stationarySpeedThresholdMetersPerSecond >= 0.0)
-        require(stationaryReleaseSpeedMetersPerSecond.isFinite() &&
-            stationaryReleaseSpeedMetersPerSecond > stationarySpeedThresholdMetersPerSecond)
         require(stationaryConfirmationMeasurements >= 2)
         require(stationaryAnchorRadiusMeters.isFinite() && stationaryAnchorRadiusMeters in 1.0..100.0)
     }
@@ -142,11 +137,14 @@ class PositionFusionEngine(
         stationaryAnchorNorthMeters = null
     }
 
-    fun update(measurement: PositionMeasurement): PositionFusionUpdateResult {
+    fun update(
+        measurement: PositionMeasurement,
+        motionState: PositionMotionState = PositionMotionState.UNKNOWN
+    ): PositionFusionUpdateResult {
         validate(measurement)?.let { return rejected(it) }
 
         if (state == null || covariance == null || originLatitude == null || originLongitude == null) {
-            initialize(measurement)
+            initialize(measurement, motionState)
             return acceptedResult(PositionFusionUpdateStatus.INITIALIZED, measurement.elapsedRealtimeNanos)
         }
 
@@ -156,7 +154,7 @@ class PositionFusionEngine(
 
         val gap = measurement.elapsedRealtimeNanos - stateElapsedRealtimeNanos
         if (gap > config.maximumMeasurementGapNanos) {
-            initialize(measurement)
+            initialize(measurement, motionState)
             return acceptedResult(
                 PositionFusionUpdateStatus.REINITIALIZED_AFTER_GAP,
                 measurement.elapsedRealtimeNanos
@@ -244,25 +242,24 @@ class PositionFusionEngine(
         acceptedMeasurementCount += 1
         acceptedSources += measurement.source
 
-        // Stationary GPS jitter is a different problem from moving-position smoothing. After
-        // several explicit low-speed fixes, hold a local anchor against small coordinate noise.
-        // A reported speed above the release threshold or sustained displacement releases it.
-        if (measurement.source == PositionMeasurementSource.GNSS) {
-            val anchorEast = stationaryAnchorEastMeters
-            val anchorNorth = stationaryAnchorNorthMeters
+        // Stationary anchoring is driven only by fresh independent sensor classification.
+        // GNSS speed is intentionally ignored because it can be spoofed or simply wrong.
+        val anchorEast = stationaryAnchorEastMeters
+        val anchorNorth = stationaryAnchorNorthMeters
+        if (motionState == PositionMotionState.MOVING ||
+            motionState == PositionMotionState.UNKNOWN
+        ) {
+            stationaryAnchorEastMeters = null
+            stationaryAnchorNorthMeters = null
+            stationaryCandidateCount = 0
+        } else if (motionState == PositionMotionState.STATIONARY) {
             if (anchorEast != null && anchorNorth != null) {
                 val distanceFromAnchor = hypot(
                     localMeasurement.first - anchorEast,
                     localMeasurement.second - anchorNorth
                 )
-                val releaseDistance = max(
-                    config.stationaryAnchorRadiusMeters,
-                    uncertainty * 1.5
-                )
-                val reportedMovement = measurement.initialSpeedMetersPerSecond?.let {
-                    it >= config.stationaryReleaseSpeedMetersPerSecond
-                } == true
-                if (reportedMovement || distanceFromAnchor > releaseDistance) {
+                val releaseDistance = max(config.stationaryAnchorRadiusMeters, uncertainty * 1.5)
+                if (distanceFromAnchor > releaseDistance) {
                     stationaryAnchorEastMeters = null
                     stationaryAnchorNorthMeters = null
                     stationaryCandidateCount = 0
@@ -273,19 +270,12 @@ class PositionFusionEngine(
                     updatedState[3] = 0.0
                 }
             } else {
-                val reportedSpeed = measurement.initialSpeedMetersPerSecond
-                if (reportedSpeed != null &&
-                    reportedSpeed <= config.stationarySpeedThresholdMetersPerSecond
-                ) {
-                    stationaryCandidateCount += 1
-                    if (stationaryCandidateCount >= config.stationaryConfirmationMeasurements) {
-                        stationaryAnchorEastMeters = updatedState[0]
-                        stationaryAnchorNorthMeters = updatedState[1]
-                        updatedState[2] = 0.0
-                        updatedState[3] = 0.0
-                    }
-                } else {
-                    stationaryCandidateCount = 0
+                stationaryCandidateCount += 1
+                if (stationaryCandidateCount >= config.stationaryConfirmationMeasurements) {
+                    stationaryAnchorEastMeters = updatedState[0]
+                    stationaryAnchorNorthMeters = updatedState[1]
+                    updatedState[2] = 0.0
+                    updatedState[3] = 0.0
                 }
             }
         }
@@ -374,7 +364,7 @@ class PositionFusionEngine(
         return null
     }
 
-    private fun initialize(measurement: PositionMeasurement) {
+    private fun initialize(measurement: PositionMeasurement, motionState: PositionMotionState) {
         originLatitude = measurement.latitude
         originLongitude = measurement.longitude
         val uncertainty = max(
@@ -397,11 +387,7 @@ class PositionFusionEngine(
         )
         stationaryAnchorEastMeters = null
         stationaryAnchorNorthMeters = null
-        stationaryCandidateCount = if (
-            measurement.source == PositionMeasurementSource.GNSS &&
-            measurement.initialSpeedMetersPerSecond != null &&
-            measurement.initialSpeedMetersPerSecond <= config.stationarySpeedThresholdMetersPerSecond
-        ) 1 else 0
+        stationaryCandidateCount = if (motionState == PositionMotionState.STATIONARY) 1 else 0
         covariance = initialCovariance
         stateElapsedRealtimeNanos = measurement.elapsedRealtimeNanos
         acceptedMeasurementCount = 1

@@ -18,7 +18,8 @@ class PositionFusionTimeline(
 ) {
     private data class Entry(
         val id: Long,
-        val measurement: PositionMeasurement
+        val measurement: PositionMeasurement,
+        val motionState: PositionMotionState
     )
 
     private var nextId = 1L
@@ -38,9 +39,12 @@ class PositionFusionTimeline(
     }
 
     @Synchronized
-    fun update(measurement: PositionMeasurement): PositionFusionUpdateResult {
+    fun update(
+        measurement: PositionMeasurement,
+        motionState: PositionMotionState = PositionMotionState.UNKNOWN
+    ): PositionFusionUpdateResult {
         // Reuse the engine's input validation without mutating the retained timeline.
-        val validation = PositionFusionEngine(config).update(measurement)
+        val validation = PositionFusionEngine(config).update(measurement, motionState)
         if (validation.status == PositionFusionUpdateStatus.REJECTED) return validation
 
         val newestRetainedTimestamp = history.lastOrNull()?.measurement?.elapsedRealtimeNanos ?: 0L
@@ -56,7 +60,7 @@ class PositionFusionTimeline(
         val newestTimestamp = maxOf(newestRetainedTimestamp, measurement.elapsedRealtimeNanos)
         val cutoff = (newestTimestamp - historyWindowNanos).coerceAtLeast(0L)
         val candidateId = nextId++
-        val candidate = Entry(candidateId, measurement)
+        val candidate = Entry(candidateId, measurement, motionState)
         val ordered = (history.filter {
             it.measurement.elapsedRealtimeNanos >= cutoff
         } + candidate).sortedBy { it.measurement.elapsedRealtimeNanos }
@@ -71,7 +75,7 @@ class PositionFusionTimeline(
         val accepted = ArrayList<Entry>(bounded.size)
         var candidateResult: PositionFusionUpdateResult? = null
         for (entry in bounded) {
-            val result = rebuiltEngine.update(entry.measurement)
+            val result = rebuiltEngine.update(entry.measurement, entry.motionState)
             if (entry.id == candidateId) candidateResult = result
             if (result.status != PositionFusionUpdateStatus.REJECTED) accepted += entry
         }

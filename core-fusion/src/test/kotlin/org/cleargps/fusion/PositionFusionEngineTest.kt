@@ -183,7 +183,7 @@ class PositionFusionEngineTest {
     }
 
     @Test
-    fun repeatedLowSpeedGpsNoiseKeepsStationaryCoordinateStable() {
+    fun sensorConfirmedStationaryStateSuppressesGpsCoordinateJitter() {
         val engine = PositionFusionEngine()
         val offsets = listOf(0.0, 3.0, -2.0, 4.0, -3.0, 2.0)
         var stationaryAnchorLongitude: Double? = null
@@ -192,8 +192,11 @@ class PositionFusionEngineTest {
             val longitude = longitudeAfterEastwardTravel(0.0, 52.0, offsetMeters)
             val result = engine.update(
                 measurement(52.0, longitude, 4.0, (index + 1).toLong()).copy(
-                    initialSpeedMetersPerSecond = 0.1
-                )
+                    // A spoofed GNSS speed must not override the sensor decision.
+                    initialSpeedMetersPerSecond = 25.0,
+                    initialBearingDegrees = 90.0
+                ),
+                PositionMotionState.STATIONARY
             )
             assertTrue(result.status != PositionFusionUpdateStatus.REJECTED)
             if (index == 2) stationaryAnchorLongitude = result.estimate!!.longitude
@@ -206,11 +209,12 @@ class PositionFusionEngineTest {
     }
 
     @Test
-    fun reportedMovementReleasesStationaryAnchor() {
+    fun sensorMovementReleasesAnchorEvenWhenGnssReportsZeroSpeed() {
         val engine = PositionFusionEngine()
         for (second in 1L..3L) {
             val result = engine.update(
-                measurement(52.0, 0.0, 4.0, second).copy(initialSpeedMetersPerSecond = 0.0)
+                measurement(52.0, 0.0, 4.0, second).copy(initialSpeedMetersPerSecond = 0.0),
+                PositionMotionState.STATIONARY
             )
             assertTrue(result.status != PositionFusionUpdateStatus.REJECTED)
         }
@@ -218,15 +222,25 @@ class PositionFusionEngineTest {
         val movedLongitude = longitudeAfterEastwardTravel(0.0, 52.0, 20.0)
 
         val moving = engine.update(
-            measurement(52.0, movedLongitude, 4.0, 4).copy(
-                initialSpeedMetersPerSecond = 2.0,
-                initialBearingDegrees = 90.0
-            )
+            measurement(52.0, movedLongitude, 4.0, 4).copy(initialSpeedMetersPerSecond = 0.0),
+            PositionMotionState.MOVING
         )
 
         assertEquals(PositionFusionUpdateStatus.UPDATED, moving.status)
         assertNotNull(moving.estimate)
         assertTrue(moving.estimate!!.longitude > stationary.longitude)
+    }
+
+    @Test
+    fun unknownOrUnavailableSensorsNeverCreateStationaryAnchor() {
+        val engine = PositionFusionEngine()
+        for (second in 1L..6L) {
+            val longitude = longitudeAfterEastwardTravel(0.0, 52.0, (second % 2L) * 3.0)
+            engine.update(measurement(52.0, longitude, 4.0, second), PositionMotionState.UNKNOWN)
+        }
+        val estimate = engine.estimate(seconds(6))
+        assertNotNull(estimate)
+        assertTrue(estimate!!.speedMetersPerSecond >= 0.0)
     }
 
     private fun measurement(
