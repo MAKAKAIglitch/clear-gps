@@ -1163,4 +1163,7 @@
     <string name="settings_status_card_summary">Pašreizējais statuss, uzraudzība un apkopotie dati.</string>
     <string name="settings_capabilities_card_summary">Šīs ierīces sensori un sistēmas iespējas.</string>
     <string name="settings_back">Atgriezties iestatījumos</string>
+    <string name="database_type_wifi">Wi-Fi · %1$d</string>
+    <string name="database_type_cell">Cellular · %1$d</string>
+    <string name="database_type_ble">Bluetooth LE · %1$d</string>
 </resources>

@@ -1163,4 +1163,7 @@
     <string name="settings_status_card_summary">Bieżący stan, monitorowanie i zebrane dane.</string>
     <string name="settings_capabilities_card_summary">Czujniki i funkcje systemowe dostępne na tym urządzeniu.</string>
     <string name="settings_back">Wróć do ustawień</string>
+    <string name="database_type_wifi">Wi-Fi · %1$d</string>
+    <string name="database_type_cell">Cellular · %1$d</string>
+    <string name="database_type_ble">Bluetooth LE · %1$d</string>
 </resources>
