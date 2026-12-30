@@ -2156,9 +2156,9 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         var recorded = 0
         db.beginTransaction()
         try {
-            // Resolve all known points in bounded SQL batches, not one query per radio signal.
-            val pointMatches = loadCurrentPointMatches(db, unique)
             if (shouldRecord && allowRadioWrite) {
+                // Resolve only when this scan will be recorded; keep SQL work out of read-only scans.
+                val pointMatches = loadCurrentPointMatches(db, unique)
                 unique.forEach { signal ->
                     val old = pointMatches[radioPointLookupKey(signal.type, signal.identifier)]?.point
                     val values = ContentValues().apply {
