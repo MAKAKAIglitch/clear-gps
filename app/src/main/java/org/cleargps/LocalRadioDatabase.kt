@@ -7108,7 +7108,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val tempFile = File.createTempFile("clear-gps-import-", ".sqlite", appContext.cacheDir)
         try {
             input.use { source ->
-                FileOutputStream(tempFile).use { target -> copyBounded(source, target, MAX_SQLITE_IMPORT_BYTES) }
+                FileOutputStream(tempFile).use { target -> copyBounded(appContext, source, target, MAX_SQLITE_IMPORT_BYTES) }
             }
             val sourceFingerprint = "sqlite:" + sha256File(tempFile)
             val sourceDb = try {
@@ -8159,7 +8159,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return getDouble(index).takeIf { it.isFinite() }
     }
 
-    private fun copyBounded(input: InputStream, output: OutputStream, maxBytes: Long) {
+    private fun copyBounded(context: Context, input: InputStream, output: OutputStream, maxBytes: Long) {
+        val appContext = context.applicationContext
         var snapshot = RadioDatabaseMemoryController.sample(appContext)
         var buffer = ByteArray(
             (snapshot.recommendedBatchSize * 16).coerceIn(8 * 1024, 64 * 1024)
