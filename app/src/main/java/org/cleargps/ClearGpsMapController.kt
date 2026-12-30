@@ -41,6 +41,11 @@ data class MapCoordinate(val latitude: Double, val longitude: Double)
 enum class MapTapMode { NONE, PLACE_ANCHOR, PLACE_TRANSMITTER, DRAW_ZONE }
 
 class ClearGpsMapController {
+    private companion object {
+        const val MAP_BACKGROUND_LIGHT = "#F5F3EE"
+        const val MAP_BACKGROUND_DARK = "#101318"
+    }
+
     private var attachedMapView: MapView? = null
     private var map: MapLibreMap? = null
     private var mapClickListener: MapLibreMap.OnMapClickListener? = null
@@ -152,6 +157,10 @@ class ClearGpsMapController {
         mapReady = false
         darkMode = initialDarkMode
         offlineMode = initialOfflineMode
+        // MapLibre initializes asynchronously; paint the native surface before its first frame.
+        mapView.setBackgroundColor(
+            Color.parseColor(if (darkMode) MAP_BACKGROUND_DARK else MAP_BACKGROUND_LIGHT)
+        )
         mapView.getMapAsync { mapObject ->
             if (attachedMapView !== mapView) return@getMapAsync
             map = mapObject
@@ -397,6 +406,9 @@ class ClearGpsMapController {
     fun setDarkMode(dark: Boolean) {
         if (darkMode == dark) return
         darkMode = dark
+        attachedMapView?.setBackgroundColor(
+            Color.parseColor(if (darkMode) MAP_BACKGROUND_DARK else MAP_BACKGROUND_LIGHT)
+        )
         if (map != null) applyStyle()
     }
 
