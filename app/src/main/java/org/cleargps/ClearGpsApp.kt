@@ -4812,124 +4812,25 @@ fun ClearGpsApp(
             confirmButton = { TextButton(onClick = { showRadioOnlyInfo = false }) { Text("Понятно") } }
         ) }
         }
-        if (showCellSiteDetails && selectedCellSite != null) {
-            val site = selectedCellSite!!
-            val siteSectors = cellSiteSectorRecords.filter { it.siteId == site.id }
-            AppContentSlot { AlertDialog(
-                onDismissRequest = { showCellSiteDetails = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                title = { Text("Физическая сотовая площадка") },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text("ID записи: ${site.id}", style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            "Состав: ${site.members.size} сот",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        site.members.take(12).forEach { member ->
-                            Text(
-                                "${member.technology.token.uppercase()} · MCC ${member.mcc} / MNC ${member.mnc} · area ${member.areaCode} · ID ${member.cellId}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        if (site.members.size > 12) {
-                            Text("И ещё ${site.members.size - 12} сот.", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Text(
-                            if (site.lockedByUser) {
-                                "Ручная координата · заданная погрешность ±${site.uncertaintyMeters.toInt()} м"
-                            } else {
-                                "Оценочный балл координаты: ${(site.confidenceScore * 100.0).toInt()}% · погрешность ±${site.uncertaintyMeters.toInt()} м"
-                            },
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            if (site.lockedByUser) {
-                                "Координата закреплена вручную и защищена от автоматического перемещения."
-                            } else {
-                                "Автоматическая оценка. Балл — внутренний показатель качества, не статистическая вероятность; реальная точность на размеченных сетях ещё не подтверждена."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text("Оценка секторов", fontWeight = FontWeight.SemiBold)
-                        if (siteSectors.isEmpty()) {
-                            Text(
-                                "Подходящего направления пока нет. Нужны минимум 18 пространственно разнесённых локальных измерений с известным каналом и профилем приёмника.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            siteSectors.forEach { sector ->
-                                Text(
-                                    "${sector.identity.technology.token.uppercase()} · азимут ${sector.azimuthDegrees.toInt()}° · ширина ${sector.widthDegrees.toInt()}°",
-                                    fontWeight = FontWeight.Medium,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    "Оценочный балл модели ${(sector.confidenceScore * 100.0).toInt()}% · выборок ${sector.sampleCount} · канал(ы): ${sector.frequencyKeys.joinToString()}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    "Разброс между моделями: ${sector.modelDirectionSpreadDegrees.toInt()}° · контраст сигнала: ${"%.1f".format(java.util.Locale.ROOT, sector.signalContrastDb)} дБ",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            "Сектор строится по историческому уровню сигнала, а не измеряет физический азимут антенны. Длина сектора на карте условная (500 м), не радиус покрытия. Балл модели не является вероятностью.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedButton(
-                            onClick = {
-                                pendingTransmitterCellSiteId = site.id
-                                pendingTransmitterPointId = null
-                                showCellSiteDetails = false
-                                mapTapMode = MapTapMode.PLACE_TRANSMITTER
-                                Toast.makeText(context, "Коснись карты в физическом месте этой сотовой площадки.", Toast.LENGTH_LONG).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Outlined.LocationOn, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Указать эталонное физическое место")
-                        }
-                        OutlinedTextField(
-                            value = cellSiteLatitudeText,
-                            onValueChange = { cellSiteLatitudeText = it },
-                            label = { Text("Широта") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = cellSiteLongitudeText,
-                            onValueChange = { cellSiteLongitudeText = it },
-                            label = { Text("Долгота") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = cellSiteUncertaintyText,
-                            onValueChange = { cellSiteUncertaintyText = it },
-                            label = { Text("Погрешность, м") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            "Ручная фиксация не делает неточную координату точной. Укажи погрешность по реальному способу измерения.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
+        if (showCellSiteDetails) {
+            selectedCellSite?.let { site ->
+                CellSiteDetailsDialog(
+                    site = site,
+                    sectors = cellSiteSectorRecords.filter { it.siteId == site.id },
+                    latitudeText = cellSiteLatitudeText,
+                    longitudeText = cellSiteLongitudeText,
+                    uncertaintyText = cellSiteUncertaintyText,
+                    onLatitudeChange = { cellSiteLatitudeText = it },
+                    onLongitudeChange = { cellSiteLongitudeText = it },
+                    onUncertaintyChange = { cellSiteUncertaintyText = it },
+                    onPlaceTransmitter = {
+                        pendingTransmitterCellSiteId = site.id
+                        pendingTransmitterPointId = null
+                        showCellSiteDetails = false
+                        mapTapMode = MapTapMode.PLACE_TRANSMITTER
+                        Toast.makeText(context, "Коснись карты в физическом месте этой сотовой площадки.", Toast.LENGTH_LONG).show()
+                    },
+                    onSave = {
                         val latitude = cellSiteLatitudeText.trim().toDoubleOrNull()
                         val longitude = cellSiteLongitudeText.trim().toDoubleOrNull()
                         val uncertainty = cellSiteUncertaintyText.trim().toDoubleOrNull()
@@ -4939,44 +4840,36 @@ fun ClearGpsApp(
                             !uncertainty.isFinite() || uncertainty !in 1.0..100_000.0
                         ) {
                             Toast.makeText(context, "Проверь широту, долготу и погрешность.", Toast.LENGTH_SHORT).show()
-                            return@TextButton
-                        }
-                        scope.launch {
-                            val saved = withContext(Dispatchers.IO) {
-                                radioRepository.lockCellSiteCoordinate(site.id, latitude, longitude, uncertainty)
+                        } else {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    radioRepository.lockCellSiteCoordinate(site.id, latitude, longitude, uncertainty)
+                                }
+                                if (saved) {
+                                    refreshLocalUiInCurrentCoroutine()
+                                    showCellSiteDetails = false
+                                    Toast.makeText(context, "Координата площадки закреплена вручную.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Площадка уже изменилась. Обнови список и повтори.", Toast.LENGTH_LONG).show()
+                                }
                             }
-                            if (saved) {
+                        }
+                    },
+                    onUnlock = {
+                        scope.launch {
+                            val unlocked = withContext(Dispatchers.IO) {
+                                radioRepository.unlockCellSiteCoordinate(site.id)
+                            }
+                            if (unlocked) {
                                 refreshLocalUiInCurrentCoroutine()
                                 showCellSiteDetails = false
-                                Toast.makeText(context, "Координата площадки закреплена вручную.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Площадка уже изменилась. Обнови список и повтори.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Автоматическое обновление координаты снова разрешено.", Toast.LENGTH_SHORT).show()
                             }
                         }
-                    }) {
-                        Text(if (site.lockedByUser) "Сохранить правку" else "Закрепить координату")
-                    }
-                },
-                dismissButton = {
-                    Row {
-                        if (site.lockedByUser) {
-                            TextButton(onClick = {
-                                scope.launch {
-                                    val unlocked = withContext(Dispatchers.IO) {
-                                        radioRepository.unlockCellSiteCoordinate(site.id)
-                                    }
-                                    if (unlocked) {
-                                        refreshLocalUiInCurrentCoroutine()
-                                        showCellSiteDetails = false
-                                        Toast.makeText(context, "Автоматическое обновление координаты снова разрешено.", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }) { Text("Снять фиксацию") }
-                        }
-                        TextButton(onClick = { showCellSiteDetails = false }) { Text("Закрыть") }
-                    }
-                }
-            ) }
+                    },
+                    onDismiss = { showCellSiteDetails = false }
+                )
+            }
         }
         if (showMapStyle && selectedTab == AppTab.MAP) {
             MapStyleBottomSheet(

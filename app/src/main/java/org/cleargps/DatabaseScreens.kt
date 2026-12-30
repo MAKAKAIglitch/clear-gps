@@ -2210,4 +2210,110 @@ internal fun RadioPointObservationRow(
         }
     }
 }
- 
+@Composable
+internal fun CellSiteDetailsDialog(
+    site: CellSiteRecord,
+    sectors: List<CellSiteSectorRecord>,
+    latitudeText: String,
+    longitudeText: String,
+    uncertaintyText: String,
+    onLatitudeChange: (String) -> Unit,
+    onLongitudeChange: (String) -> Unit,
+    onUncertaintyChange: (String) -> Unit,
+    onPlaceTransmitter: () -> Unit,
+    onSave: () -> Unit,
+    onUnlock: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Физическая сотовая площадка") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("ID записи: ${site.id}", style = MaterialTheme.typography.labelSmall)
+                Text("Состав: ${site.members.size} сот", fontWeight = FontWeight.SemiBold)
+                site.members.take(12).forEach { member ->
+                    Text(
+                        "${member.technology.token.uppercase()} · MCC ${member.mcc} / MNC ${member.mnc} · area ${member.areaCode} · ID ${member.cellId}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (site.members.size > 12) Text("И ещё ${site.members.size - 12} сот.", style = MaterialTheme.typography.labelSmall)
+                Text(
+                    if (site.lockedByUser) {
+                        "Ручная координата · заданная погрешность ±${site.uncertaintyMeters.toInt()} м"
+                    } else {
+                        "Оценочный балл координаты: ${(site.confidenceScore * 100.0).toInt()}% · погрешность ±${site.uncertaintyMeters.toInt()} м"
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    if (site.lockedByUser) {
+                        "Координата закреплена вручную и защищена от автоматического перемещения."
+                    } else {
+                        "Автоматическая оценка. Балл — внутренний показатель качества, не статистическая вероятность; реальная точность на размеченных сетях ещё не подтверждена."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text("Оценка секторов", fontWeight = FontWeight.SemiBold)
+                if (sectors.isEmpty()) {
+                    Text(
+                        "Подходящего направления пока нет. Нужны минимум 18 пространственно разнесённых локальных измерений с известным каналом и профилем приёмника.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else sectors.forEach { sector ->
+                    Text(
+                        "${sector.identity.technology.token.uppercase()} · азимут ${sector.azimuthDegrees.toInt()}° · ширина ${sector.widthDegrees.toInt()}°",
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Оценочный балл модели ${(sector.confidenceScore * 100.0).toInt()}% · выборок ${sector.sampleCount} · канал(ы): ${sector.frequencyKeys.joinToString()}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Разброс между моделями: ${sector.modelDirectionSpreadDegrees.toInt()}° · контраст сигнала: ${"%.1f".format(java.util.Locale.ROOT, sector.signalContrastDb)} дБ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    "Сектор строится по историческому уровню сигнала, а не измеряет физический азимут антенны. Длина сектора на карте условная (500 м), не радиус покрытия. Балл модели не является вероятностью.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(onClick = onPlaceTransmitter, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Outlined.LocationOn, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Указать эталонное физическое место")
+                }
+                OutlinedTextField(value = latitudeText, onValueChange = onLatitudeChange, label = { Text("Широта") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = longitudeText, onValueChange = onLongitudeChange, label = { Text("Долгота") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = uncertaintyText, onValueChange = onUncertaintyChange, label = { Text("Погрешность, м") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "Ручная фиксация не делает неточную координату точной. Укажи погрешность по реальному способу измерения.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave) {
+                Text(if (site.lockedByUser) "Сохранить правку" else "Закрепить координату")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (site.lockedByUser) TextButton(onClick = onUnlock) { Text("Снять фиксацию") }
+                TextButton(onClick = onDismiss) { Text("Закрыть") }
+            }
+        }
+    )
+}
+
