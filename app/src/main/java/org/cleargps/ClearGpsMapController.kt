@@ -983,15 +983,12 @@ class ClearGpsMapController {
         map?.triggerRepaint()
     }
 
-    fun updateRadioPoints(points: List<RadioPointRecord>) {
-        radioPoints = points.asSequence().filter {
-            it.latitude != null && it.longitude != null &&
-                it.latitude!!.isFinite() && it.longitude!!.isFinite() &&
-                it.latitude!! in -90.0..90.0 && it.longitude!! in -180.0..180.0
-        }.take(maxRadioPoints).toList()
-        // Marker equality covers only fields that affect the rendered geometry and properties.
+    fun updateRadioPoints(prepared: PreparedRadioMapPoints) {
+        radioPoints = prepared.points
+        // Filtering and marker grouping are already complete off the UI thread.
+        // Marker equality covers only fields that affect rendered geometry and properties.
         // RSSI/history-only updates therefore avoid rebuilding MapLibre Feature objects.
-        val nextMarkers = WifiNetworkGroupingPolicy.buildMapMarkers(radioPoints)
+        val nextMarkers = prepared.markers
         if (nextMarkers != radioMapMarkers) {
             radioMapMarkers = nextMarkers
             radioFeaturesDirty = true

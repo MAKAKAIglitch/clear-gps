@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class WifiNetworkGroupingPolicyTest {

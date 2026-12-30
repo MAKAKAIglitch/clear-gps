@@ -176,6 +176,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -2963,10 +2964,16 @@ fun ClearGpsApp(
             center = evidenceCenter
         )
     }
-    // Keep the full marker layer stable while a point sheet opens. Clearing/rebuilding
-    // thousands of features on every selection caused an avoidable visual hitch.
-    LaunchedEffect(mapPoints) {
-        mapController.updateRadioPoints(mapPoints)
+    // Prepare large radio marker sets off the UI thread. collectLatest cancels obsolete
+    // preparations when a newer database snapshot arrives; only the newest result reaches MapLibre.
+    LaunchedEffect(Unit) {
+        snapshotFlow { mapPoints to mapPointsRevision }.collectLatest { (points, _) ->
+            val prepared = withContext(Dispatchers.Default) {
+                RadioMapPointPreparation.prepare(points, RadioMapPointLimitPolicy.MAX_LIMIT)
+            }
+            // LaunchedEffect resumes on Main after withContext; MapLibre is only touched here.
+            mapController.updateRadioPoints(prepared)
+        }
     }
     LaunchedEffect(cellSiteRecords) {
         mapController.updateCellSites(cellSiteRecords)

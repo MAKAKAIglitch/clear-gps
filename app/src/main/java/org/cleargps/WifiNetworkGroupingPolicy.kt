@@ -26,10 +26,23 @@ internal object WifiNetworkGroupingPolicy {
     private const val MAX_USABLE_ACCURACY_METERS = 250.0
     private const val COOBSERVED_WINDOW_MILLIS = 15L * 60L * 1_000L
 
-    fun buildMapMarkers(points: List<RadioPointRecord>): List<WifiMapMarker> {
+    fun buildMapMarkers(points: List<RadioPointRecord>): List<WifiMapMarker> =
+        buildMapMarkersInternal(points) {}
+
+    /** Same grouping algorithm with cooperative cancellation for large map refreshes. */
+    internal fun buildMapMarkersCancellable(
+        points: List<RadioPointRecord>,
+        ensureActive: () -> Unit
+    ): List<WifiMapMarker> = buildMapMarkersInternal(points, ensureActive)
+
+    private fun buildMapMarkersInternal(
+        points: List<RadioPointRecord>,
+        ensureActive: () -> Unit
+    ): List<WifiMapMarker> {
         val buckets = LinkedHashMap<String, MutableList<RadioPointRecord>>()
-        points.forEach { point ->
-            val latitude = point.latitude ?: return@forEach
+        points.forEachIndexed { index, point ->
+            if ((index and 0xFF) == 0) ensureActive()
+            val latitude = point.latitude ?: return@forEachIndexed
             val longitude = point.longitude ?: return@forEach
             if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
                 !longitude.isFinite() || longitude !in -180.0..180.0
@@ -40,19 +53,29 @@ internal object WifiNetworkGroupingPolicy {
             buckets.getOrPut(key) { ArrayList() }.add(point)
         }
 
+        val representativeOrder = compareBy<RadioPointRecord>(
+            { it.accuracyMeters?.takeIf { value -> value.isFinite() && value > 0.0 } ?: Double.MAX_VALUE },
+            { -it.peakRssi },
+            { -it.lastSeen }
+        )
         return buckets.values.mapNotNull { members ->
-            val representative = members.minWithOrNull(
-                compareBy<RadioPointRecord>(
-                    { it.accuracyMeters?.takeIf { value -> value.isFinite() && value > 0.0 } ?: Double.MAX_VALUE },
-                    { -it.peakRssi },
-                    { -it.lastSeen }
-                )
-            ) ?: return@mapNotNull null
+            ensureActive()
+            var representative: RadioPointRecord? = null
+            val pointIds = ArrayList<Long>(members.size)
+            members.forEachIndexed { index, member ->
+                if ((index and 0xFF) == 0) ensureActive()
+                pointIds += member.id
+                val current = representative
+                if (current == null || representativeOrder.compare(member, current) < 0) {
+                    representative = member
+                }
+            }
+            val selected = representative ?: return@mapNotNull null
             WifiMapMarker(
-                type = representative.type,
-                pointIds = members.map { it.id }.distinct().sorted(),
-                latitude = representative.latitude!!,
-                longitude = representative.longitude!!
+                type = selected.type,
+                pointIds = pointIds.distinct().sorted(),
+                latitude = selected.latitude!!,
+                longitude = selected.longitude!!
             )
         }
     }
