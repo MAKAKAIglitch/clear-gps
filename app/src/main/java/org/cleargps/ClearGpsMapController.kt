@@ -983,7 +983,7 @@ class ClearGpsMapController {
         map?.triggerRepaint()
     }
 
-    fun updateRadioPoints(prepared: PreparedRadioMapPoints) {
+    internal fun updateRadioPoints(prepared: PreparedRadioMapPoints) {
         radioPoints = prepared.points
         // Filtering and marker grouping are already complete off the UI thread.
         // Marker equality covers only fields that affect rendered geometry and properties.
