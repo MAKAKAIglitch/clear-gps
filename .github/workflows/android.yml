@@ -87,8 +87,8 @@ jobs:
       - name: Verify localization resources
         run: python3 scripts/check-localization.py
 
-      - name: Run unit tests and build debug APK
-        run: ./gradlew --no-daemon --stacktrace :core-detect:test :core-fusion:test :core-cell:test testDebugUnitTest assembleDebug
+      - name: Run unit tests and build debug and minified release APKs
+        run: ./gradlew --no-daemon --stacktrace :core-detect:test :core-fusion:test :core-cell:test testDebugUnitTest assembleDebug assembleRelease
 
       - name: Upload unit test reports on failure only
         if: failure()
@@ -107,5 +107,14 @@ jobs:
         with:
           name: ClearGPS-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload minified release APK
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearGPS-release-minified
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 3
