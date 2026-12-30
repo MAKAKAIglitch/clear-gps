@@ -6467,7 +6467,7 @@ private fun DatabaseScreen(
                         Text("$pointCount точек", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
                         Text("$observationCount наблюдений", style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.78f))
                     }
-                    Icon(Icons.Outlined.ArrowForward, null, tint = colors.onPrimaryContainer)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = colors.onPrimaryContainer)
                 }
             }
         }
@@ -9011,7 +9011,7 @@ private fun SettingsScreen(
                     showCapabilitiesTab = false
                     settingsSearchQuery = ""
                 }) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.settings_back))
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.settings_back))
                 }
                 Text(
                     when {
@@ -9141,7 +9141,7 @@ private fun SettingsScreen(
                                                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                                             )
                                         }
-                                        Icon(Icons.Outlined.ArrowForward, contentDescription = stringResource(R.string.settings_search_open_section), tint = colors.onSurfaceVariant)
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = stringResource(R.string.settings_search_open_section), tint = colors.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -9889,7 +9889,7 @@ private fun SettingsSectionToggle(
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ArrowForward, contentDescription = null, tint = colors.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = colors.onSurfaceVariant)
         }
     }
 }
