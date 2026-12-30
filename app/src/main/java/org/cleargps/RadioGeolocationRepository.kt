@@ -1568,8 +1568,21 @@ class RadioGeolocationRepository(private val context: Context) {
             val freshCellInfo = allCellInfo.filter { info ->
                 RadioFixReliability.isCellInfoFresh(timestampMillis(info), nowElapsedMs)
             }
-            val parsed = freshCellInfo.mapNotNull { info ->
+            val parsedRaw = freshCellInfo.mapNotNull { info ->
                 parseCell(info)?.let { observation -> info to observation }
+            }
+            // Some Android modems omit PLMN on neighbour cells. Reuse the registered
+            // operator only when this snapshot exposes exactly one unambiguous PLMN.
+            val registeredPlmns = parsedRaw.mapNotNull { (info, observation) ->
+                if (!info.isRegistered) null else observation.metadata?.let { it.mcc to it.mnc }
+            }
+            val inferredPlmn = CellEnvironmentIdentityPolicy.inferUniqueRegisteredPlmn(registeredPlmns)
+            val parsed = parsedRaw.map { (info, observation) ->
+                val resolvedIdentifier = CellEnvironmentIdentityPolicy.resolveUnknownOperator(
+                    observation.identifier, inferredPlmn
+                )
+                info to if (resolvedIdentifier == observation.identifier) observation
+                    else observation.copy(identifier = resolvedIdentifier)
             }
                 .distinctBy { (_, observation) ->
                     observation.identifier

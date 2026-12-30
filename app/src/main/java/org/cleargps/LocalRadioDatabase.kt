@@ -785,13 +785,28 @@ internal fun lookupRadioFingerprintPosition(
             currentByType.forEach { (type, currentOfType) ->
                 val oldOfType = historicalByType[type].orEmpty()
                 val overlapOfType = overlaps.filter { it.first.type == type }
+                val overlapReliability = overlapOfType.sumOf { (current, _) ->
+                    CellEnvironmentIdentityPolicy.rssiReliability(
+                        current.type, current.identifier, current.rssi
+                    )
+                }
                 val coverage = if (oldOfType.isEmpty() || currentOfType.isEmpty()) 0.0 else {
-                    (overlapOfType.size / sqrt(currentOfType.size.toDouble() * oldOfType.size.toDouble()))
+                    (overlapReliability / sqrt(currentOfType.size.toDouble() * oldOfType.size.toDouble()))
                         .coerceIn(0.0, 1.0)
                 }
-                val rssiSimilarity = overlapOfType.map { (current, old) ->
-                    exp(-abs(current.rssi - old.rssi).toDouble() / 18.0)
-                }.average().takeIf { overlapOfType.isNotEmpty() } ?: 0.0
+                val rssiWeight = overlapOfType.sumOf { (current, _) ->
+                    CellEnvironmentIdentityPolicy.rssiReliability(
+                        current.type, current.identifier, current.rssi
+                    )
+                }
+                val rssiSimilarity = if (rssiWeight > 0.0) {
+                    overlapOfType.sumOf { (current, old) ->
+                        val reliability = CellEnvironmentIdentityPolicy.rssiReliability(
+                            current.type, current.identifier, current.rssi
+                        )
+                        exp(-abs(current.rssi - old.rssi).toDouble() / 18.0) * reliability
+                    } / rssiWeight
+                } else 0.0
                 weightedSimilarity += radioTypeWeight(type) * coverage * (0.55 + 0.45 * rssiSimilarity)
             }
             val score = weightedSimilarity / activeTypeWeight
