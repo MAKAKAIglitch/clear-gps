@@ -2153,11 +2153,11 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         val signalGroups = filteredSignals.groupBy { it.type + "|" + it.identifier }
         // One point update per radio identity, but keep one observation for each frequency.
         val unique = signalGroups.values.mapNotNull { group -> group.maxByOrNull { it.rssi } }
-        // Resolve all known points in bounded SQL batches, not one query per radio signal.
-        val pointMatches = loadCurrentPointMatches(db, unique)
         var recorded = 0
         db.beginTransaction()
         try {
+            // Resolve all known points in bounded SQL batches, not one query per radio signal.
+            val pointMatches = loadCurrentPointMatches(db, unique)
             if (shouldRecord && allowRadioWrite) {
                 unique.forEach { signal ->
                     val old = pointMatches[radioPointLookupKey(signal.type, signal.identifier)]?.point
