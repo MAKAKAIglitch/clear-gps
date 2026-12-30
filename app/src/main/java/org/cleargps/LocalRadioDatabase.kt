@@ -29,8 +29,6 @@ import java.util.TimeZone
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -6891,8 +6889,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
 
 
     /**
-     * Imports WiGLE CSV, NeoStumbler CSV/ZIP, and Neo View combined CSV or area GeoJSON.
-     * All formats are merged into the local database; they never replace existing records.
+     * Imports WiGLE CSV and native NeoStumbler CSV/ZIP.
+     * Imported records are merged into the local database; they never replace existing records.
      */
     fun importRadioCsv(input: InputStream): RadioImportResult {
         val raw = input.use { readBounded(it, MAX_IMPORT_BYTES) }
@@ -6906,11 +6904,8 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             GZIPInputStream(ByteArrayInputStream(raw)).use { readBounded(it, MAX_IMPORT_BYTES) }
         } else raw
         val text = String(decoded, Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
-        if (text.startsWith("{")) return importNeoViewGeoJson(decoded)
         val rows = parseCsv(text)
         val header = rows.firstOrNull().orEmpty().map { it.trim().removePrefix("\uFEFF").lowercase(Locale.ROOT) }
-        val neoViewHeader = setOf("type", "identifier", "latitude", "longitude", "observed", "properties")
-        if (header.containsAll(neoViewHeader)) return importNeoViewCsv(decoded)
         val neoFileName = when {
             "macaddress" in header && "beacontype" in header -> "beacons.csv"
             "cellid" in header && "radiotype" in header && "mcc" in header -> "cells.csv"
@@ -6922,158 +6917,6 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         } else {
             importWigleCsv(ByteArrayInputStream(raw))
         }
-    }
-
-    private fun importNeoViewCsv(raw: ByteArray): RadioImportResult {
-        val rows = parseCsv(String(raw, Charsets.UTF_8).removePrefix("\uFEFF"))
-        val header = rows.firstOrNull()?.mapIndexed { index, value ->
-            value.trim().removePrefix("\uFEFF").lowercase(Locale.ROOT) to index
-        }?.toMap() ?: emptyMap()
-        fun field(row: List<String>, name: String): String =
-            header[name]?.let { row.getOrNull(it).orEmpty().trim() }.orEmpty()
-        val grouped = linkedMapOf<String, MutableList<List<String>>>()
-        rows.drop(1).forEach { row ->
-            val properties = try {
-                JSONObject(field(row, "properties").ifBlank { "{}" })
-            } catch (_: Exception) {
-                return@forEach
-            }
-            appendNeoViewRecord(
-                grouped, field(row, "type"), field(row, "identifier"),
-                field(row, "latitude"), field(row, "longitude"),
-                field(row, "observed"), properties
-            )
-        }
-        val files = encodeNeoViewRows(grouped)
-        if (files.isEmpty()) throw IllegalArgumentException("В CSV Neo View нет поддерживаемых радионаблюдений.")
-        return importNeoStumblerCsvFiles(
-            files, "neoview-csv:" + sha256(raw),
-            sourceName = "Neo View CSV", positionSource = "neostumbler-import",
-            formatLabel = "Neo View CSV"
-        )
-    }
-
-    private fun importNeoViewGeoJson(raw: ByteArray): RadioImportResult {
-        val root = try {
-            JSONObject(String(raw, Charsets.UTF_8).removePrefix("\uFEFF"))
-        } catch (error: Exception) {
-            throw IllegalArgumentException("Файл Neo View GeoJSON повреждён.", error)
-        }
-        if (!root.optString("type").equals("FeatureCollection", ignoreCase = true)) {
-            throw IllegalArgumentException("Ожидается GeoJSON FeatureCollection из Neo View.")
-        }
-        val features = root.optJSONArray("features") ?: JSONArray()
-        val grouped = linkedMapOf<String, MutableList<List<String>>>()
-        for (index in 0 until features.length()) {
-            val feature = features.optJSONObject(index) ?: continue
-            val geometry = feature.optJSONObject("geometry") ?: continue
-            if (!geometry.optString("type").equals("Point", ignoreCase = true)) continue
-            val coordinates = geometry.optJSONArray("coordinates") ?: continue
-            if (coordinates.length() < 2) continue
-            val longitude = coordinates.optDouble(0, Double.NaN)
-            val latitude = coordinates.optDouble(1, Double.NaN)
-            if (!latitude.isFinite() || !longitude.isFinite()) continue
-            val properties = feature.optJSONObject("properties") ?: continue
-            appendNeoViewRecord(
-                grouped, properties.stringValue("kind", "type"),
-                properties.stringValue("identifier"), latitude.toString(),
-                longitude.toString(), properties.stringValue("observed", "timestamp"),
-                properties
-            )
-        }
-        val files = encodeNeoViewRows(grouped)
-        if (files.isEmpty()) throw IllegalArgumentException("В GeoJSON Neo View нет поддерживаемых радионаблюдений.")
-        return importNeoStumblerCsvFiles(
-            files, "neoview-geojson:" + sha256(raw),
-            sourceName = "Neo View GeoJSON", positionSource = "neostumbler-import",
-            formatLabel = "Neo View GeoJSON"
-        )
-    }
-
-    private fun appendNeoViewRecord(
-        grouped: MutableMap<String, MutableList<List<String>>>,
-        rawKind: String,
-        identifier: String,
-        latitude: String,
-        longitude: String,
-        observed: String,
-        properties: JSONObject
-    ) {
-        val kind = when (rawKind.trim().lowercase(Locale.ROOT)) {
-            "wifi" -> "wifi"
-            "cell", "cellular" -> "cell"
-            "bluetooth", "ble" -> "ble"
-            else -> return
-        }
-        val timestamp = observed.ifBlank {
-            properties.stringValue("timestamp", "time", "datetime", "createdAt", "lastSeen")
-        }
-        if (timestamp.isBlank()) return
-        val accuracy = properties.stringValue("locationAccuracy", "accuracyMeters", "accuracy")
-        val rssi = properties.stringValue("signalStrength", "rssi", "level").ifBlank { "-100" }
-        val row = when (kind) {
-            "wifi" -> {
-                val mac = properties.stringValue("macAddress", "bssid", "mac").ifBlank { identifier }
-                if (mac.isBlank()) return
-                listOf(timestamp, latitude, longitude, accuracy, mac,
-                    properties.stringValue("frequency"), rssi, properties.stringValue("ssid"),
-                    properties.stringValue("wifiScanAge"))
-            }
-            "ble" -> {
-                val mac = properties.stringValue("macAddress", "address", "mac").ifBlank { identifier }
-                if (mac.isBlank()) return
-                listOf(timestamp, latitude, longitude, accuracy, mac,
-                    properties.stringValue("beaconType").ifBlank { "unknown" },
-                    properties.stringValue("id1"), properties.stringValue("id2"),
-                    properties.stringValue("id3"), properties.stringValue("bluetoothScanAge"), rssi)
-            }
-            else -> {
-                val cellId = properties.stringValue("cellId", "cid", "eci", "nci")
-                val radio = properties.stringValue("radioType", "networkType", "rat")
-                val mcc = properties.stringValue("mobileCountryCode", "mobileCountryCodeStr", "mcc", "mccStr")
-                val mnc = properties.stringValue("mobileNetworkCode", "mobileNetworkCodeStr", "mnc", "mncStr")
-                val lac = properties.stringValue("locationAreaCode", "trackingAreaCode", "lac", "tac")
-                if (cellId.isBlank() || radio.isBlank() || mcc.isBlank() || mnc.isBlank() || lac.isBlank()) return
-                listOf(timestamp, latitude, longitude, accuracy, cellId, radio, mcc, mnc, lac,
-                    properties.stringValue("primaryScramblingCode", "psc", "physicalCellId", "pci", "bsic"), rssi,
-                    properties.stringValue("asu"), properties.stringValue("arfcn"),
-                    properties.stringValue("cellScanAge"))
-            }
-        }
-        val fileName = when (kind) {
-            "wifi" -> "wifis.csv"
-            "ble" -> "beacons.csv"
-            else -> "cells.csv"
-        }
-        grouped.getOrPut(fileName) { ArrayList() }.add(row)
-    }
-
-    private fun encodeNeoViewRows(grouped: Map<String, List<List<String>>>): Map<String, ByteArray> {
-        val headers = mapOf(
-            "wifis.csv" to listOf("timestamp", "latitude", "longitude", "locationAccuracy", "macAddress", "frequency", "signalStrength", "ssid", "wifiScanAge"),
-            "beacons.csv" to listOf("timestamp", "latitude", "longitude", "locationAccuracy", "macAddress", "beaconType", "id1", "id2", "id3", "bluetoothScanAge", "signalStrength"),
-            "cells.csv" to listOf("timestamp", "latitude", "longitude", "locationAccuracy", "cellId", "radioType", "mcc", "mnc", "lac", "psc", "signalStrength", "asu", "arfcn", "cellScanAge")
-        )
-        return grouped.mapNotNull { (name, rows) ->
-            val header = headers[name] ?: return@mapNotNull null
-            val csv = buildString {
-                append(header.joinToString(",")).append('\n')
-                rows.forEach { values ->
-                    append(values.joinToString(",") { value ->
-                        "\"" + value.replace("\"", "\"\"") + "\""
-                    }).append('\n')
-                }
-            }
-            name to csv.toByteArray(Charsets.UTF_8)
-        }.toMap()
-    }
-
-    private fun JSONObject.stringValue(vararg names: String): String {
-        val keys = keys().asSequence().toList()
-        val key = names.firstNotNullOfOrNull { wanted -> keys.firstOrNull { it.equals(wanted, ignoreCase = true) } }
-            ?: return ""
-        val value = opt(key)
-        return if (value == null || value == JSONObject.NULL) "" else value.toString()
     }
 
     private fun readNeoStumblerZip(raw: ByteArray): Map<String, ByteArray> {
