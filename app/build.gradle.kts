@@ -81,7 +81,6 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:13.8.1")
     // MapLibre exposes an OkHttp Call.Factory hook; keep this on its matching runtime version.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("androidx.work:work-runtime:2.12.0")
     implementation("androidx.car.app:app:1.7.0")
     implementation("androidx.car.app:app-projected:1.7.0")

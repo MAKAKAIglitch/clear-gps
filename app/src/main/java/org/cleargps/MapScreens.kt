@@ -578,7 +578,7 @@ internal fun MapHomeScreen(
     lastScanAt: Long, monitorEnabled: Boolean, mockEnabled: Boolean, fixEnabled: Boolean,
     mockOutputActive: Boolean, inertialNavigationEnabled: Boolean,
     onInertialNavigationEnabled: (Boolean) -> Unit,
-    fusedMockStatus: String, scanIntervalSeconds: Int,
+    scanIntervalSeconds: Int,
     filterState: String, riskScore: Int,
     riskReasons: List<String>, serviceStatus: String,
     riskBreakdown: org.cleargps.core.RiskBreakdown?,
@@ -1015,15 +1015,6 @@ internal fun MapHomeScreen(
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
-        if (fixEnabled && fusedMockStatus.isNotBlank()) {
-            val fusedStatusIsWarning = listOf("не принял", "недоступен", "не удалось", "ошибка", "проверь")
-                .any { fusedMockStatus.contains(it, ignoreCase = true) }
-            Text(
-                stringResource(R.string.home_fused_status, fusedMockStatus),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (fusedStatusIsWarning) colors.error else colors.onSurfaceVariant
-            )
-        }
         if (fixEnabled && !mockOutputActive) {
             Text(
                 stringResource(R.string.home_no_mock_status, serviceStatus.ifBlank { stringResource(R.string.home_wait_sources) }),

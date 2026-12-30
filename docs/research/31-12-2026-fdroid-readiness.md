@@ -50,3 +50,16 @@ The project is a plausible F-Droid candidate, but it is not ready for submission
 - Developer FAQ: https://f-droid.org/docs/FAQ_-_App_Developers/
 - Anti-Features: https://f-droid.org/docs/Anti-Features/
 - Clear GPS repository: https://github.com/MAKAKAIglitch/clear-gps
+
+
+## Implementation follow-up — 31-12-2026
+
+The GMS location dependency is removed on the `remove-gms-location-provider` branch:
+- Remove `com.google.android.gms:play-services-location` and all `FusedLocationProviderClient` / Google Play Services calls.
+- Retain Android `LocationManager` test providers, including the system `fused` provider on API 31+.
+- Keep physical GPS and network inputs untouched in GPS/Auto modes.
+- On Android 8–11, the system `fused` test provider is not used by the current policy. In GPS/Auto modes, where replacing the physical GPS and network inputs is deliberately avoided, mock output may therefore be unavailable without Google FLP. Radio-only mode continues to use the configured system GPS/network test providers.
+- The Google FLP-specific status panel was removed; the system fused provider's active flag remains internal to service recovery/cleanup.
+- New status messages are localized in English and Russian. Existing preference storage keys retain their underlying values to avoid breaking upgrades.
+
+Device validation is still required, especially Android 8–11 and Android 12+ with the selected mock-location app. This source change alone does not establish F-Droid acceptance; the full resolved dependency and license audit remains necessary.
