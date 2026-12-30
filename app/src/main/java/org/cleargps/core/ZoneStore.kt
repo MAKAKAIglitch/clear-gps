@@ -5,12 +5,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+enum class ZonePurpose { SPOOF, PRIVACY }
+
 data class SavedRiskZone(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val points: List<ZonePoint>,
     val enabled: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val purpose: ZonePurpose = ZonePurpose.SPOOF
 )
 
 object ZoneStore {
@@ -41,7 +44,8 @@ object ZoneStore {
                                 name = obj.optString("name").ifBlank { "Зона без названия" }.take(80),
                                 points = points,
                                 enabled = obj.optBoolean("enabled", true),
-                                createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                                createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                                purpose = runCatching { ZonePurpose.valueOf(obj.optString("purpose", "SPOOF").uppercase()) }.getOrDefault(ZonePurpose.SPOOF)
                             )
                         )
                     }
@@ -64,6 +68,7 @@ object ZoneStore {
                 .put("name", zone.name.trim().ifBlank { "Зона риска" }.take(80))
                 .put("enabled", zone.enabled)
                 .put("createdAt", zone.createdAt)
+                .put("purpose", zone.purpose.name)
             val points = JSONArray()
             zone.points.forEach { point ->
                 points.put(JSONObject().put("lat", point.latitude).put("lon", point.longitude))

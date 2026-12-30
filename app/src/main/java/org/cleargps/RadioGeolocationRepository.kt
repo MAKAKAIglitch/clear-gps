@@ -244,6 +244,15 @@ class RadioGeolocationRepository(private val context: Context) {
         val preferredPositionBlocked = preferredPosition?.let { (latitude, longitude, accuracy) ->
             spoofZoneService.assess(latitude, longitude, accuracy).blocksRadioData
         } == true
+        val beaconDbPrivacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
+            it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
+        }
+        val beaconDbPrivacyBlocked = BeaconDbPrivacyZonePolicy.blocksLookup(
+            latitude = preferredPosition?.first,
+            longitude = preferredPosition?.second,
+            accuracyMeters = preferredPosition?.third,
+            enabledZones = beaconDbPrivacyZones
+        )
         val excludeCoordinate: (Double, Double, Double?) -> Boolean = { latitude, longitude, accuracy ->
             spoofZoneService.assess(latitude, longitude, accuracy).blocksRadioData
         }
@@ -364,7 +373,7 @@ class RadioGeolocationRepository(private val context: Context) {
         ).normalized()
         val beaconUnsupportedCellCount =
             (beaconCellSignals.size - beaconRequest.cells.size).coerceAtLeast(0)
-        val beaconCachedResult = if (beaconSourceEnabled && !safeMode && !preferredPositionBlocked) {
+        val beaconCachedResult = if (beaconSourceEnabled && !safeMode && !preferredPositionBlocked && !beaconDbPrivacyBlocked) {
             BeaconDbClient.lookupCached(beaconRequest, beaconUnsupportedCellCount)
         } else null
 
@@ -435,17 +444,15 @@ class RadioGeolocationRepository(private val context: Context) {
             beaconSourceEnabled &&
             !safeMode &&
             !preferredPositionBlocked &&
+            !beaconDbPrivacyBlocked &&
             (preferredPosition == null || mode == "radio" || mode == "radio_obd2") &&
-            localEstimateWithFreshness == null &&
-            selectedCellCatalogueEstimate == null &&
             beaconRequest.canLookup() &&
             prefs.getBoolean(ClearGpsPreferences.KEY_BEACONDB_LOOKUP_ENABLED, false) &&
             NetworkAccessPolicy.hasValidatedInternet(context)
         ) {
             lookupBeaconDbFallback(beaconRequest, beaconUnsupportedCellCount)
         } else {
-            if (beaconSourceEnabled && localEstimateWithFreshness == null &&
-                selectedCellCatalogueEstimate == null && beaconRequest.canLookup() &&
+            if (beaconSourceEnabled && !beaconDbPrivacyBlocked && beaconRequest.canLookup() &&
                 !NetworkAccessPolicy.hasValidatedInternet(context)
             ) {
                 DiagnosticLogStore.log(context, "BEACONDB", "Резервный запрос пропущен: нет проверенного интернет-соединения", "WARN")
@@ -899,6 +906,13 @@ class RadioGeolocationRepository(private val context: Context) {
         val zoneAssessment = spoofZoneService.assess(
             trustedFix.latitude, trustedFix.longitude, trustedFix.accuracyMeters
         )
+        val privacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
+            it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
+        }
+        if (BeaconDbPrivacyZonePolicy.blocksLookup(
+                trustedFix.latitude, trustedFix.longitude, trustedFix.accuracyMeters, privacyZones
+            )
+        ) return "BeaconDB lookup skipped inside a privacy zone"
         if (zoneAssessment.blocksRadioData) {
             return "External radio lookup skipped inside a spoof zone or airport exclusion radius"
         }

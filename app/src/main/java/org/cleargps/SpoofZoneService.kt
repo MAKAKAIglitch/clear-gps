@@ -97,7 +97,7 @@ internal class SpoofZoneService(context: Context) {
             .toSet()
         val airportSnapshot = AirportCatalogStore.load(appContext)
         cachedPolicy = CachedPolicy(
-            zones = ZoneStore.loadAll(appContext).filter { it.enabled },
+            zones = ZoneStore.loadAll(appContext).filter { it.enabled && it.purpose == org.cleargps.core.ZonePurpose.SPOOF },
             airports = airportSnapshot.airports,
             airportsByLatitude = airportSnapshot.airports.sortedBy { it.latitude },
             airportAvoidanceEnabled = prefs.getBoolean(
