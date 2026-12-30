@@ -1762,7 +1762,6 @@ fun ClearGpsApp(
         }
     }
 
-    val exportNeoStumbler = rememberNeoStumblerExportAction(database)
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
@@ -4840,6 +4839,7 @@ fun ClearGpsApp(
 
     if (showExportOptions) {
         RadioDatabaseExportDialog(
+            database = database,
             onDismiss = { showExportOptions = false },
             onExportWigleCsv = {
                 showExportOptions = false
@@ -4848,10 +4848,6 @@ fun ClearGpsApp(
             onExportWigleSqlite = {
                 showExportOptions = false
                 exportWigleSqliteLauncher.launch("ClearGPS-WiGLE.sqlite")
-            },
-            onExportNeoStumbler = {
-                showExportOptions = false
-                exportNeoStumbler()
             },
             onExportBackup = {
                 showExportOptions = false
@@ -10415,36 +10411,35 @@ private fun RadioDetectionsBottomSheet(
 
 
 @Composable
-private fun rememberNeoStumblerExportAction(database: LocalRadioDatabase): () -> Unit {
+private fun RadioDatabaseExportDialog(
+    database: LocalRadioDatabase,
+    onDismiss: () -> Unit,
+    onExportWigleCsv: () -> Unit,
+    onExportWigleSqlite: () -> Unit,
+    onExportBackup: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(
+    val neoStumblerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri, "w")
-                        ?: throw IllegalStateException("Не удалось открыть файл для записи.")
+                        ?: throw IllegalStateException("Could not open export file.")
                     output.use { database.exportNeoStumblerZip(it) }
                 }
                 Toast.makeText(context, context.getString(R.string.export_neostumbler_success), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "NeoStumbler ZIP export failed: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    context,
+                    "NeoStumbler ZIP export failed: " + (error.message ?: error.javaClass.simpleName),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
-    return { launcher.launch("ClearGPS-NeoStumbler.zip") }
-}
-
-@Composable
-private fun RadioDatabaseExportDialog(
-    onDismiss: () -> Unit,
-    onExportWigleCsv: () -> Unit,
-    onExportWigleSqlite: () -> Unit,
-    onExportNeoStumbler: () -> Unit,
-    onExportBackup: () -> Unit
-) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -10461,7 +10456,10 @@ private fun RadioDatabaseExportDialog(
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onExportWigleCsv, modifier = Modifier.fillMaxWidth()) { Text("WiGLE CSV") }
                 TextButton(onClick = onExportWigleSqlite, modifier = Modifier.fillMaxWidth()) { Text("WiGLE SQLite") }
-                TextButton(onClick = onExportNeoStumbler, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = { neoStumblerLauncher.launch("ClearGPS-NeoStumbler.zip") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(stringResource(R.string.export_neostumbler_zip))
                 }
                 TextButton(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) {
