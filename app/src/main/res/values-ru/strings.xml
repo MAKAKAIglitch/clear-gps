@@ -1166,4 +1166,6 @@
     <string name="settings_status_card_summary">Текущее состояние, мониторинг и собранные данные.</string>
     <string name="settings_capabilities_card_summary">Датчики и системные возможности устройства.</string>
     <string name="settings_back">Назад к настройкам</string>
+    <string name="export_neostumbler_zip">NeoStumbler ZIP</string>
+    <string name="export_neostumbler_success">Архив NeoStumbler сохранён.</string>
 </resources>

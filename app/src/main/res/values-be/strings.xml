@@ -1166,4 +1166,6 @@
     <string name="database_type_wifi">Wi-Fi · %1$d</string>
     <string name="database_type_cell">Cellular · %1$d</string>
     <string name="database_type_ble">Bluetooth LE · %1$d</string>
+    <string name="export_neostumbler_zip">NeoStumbler ZIP</string>
+    <string name="export_neostumbler_success">NeoStumbler archive saved.</string>
 </resources>

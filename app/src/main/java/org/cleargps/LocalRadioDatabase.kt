@@ -6700,6 +6700,113 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
     }
 
+
+    /**
+     * Exports native NeoStumbler CSV files in a ZIP archive.
+     * Every historical observation is written; legacy points without history get one representative row.
+     */
+    fun exportNeoStumblerZip(output: OutputStream) {
+        val db = readableDatabase
+        val zip = java.util.zip.ZipOutputStream(output)
+        fun timestamp(millis: Long) = Instant.ofEpochMilli(millis).toString()
+        fun coordinate(value: Double?) = value?.takeIf { it.isFinite() }?.toString().orEmpty()
+
+        fun writeFile(
+            fileName: String,
+            radioType: String,
+            header: List<String>,
+            rowFor: (String, String, Long, Double?, Double?, Double?, Int, Int) -> List<String>?
+        ) {
+            zip.putNextEntry(java.util.zip.ZipEntry(fileName))
+            val writer = java.io.OutputStreamWriter(zip, Charsets.UTF_8)
+            writer.write(header.joinToString(","))
+            writer.write("\n")
+            fun writeRecord(
+                identifier: String, label: String, ssid: String, observedAt: Long,
+                latitude: Double?, longitude: Double?, accuracy: Double?, rssi: Int, frequency: Int
+            ) {
+                val located = latitude != null && longitude != null &&
+                    latitude.isFinite() && longitude.isFinite() &&
+                    latitude in -90.0..90.0 && longitude in -180.0..180.0
+                val values = rowFor(
+                    identifier, if (ssid.isNotBlank()) ssid else label, observedAt,
+                    if (located) latitude else null, if (located) longitude else null,
+                    if (located) accuracy else null, rssi, frequency
+                ) ?: return
+                writer.write(values.joinToString(",") { csvEscape(it) })
+                writer.write("\n")
+            }
+            db.rawQuery(
+                "SELECT o.identifier, COALESCE(p.label, '') AS label, COALESCE(p.ssid, '') AS ssid, " +
+                    "o.observed_at, o.latitude, o.longitude, o.accuracy, o.rssi, o.frequency " +
+                    "FROM radio_observations o LEFT JOIN radio_points p " +
+                    "ON LOWER(p.radio_type) = LOWER(o.radio_type) AND LOWER(p.identifier) = LOWER(o.identifier) " +
+                    "WHERE o.radio_type = ? ORDER BY o.observed_at ASC, o.id ASC",
+                arrayOf(radioType)
+            ).use { cursor ->
+                while (cursor.moveToNext()) writeRecord(
+                    cursor.getString(cursor.getColumnIndexOrThrow("identifier")).orEmpty(),
+                    cursor.getString(cursor.getColumnIndexOrThrow("label")).orEmpty(),
+                    cursor.getString(cursor.getColumnIndexOrThrow("ssid")).orEmpty(),
+                    cursor.getLong(cursor.getColumnIndexOrThrow("observed_at")),
+                    cursor.doubleOrNull("latitude"), cursor.doubleOrNull("longitude"),
+                    cursor.doubleOrNull("accuracy"), cursor.getInt(cursor.getColumnIndexOrThrow("rssi")),
+                    cursor.getInt(cursor.getColumnIndexOrThrow("frequency"))
+                )
+            }
+            db.rawQuery(
+                "SELECT p.identifier, p.label, p.ssid, p.first_seen AS observed_at, " +
+                    "p.latitude, p.longitude, p.accuracy, p.last_rssi AS rssi, p.frequency " +
+                    "FROM radio_points p WHERE p.radio_type = ? AND NOT EXISTS (" +
+                    "SELECT 1 FROM radio_observations o WHERE LOWER(o.radio_type) = LOWER(p.radio_type) " +
+                    "AND LOWER(o.identifier) = LOWER(p.identifier)) ORDER BY p.first_seen ASC, p.id ASC",
+                arrayOf(radioType)
+            ).use { cursor ->
+                while (cursor.moveToNext()) writeRecord(
+                    cursor.getString(cursor.getColumnIndexOrThrow("identifier")).orEmpty(),
+                    cursor.getString(cursor.getColumnIndexOrThrow("label")).orEmpty(),
+                    cursor.getString(cursor.getColumnIndexOrThrow("ssid")).orEmpty(),
+                    cursor.getLong(cursor.getColumnIndexOrThrow("observed_at")),
+                    cursor.doubleOrNull("latitude"), cursor.doubleOrNull("longitude"),
+                    cursor.doubleOrNull("accuracy"), cursor.getInt(cursor.getColumnIndexOrThrow("rssi")),
+                    cursor.getInt(cursor.getColumnIndexOrThrow("frequency"))
+                )
+            }
+            writer.flush()
+            zip.closeEntry()
+        }
+
+        writeFile("wifis.csv", "wifi", listOf(
+            "timestamp", "latitude", "longitude", "locationAccuracy", "macAddress",
+            "frequency", "signalStrength", "ssid", "wifiScanAge"
+        )) { identifier, name, observedAt, lat, lon, accuracy, rssi, frequency ->
+            val mac = canonicalIdentifier(identifier)
+            if (!mac.matches(Regex("^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"))) return@writeFile null
+            listOf(timestamp(observedAt), coordinate(lat), coordinate(lon), accuracy?.toString().orEmpty(),
+                mac, frequency.toString(), rssi.toString(), name, "0")
+        }
+        writeFile("cells.csv", "cell", listOf(
+            "timestamp", "latitude", "longitude", "locationAccuracy", "cellId", "radioType",
+            "mcc", "mnc", "lac", "psc", "signalStrength", "asu", "arfcn", "cellScanAge"
+        )) { identifier, _, observedAt, lat, lon, accuracy, rssi, _ ->
+            val identity = parseCanonicalCellIdentity(identifier) ?: return@writeFile null
+            listOf(timestamp(observedAt), coordinate(lat), coordinate(lon), accuracy?.toString().orEmpty(),
+                identity.cellId.toString(), identity.rat, identity.plmn.substring(0, 3),
+                identity.plmn.substring(3), identity.area.toString(), "", rssi.toString(), "", "", "0")
+        }
+        writeFile("beacons.csv", "ble", listOf(
+            "timestamp", "latitude", "longitude", "locationAccuracy", "macAddress", "beaconType",
+            "id1", "id2", "id3", "bluetoothScanAge", "signalStrength"
+        )) { identifier, _, observedAt, lat, lon, accuracy, rssi, _ ->
+            val mac = canonicalIdentifier(identifier)
+            if (!mac.matches(Regex("^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"))) return@writeFile null
+            listOf(timestamp(observedAt), coordinate(lat), coordinate(lon), accuracy?.toString().orEmpty(),
+                mac, "unknown", "", "", "", "0", rssi.toString())
+        }
+        zip.finish()
+        zip.flush()
+    }
+
     fun exportWigleCsv(sourceId: Long? = null, dayKey: String? = null, radioType: String? = null): String {
         require(dayKey == null || sourceId != null) { "Для экспорта по дню нужно выбрать источник." }
         require(dayKey == null || isValidSourceDayKey(dayKey)) { "Неверная дата источника." }

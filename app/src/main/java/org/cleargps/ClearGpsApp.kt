@@ -1761,6 +1761,23 @@ fun ClearGpsApp(
             }
         }
     }
+
+    val exportNeoStumblerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri, "w")
+                        ?: throw IllegalStateException("Не удалось открыть файл для записи.")
+                    output.use { database.exportNeoStumblerZip(it) }
+                }
+                Toast.makeText(context, context.getString(R.string.export_neostumbler_success), Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "NeoStumbler ZIP export failed: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
@@ -4843,7 +4860,7 @@ fun ClearGpsApp(
             title = { Text("Экспорт данных") },
             text = {
                 Text(
-                    "WiGLE CSV и WiGLE SQLite содержат реальные идентификаторы радио (включая BSSID/MAC), " +
+                    "WiGLE и NeoStumbler exports содержат реальные идентификаторы радио (включая BSSID/MAC), " +
                         "SSID, доступные координаты и время наблюдений. Clear GPS backup содержит полную локальную " +
                         "радиобазу и историю. Файл сохраняется в выбранном месте; Clear GPS не отправляет его автоматически, " +
                         "но стороннее хранилище может синхронизировать содержимое."
@@ -4865,6 +4882,13 @@ fun ClearGpsApp(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("WiGLE SQLite") }
+                    TextButton(
+                        onClick = {
+                            showExportOptions = false
+                            exportNeoStumblerLauncher.launch("ClearGPS-NeoStumbler.zip")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.export_neostumbler_zip)) }
                     TextButton(
                         onClick = {
                             showExportOptions = false

@@ -1166,4 +1166,6 @@
     <string name="settings_status_card_summary">Live status, monitoring state and collected data.</string>
     <string name="settings_capabilities_card_summary">Sensors and system features available on this device.</string>
     <string name="settings_back">Back to settings</string>
+    <string name="export_neostumbler_zip">NeoStumbler ZIP</string>
+    <string name="export_neostumbler_success">NeoStumbler archive saved.</string>
 </resources>

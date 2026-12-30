@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -243,6 +244,57 @@ class LocalRadioDatabaseImportTest {
         assertEquals(1, countRows("radio_observations", "radio_type = ?", "ble"))
         assertEquals(1, countRows("radio_points", "identifier = ?", "lte:26201:123:456789"))
         assertEquals("neostumbler-import", readPointPositionSource("aa:bb:cc:dd:ee:01"))
+    }
+
+
+    @Test
+    fun exportsNeoStumblerZipWithAllRadioTypesAndPreservesObservationHistory() {
+        val sourceZip = neoStumblerZip(
+            "wifis.csv" to (
+                "timestamp,latitude,longitude,locationAccuracy,macAddress,frequency,signalStrength,ssid,wifiScanAge\n" +
+                    "2026-01-02T03:04:05Z,52.274,40.452,8.5,aa:bb:cc:dd:ee:61,2412,-55,Home,1200\n" +
+                    "2026-01-02T03:05:05Z,52.275,40.453,9,aa:bb:cc:dd:ee:61,2412,-58,Home,0\n"
+                ).toByteArray(),
+            "cells.csv" to (
+                "timestamp,latitude,longitude,locationAccuracy,cellId,radioType,mcc,mnc,lac,psc,signalStrength,asu,arfcn,cellScanAge\n" +
+                    "2026-01-02T03:04:05Z,52.276,40.454,35,456789,lte,262,01,123,, -91,15,1300,0\n"
+                ).toByteArray(),
+            "beacons.csv" to (
+                "timestamp,latitude,longitude,locationAccuracy,macAddress,beaconType,id1,id2,id3,bluetoothScanAge,signalStrength\n" +
+                    "2026-01-02T03:04:05Z,52.277,40.455,10,aa:bb:cc:dd:ee:63,iBeacon,uuid,1,2,0,-63\n"
+                ).toByteArray()
+        )
+        database.importRadioCsv(ByteArrayInputStream(sourceZip))
+        val exported = ByteArrayOutputStream()
+        database.exportNeoStumblerZip(exported)
+        val entries = linkedMapOf<String, String>()
+        ZipInputStream(ByteArrayInputStream(exported.toByteArray())).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                zip.closeEntry()
+            }
+        }
+        assertEquals(setOf("wifis.csv", "cells.csv", "beacons.csv"), entries.keys)
+        assertEquals(2, entries.getValue("wifis.csv").lineSequence().drop(1).count { it.isNotBlank() })
+        assertEquals(1, entries.getValue("cells.csv").lineSequence().drop(1).count { it.isNotBlank() })
+        assertEquals(1, entries.getValue("beacons.csv").lineSequence().drop(1).count { it.isNotBlank() })
+        assertTrue(entries.getValue("cells.csv").contains("456789,lte,262,01,123"))
+
+        database.close()
+        context.deleteDatabase(DB_NAME)
+        database = LocalRadioDatabase(context)
+        sqlite = database.writableDatabase
+        val restored = database.importRadioCsv(ByteArrayInputStream(exported.toByteArray()))
+        assertEquals("NeoStumbler CSV (ZIP)", restored.format)
+        assertEquals(4, restored.observationsImported)
+        assertEquals(3, restored.uniqueRadios)
+        assertEquals(2, countRows("radio_observations", "radio_type = ?", "wifi"))
+        assertEquals(1, countRows("radio_observations", "radio_type = ?", "cell"))
+        assertEquals(1, countRows("radio_observations", "radio_type = ?", "ble"))
+        assertEquals(1, countRows(
+            "radio_points", "radio_type = ? AND identifier = ?", "cell", "lte:26201:123:456789"
+        ))
     }
 
     @Test
