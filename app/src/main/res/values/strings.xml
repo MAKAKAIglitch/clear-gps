@@ -536,6 +536,8 @@
     <string name="home_source_car_location">Vehicle coordinates from Car Hardware API; shown as a separate white dot on the map.</string>
     <string name="home_source_radio_title">Local radio database</string>
     <string name="home_source_radio_detail">Position estimate from matching Wi-Fi, Bluetooth, and cellular points.</string>
+    <string name="home_source_beacondb_title">BeaconDB</string>
+    <string name="home_source_beacondb_detail">External radio correction and fallback. Network lookups require separate consent.</string>
     <string name="home_sources_aux_heading">AUXILIARY SIGNALS</string>
     <string name="home_obd_connected">Connected · auxiliary signal</string>
     <string name="home_obd_disconnected">Not connected · open connection</string>

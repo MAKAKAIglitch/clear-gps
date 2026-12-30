@@ -244,15 +244,6 @@ class RadioGeolocationRepository(private val context: Context) {
         val preferredPositionBlocked = preferredPosition?.let { (latitude, longitude, accuracy) ->
             spoofZoneService.assess(latitude, longitude, accuracy).blocksRadioData
         } == true
-        val beaconDbPrivacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
-            it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
-        }
-        val beaconDbPrivacyBlocked = BeaconDbPrivacyZonePolicy.blocksLookup(
-            latitude = preferredPosition?.first,
-            longitude = preferredPosition?.second,
-            accuracyMeters = preferredPosition?.third,
-            enabledZones = beaconDbPrivacyZones
-        )
         val excludeCoordinate: (Double, Double, Double?) -> Boolean = { latitude, longitude, accuracy ->
             spoofZoneService.assess(latitude, longitude, accuracy).blocksRadioData
         }
@@ -356,6 +347,19 @@ class RadioGeolocationRepository(private val context: Context) {
                     )
             )
         }
+
+        val beaconDbPrivacyZones = org.cleargps.core.ZoneStore.loadAll(context).filter {
+            it.enabled && it.purpose == org.cleargps.core.ZonePurpose.PRIVACY
+        }
+        val privacyReference = preferredPosition ?: localEstimateWithFreshness?.let {
+            Triple(it.latitude, it.longitude, it.accuracyMeters)
+        }
+        val beaconDbPrivacyBlocked = BeaconDbPrivacyZonePolicy.blocksLookup(
+            latitude = privacyReference?.first,
+            longitude = privacyReference?.second,
+            accuracyMeters = privacyReference?.third,
+            enabledZones = beaconDbPrivacyZones
+        )
 
         // Build one normalized radio snapshot for both the short-lived cache and the
         // network fallback. BeaconDB is a geolocation service, not a downloadable database.
@@ -1309,7 +1313,44 @@ class RadioGeolocationRepository(private val context: Context) {
             )
         }
 
+        BeaconDbClient.lookupCached(request, unsupportedCount)?.let { cached ->
+            return if (cellAvailabilityHint.isBlank()) cached
+                else cached.copy(message = cached.message + " " + cellAvailabilityHint)
+        }
+        val identity = BeaconDbProtocol.identityFingerprint(request)
+        val autoPrefs = context.getSharedPreferences(AUTO_REFRESH_PREFS, Context.MODE_PRIVATE)
+        val state = BeaconDbAutoRefreshState(
+            identityFingerprint = autoPrefs.getString(KEY_BEACON_IDENTITY, null),
+            lastAttemptAtMillis = autoPrefs.getLong(KEY_BEACON_ATTEMPT_AT, 0L),
+            lastSuccessAtMillis = autoPrefs.getLong(KEY_BEACON_SUCCESS_AT, 0L)
+        )
+        val now = System.currentTimeMillis()
+        if (!ExternalRadioDatabaseRefreshPolicy.shouldRequestBeaconDb(state, identity, now)) {
+            return BeaconDbLookupResult(
+                cells = request.cells,
+                unsupportedCellCount = unsupportedCount,
+                wifiAccessPoints = request.wifiAccessPoints,
+                bluetoothBeacons = request.bluetoothBeacons,
+                message = "Действует ограничение частоты BeaconDB. Изменённый набор можно отправить через 2 минуты; успешный одинаковый запрос обновляется через 15 минут."
+            )
+        }
+        val reserved = autoPrefs.edit()
+            .putString(KEY_BEACON_IDENTITY, identity)
+            .putLong(KEY_BEACON_ATTEMPT_AT, now)
+            .commit()
+        if (!reserved) {
+            return BeaconDbLookupResult(
+                cells = request.cells,
+                unsupportedCellCount = unsupportedCount,
+                wifiAccessPoints = request.wifiAccessPoints,
+                bluetoothBeacons = request.bluetoothBeacons,
+                message = "Не удалось сохранить ограничение частоты BeaconDB. Запрос не отправлялся."
+            )
+        }
         val lookup = BeaconDbClient.lookup(context, request, unsupportedCount)
+        if (lookup.success) {
+            autoPrefs.edit().putLong(KEY_BEACON_SUCCESS_AT, System.currentTimeMillis()).apply()
+        }
         return if (cellAvailabilityHint.isBlank()) lookup
             else lookup.copy(message = lookup.message + " " + cellAvailabilityHint)
     }

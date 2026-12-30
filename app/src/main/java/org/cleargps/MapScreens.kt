@@ -72,6 +72,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -566,6 +567,9 @@ internal fun MapLayersBottomSheet(
             MapLayerToggleRow(stringResource(R.string.map_layer_privacy_zones), stringResource(R.string.map_layer_privacy_zones_detail), visibility.showPrivacyZones) {
                 onVisibilityChange(visibility.copy(showPrivacyZones = it))
             }
+            MapLayerToggleRow(stringResource(R.string.map_layer_privacy_zones), stringResource(R.string.map_layer_privacy_zones_detail), visibility.showPrivacyZones) {
+                onVisibilityChange(visibility.copy(showPrivacyZones = it))
+            }
             Spacer(Modifier.height(18.dp))
         }
     }
@@ -610,7 +614,8 @@ internal fun MapHomeScreen(
     obd2Connected: Boolean,
     onOpenObd2: () -> Unit,
     onRecording: (Boolean) -> Unit, onMonitoring: () -> Unit, onMock: () -> Unit,
-    onOpenPoints: () -> Unit, onOpenZones: () -> Unit
+    onOpenPoints: () -> Unit, onOpenZones: () -> Unit,
+    beaconDbSourceEnabled: Boolean, onBeaconDbSourceEnabled: (Boolean) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     var showDetails by remember { mutableStateOf(false) }
@@ -619,6 +624,7 @@ internal fun MapHomeScreen(
     var pendingUseGps by remember { mutableStateOf(mode.usesGps) }
     var pendingUseRadio by remember { mutableStateOf(mode.includesRadio) }
     var pendingUseAndroidAuto by remember { mutableStateOf(mode.usesAndroidAuto) }
+    var pendingBeaconDbSource by remember { mutableStateOf(beaconDbSourceEnabled) }
     val sourceLabel = stringResource(positionModeTitleRes(mode))
 
     val gpsWaitHint = if (mode.gpsOnly && monitorEnabled && !mockOutputActive) {
@@ -802,6 +808,7 @@ internal fun MapHomeScreen(
                     pendingUseGps = mode.usesGps
                     pendingUseRadio = mode.includesRadio
                     pendingUseAndroidAuto = mode.usesAndroidAuto
+                    pendingBeaconDbSource = beaconDbSourceEnabled
                     sourceMenuExpanded = true
                 }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -898,6 +905,18 @@ internal fun MapHomeScreen(
                         enabled = !pendingUseRadio || pendingUseGps,
                         onCheckedChange = { checked ->
                             if (checked || pendingUseGps) pendingUseRadio = checked
+                        }
+                    )
+
+                    PositionSourceOption(
+                        title = stringResource(R.string.home_source_beacondb_title),
+                        description = stringResource(R.string.home_source_beacondb_detail),
+                        icon = Icons.Outlined.Cloud,
+                        checked = pendingBeaconDbSource,
+                        enabled = true,
+                        onCheckedChange = { checked ->
+                            pendingBeaconDbSource = checked
+                            onBeaconDbSourceEnabled(checked)
                         }
                     )
 

@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.cleargps.core.SavedRiskZone
 import org.cleargps.core.ZonePoint
+import org.cleargps.core.ZonePurpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -32,6 +33,13 @@ class SettingsZoneBackupCodecTest {
         )
     )
 
+    @Test fun privacyZonePurposeSurvivesSettingsBackupRoundTrip() {
+        val original = snapshot().copy(
+            zones = snapshot().zones.map { it.copy(purpose = ZonePurpose.PRIVACY) }
+        )
+        assertEquals(original, SettingsZoneBackupCodec.decode(SettingsZoneBackupCodec.encode(original)))
+    }
+
     @Test fun settingsAndZonesRoundTrip() {
         val original = snapshot()
         assertEquals(original, SettingsZoneBackupCodec.decode(SettingsZoneBackupCodec.encode(original)))
@@ -58,6 +66,12 @@ class SettingsZoneBackupCodecTest {
                 it.startsWith("S|powerSavingEnabled|") ||
                     it.startsWith("S|lowBatteryThresholdPercent|")
             }
+            .map { line ->
+                if (line.startsWith("Z|")) {
+                    val fields = line.split('|')
+                    listOf(fields[0], fields[1], fields[2], fields[3], fields[4], fields[6]).joinToString("|")
+                } else line
+            }
             .joinToString("\n", postfix = "\n")
             .replaceFirst(SettingsZoneBackupCodec.HEADER, SettingsZoneBackupCodec.VERSION_2_HEADER)
 
@@ -81,6 +95,12 @@ class SettingsZoneBackupCodecTest {
                 it.startsWith("S|batteryProfile|") ||
                     it.startsWith("S|powerSavingEnabled|") ||
                     it.startsWith("S|lowBatteryThresholdPercent|")
+            }
+            .map { line ->
+                if (line.startsWith("Z|")) {
+                    val fields = line.split('|')
+                    listOf(fields[0], fields[1], fields[2], fields[3], fields[4], fields[6]).joinToString("|")
+                } else line
             }
             .joinToString("\n", postfix = "\n")
             .replaceFirst(SettingsZoneBackupCodec.HEADER, SettingsZoneBackupCodec.LEGACY_HEADER)

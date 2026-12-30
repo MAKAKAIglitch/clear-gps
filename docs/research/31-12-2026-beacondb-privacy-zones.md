@@ -16,7 +16,7 @@ Privacy: this note contains only implementation details; no personal coordinates
 - Added `ZonePurpose.SPOOF` and `ZonePurpose.PRIVACY` to saved zones. Old stored zones and old exports default to `SPOOF` for backward compatibility.
 - Spoof-zone enforcement now considers only `SPOOF` zones. Privacy zones do not suppress local radio collection or local positioning.
 - Added a fail-closed BeaconDB privacy policy: an enabled privacy zone blocks network lookup and cached BeaconDB estimates when the known position falls inside the polygon. If privacy zones exist but the current position is unknown or invalid, BeaconDB lookup is blocked.
-- The policy is applied to live radio scans, automatic external-database refresh, and manual BeaconDB lookup.
+- The policy is applied to live radio scans, automatic external-database refresh, and manual BeaconDB lookup. Live scans use the trusted physical position when available, otherwise the local radio estimate; an unknown position or uncertainty wider than 500 m fails closed.
 - BeaconDB can now be queried even when a local estimate exists, subject to the existing cooldown. Its estimate is admitted as a correction only when its reported accuracy is at least 15% better than the best local/RTT reference and the two uncertainty areas are spatially compatible. With no local reference, BeaconDB remains a fallback.
 - Privacy zones have a separate green map overlay and a map-layer visibility setting that defaults to hidden. Creating a privacy zone enables its map layer so the newly created polygon is immediately visible.
 - JSON/GeoJSON zone exports and settings-zone backups preserve zone purpose; legacy formats import as spoofing zones.
@@ -26,7 +26,7 @@ Privacy: this note contains only implementation details; no personal coordinates
 - BeaconDB accuracy is provider-reported and may be optimistic. The 15% comparison and spatial compatibility check are conservative admission heuristics, not an empirically calibrated accuracy guarantee.
 - BeaconDB and local fingerprints may use the same physical radio identifiers. Their estimates are correlated and must not be interpreted as independent confirmations. Fusion weights remain conservative.
 - BLE request serialization exists, but BeaconDB's actual use of BLE for geolocation requires service-side verification and device-level measurements.
-- The current cooldown is identity-based and persists in preferences. Monitor logs and network request counts during real-world testing to verify that changed snapshots cannot exceed the intended request rate.
+- The current cooldown is identity-based and persists in preferences. Changed identities are limited to one attempt per 2 minutes, successful identical requests refresh after 15 minutes, and failed identical requests retry after 5 minutes. Manual lookups now share this cooldown and first reuse a valid in-memory cache entry.
 - Validate polygon edge cases, antimeridian-crossing zones, and coarse location uncertainty. Unknown position intentionally blocks BeaconDB whenever privacy zones are enabled.
 
 ## Verification plan

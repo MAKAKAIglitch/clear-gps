@@ -26,7 +26,10 @@ internal object BeaconDbPrivacyZonePolicy {
                     }
             }
         ) return true
-        val accuracy = accuracyMeters?.takeIf { it.isFinite() && it in 0.0..500.0 } ?: 0.0
+        if (accuracyMeters != null &&
+            (!accuracyMeters.isFinite() || accuracyMeters !in 0.0..500.0)
+        ) return true
+        val accuracy = accuracyMeters ?: 0.0
         val point = ZonePoint(latitude, longitude)
         return enabledZones.any { ZoneGeometry.contains(point, it.points, accuracy) }
     }

@@ -396,6 +396,8 @@ class ClearGpsMapController {
         accuracySource = null
         anchorSource = null
         polygonSource = null
+        privacyPolygonSource = null
+        privacyLineSource = null
         lineSource = null
         inertialTrailSource = null
         zonePointsSource = null

@@ -536,6 +536,8 @@
     <string name="home_source_car_location">Координаты автомобиля от Car Hardware API; на карте отдельная белая точка.</string>
     <string name="home_source_radio_title">Локальная радиобаза</string>
     <string name="home_source_radio_detail">Оценка положения по совпадениям Wi-Fi и Bluetooth/сотовых точек.</string>
+    <string name="home_source_beacondb_title">BeaconDB</string>
+    <string name="home_source_beacondb_detail">Внешняя коррекция и резерв радио-позиции. Для сетевых запросов нужно отдельное разрешение.</string>
     <string name="home_sources_aux_heading">ВСПОМОГАТЕЛЬНЫЕ СИГНАЛЫ</string>
     <string name="home_obd_connected">Подключён · вспомогательный сигнал</string>
     <string name="home_obd_disconnected">Не подключён · открыть подключение</string>

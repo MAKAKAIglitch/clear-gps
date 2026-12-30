@@ -2,6 +2,7 @@ package org.cleargps
 
 import org.cleargps.core.SavedRiskZone
 import org.cleargps.core.ZonePoint
+import org.cleargps.core.ZonePurpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,7 @@ class SpoofZoneExportCodecTest {
         SavedRiskZone(
             id = "zone-two",
             name = "Tunnel",
+            purpose = ZonePurpose.PRIVACY,
             points = listOf(
                 ZonePoint(48.1, 11.5),
                 ZonePoint(48.2, 11.6),
@@ -59,7 +61,7 @@ class SpoofZoneExportCodecTest {
     fun rejectsUnsupportedVersionsAndOversizedInput() {
         val encoded = SpoofZoneExportCodec.encodeJson(zones())
         assertTrue(runCatching {
-            SpoofZoneExportCodec.decode(encoded.replace("\"version\":1", "\"version\":99"))
+            SpoofZoneExportCodec.decode(encoded.replace("\"version\":2", "\"version\":99"))
         }.isFailure)
         assertTrue(runCatching {
             SpoofZoneExportCodec.decode("x".repeat(SpoofZoneExportCodec.MAX_BYTES + 1))

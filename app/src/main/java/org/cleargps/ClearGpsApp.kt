@@ -3385,7 +3385,17 @@ fun ClearGpsApp(
                                     onMonitoring = { if (monitorEnabled) stopMonitoring() else runMonitoring() },
                                     onMock = { if (mockEnabled) disableMock() else enableMock() },
                                     onOpenPoints = { navigateToTab(AppTab.POINTS) },
-                                    onOpenZones = { navigateToTab(AppTab.ZONES) }
+                                    onOpenZones = { navigateToTab(AppTab.ZONES) },
+                                    beaconDbSourceEnabled = beaconDbPositionSourceEnabled,
+                                    onBeaconDbSourceEnabled = { enabled ->
+                                        beaconDbPositionSourceEnabled = enabled
+                                        prefs.edit().putBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, enabled).apply()
+                                        beaconDbMessage = if (enabled) {
+                                            "BeaconDB включена как источник коррекции и резервной радио-позиции."
+                                        } else {
+                                            "BeaconDB отключена в источниках главного экрана."
+                                        }
+                                    }
                                 )
                                 }
                                 AppTab.MAP -> AppContentSlot { Spacer(Modifier.fillMaxSize()) }
@@ -3888,6 +3898,10 @@ fun ClearGpsApp(
                                     onToggle = { zone, enabled ->
                                         zones = zones.map { if (it.id == zone.id) it.copy(enabled = enabled) else it }
                                         ZoneStore.saveAll(context, zones)
+                                        if (enabled && zone.purpose == ZonePurpose.PRIVACY) {
+                                            mapLayerVisibility = mapLayerVisibility.copy(showPrivacyZones = true)
+                                            MapLayerPreferences.save(prefs, mapLayerVisibility)
+                                        }
                                     },
                                     onEdit = { zone -> zoneToEdit = zone },
                                     onExportJson = { exportSpoofZonesJsonLauncher.launch("ClearGPS-spoof-zones.json") },
