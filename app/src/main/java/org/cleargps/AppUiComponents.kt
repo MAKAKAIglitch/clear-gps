@@ -699,6 +699,8 @@ internal fun RadioDatabaseExportDialog(
         }
     )
 }
-
-
+@Composable
+internal fun AppContentSlot(content: @Composable () -> Unit) {
+    content()
+}
 

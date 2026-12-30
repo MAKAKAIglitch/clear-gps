@@ -3408,7 +3408,7 @@ fun ClearGpsApp(
                         }
                         Box(Modifier.fillMaxWidth().weight(1f).padding(bottom = 74.dp)) {
                             when (selectedTab) {
-                                AppTab.HOME -> MapHomeScreen(
+                                AppTab.HOME -> AppContentSlot { MapHomeScreen(
                                     coordinate = displayCoordinate,
                                     accuracy = if (displayCoordinate != null) displayAccuracy else null,
                                     source = primarySource, mode = positionMode, currentEstimate = currentRadioEstimate,
@@ -3523,8 +3523,9 @@ fun ClearGpsApp(
                                     onOpenPoints = { navigateToTab(AppTab.POINTS) },
                                     onOpenZones = { navigateToTab(AppTab.ZONES) }
                                 )
-                                AppTab.MAP -> Spacer(Modifier.fillMaxSize())
-                                AppTab.POINTS -> DatabaseScreen(
+                                }
+                                AppTab.MAP -> AppContentSlot { Spacer(Modifier.fillMaxSize()) }
+                                AppTab.POINTS -> AppContentSlot { DatabaseScreen(
                                     points = points, history = history, sources = radioSources, sourceDaysBySource = sourceDaysBySource,
                                     sourceSegmentsBySource = sourceSegmentsBySource,
                                     pointCount = pointCount, observationCount = observationCount,
@@ -3948,7 +3949,8 @@ fun ClearGpsApp(
                                         embeddedInDatabase = true
                                         ) }
                                 )
-                                AppTab.ZONES -> ZonesScreen(
+                                }
+                                AppTab.ZONES -> AppContentSlot { ZonesScreen(
                                     zones = zones, draftZone = draftZone, mapTapMode = mapTapMode,
                                     airportAvoidanceEnabled = airportAvoidanceEnabled,
                                     airportRadiusMeters = airportRadiusMeters,
@@ -4035,7 +4037,8 @@ fun ClearGpsApp(
                                         mapController.updateZones(zones, draftZone)
                                     }
                                 )
-                                AppTab.CAR -> CarScreen(
+                                }
+                                AppTab.CAR -> AppContentSlot { CarScreen(
                                     selectedTab = selectedCarSubTab,
                                     onTabSelected = { selectedCarSubTab = it },
                                     androidAutoContent = { AndroidAutoPhonePanel() },
@@ -4124,7 +4127,8 @@ fun ClearGpsApp(
                                     }
                                 ) }
                                 )
-                                AppTab.SETTINGS -> SettingsScreen(
+                                }
+                                AppTab.SETTINGS -> AppContentSlot { SettingsScreen(
                                     hapticsEnabled = hapticsEnabled,
                                     hapticsIntensity = hapticsIntensity,
                                     onTestHaptics = {
@@ -4383,6 +4387,7 @@ fun ClearGpsApp(
                                         importSettingsZoneBackupLauncher.launch(arrayOf("application/octet-stream", "text/plain", "*/*"))
                                     }
                                 )
+                                }
                             }
                         }
 
@@ -4399,36 +4404,22 @@ fun ClearGpsApp(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
             if (selectedTab == AppTab.MAP) {
-            Surface(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp,
-                    bottom = panelBottomOffset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp),
-                shape = CircleShape, color = colors.primaryContainer, shadowElevation = 6.dp
-            ) {
-                IconButton(onClick = { centerMapOnCurrentPosition() }, modifier = Modifier.size(50.dp)) {
-                    Icon(Icons.Outlined.MyLocation, "Центрировать карту", tint = colors.onPrimaryContainer)
-                }
-            }
-            if (mapSourceMode == MapSourceMode.OFFLINE) {
-                Surface(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = panelBottomOffset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp),
-                    shape = RoundedCornerShape(10.dp), color = colors.surfaceContainerHigh.copy(alpha = 0.94f)) {
-                    Text("Офлайн-холст · тайлы не запрашиваются", Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
-                }
-            } else {
-                MapAttribution(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = panelBottomOffset + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp),
-                    dark = mapIsDark,
+                MapFloatingControls(
+                    panelBottomOffset = panelBottomOffset,
                     sourceMode = mapSourceMode,
-                    onClick = {
+                    dark = mapIsDark,
+                    onCenter = { centerMapOnCurrentPosition() },
+                    onAttributionClick = {
                         val attributionUrl = if (mapSourceMode == MapSourceMode.SATELLITE ||
                             mapSourceMode == MapSourceMode.HYBRID
                         ) {
                             "https://www.esri.com/en-us/legal/terms/full-master-agreement"
                         } else "https://www.openstreetmap.org/copyright"
-                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attributionUrl))) } catch (_: Exception) { }
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attributionUrl)))
+                        } catch (_: Exception) { }
                     }
                 )
-            }
             }
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -4441,94 +4432,59 @@ fun ClearGpsApp(
                     )
             )
             if (selectedTab == AppTab.MAP && pendingManualRadioSignal != null) {
-                val pendingSignal = pendingManualRadioSignal!!
-                Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.GpsFixed,
-                        contentDescription = if (manualRadioPlacementIsGroundTruth) "Прицел места передатчика" else "Прицел места наблюдения",
-                        tint = colors.primary,
-                        modifier = Modifier.size(42.dp).zIndex(10f)
-                    )
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp)
-                        .fillMaxWidth(0.94f),
-                    shape = RoundedCornerShape(18.dp),
-                    color = colors.surfaceContainerHigh,
-                    shadowElevation = 8.dp
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (manualRadioPlacementIsGroundTruth) "Физическое место передатчика" else "Место наблюдения сигнала", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (pendingSignal.type == "wifi" && pendingSignal.ssid.isNotBlank()) pendingSignal.ssid else pendingSignal.identifier,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(if (manualRadioPlacementIsGroundTruth) "Перемести карту так, чтобы прицел указывал на физическое место передатчика." else "Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = manualRadioAccuracyText,
-                            onValueChange = { manualRadioAccuracyText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Погрешность, метры") }
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { pendingManualRadioSignal = null }, modifier = Modifier.weight(1f)) {
-                                Text("Отмена")
-                            }
-                            FilledTonalButton(
-                                onClick = {
-                                    val accuracy = manualRadioAccuracyText.replace(',', '.').toDoubleOrNull()
-                                    val coordinate = mapController.cameraTargetCoordinate()
-                                    if (accuracy == null || !accuracy.isFinite() || accuracy !in 1.0..100_000.0) {
-                                        Toast.makeText(context, "Укажи погрешность от 1 до 100000 метров.", Toast.LENGTH_LONG).show()
-                                    } else if (coordinate == null) {
-                                        Toast.makeText(context, "Карта ещё не готова. Подожди загрузки и попробуй снова.", Toast.LENGTH_LONG).show()
+                ManualRadioPlacementOverlay(
+                    signal = pendingManualRadioSignal!!,
+                    isGroundTruth = manualRadioPlacementIsGroundTruth,
+                    accuracyText = manualRadioAccuracyText,
+                    onAccuracyChange = { manualRadioAccuracyText = it },
+                    onCancel = { pendingManualRadioSignal = null },
+                    onSave = {
+                        val accuracy = manualRadioAccuracyText.replace(',', '.').toDoubleOrNull()
+                        val coordinate = mapController.cameraTargetCoordinate()
+                        if (accuracy == null || !accuracy.isFinite() || accuracy !in 1.0..100_000.0) {
+                            Toast.makeText(context, "Укажи погрешность от 1 до 100000 метров.", Toast.LENGTH_LONG).show()
+                        } else if (coordinate == null) {
+                            Toast.makeText(context, "Карта ещё не готова. Подожди загрузки и попробуй снова.", Toast.LENGTH_LONG).show()
+                        } else {
+                            val signal = pendingManualRadioSignal!!
+                            val isGroundTruth = manualRadioPlacementIsGroundTruth
+                            scope.launch {
+                                val savedPointId = withContext(Dispatchers.IO) {
+                                    if (isGroundTruth) {
+                                        database.saveManualRadioGroundTruth(
+                                            signal, coordinate.latitude, coordinate.longitude, accuracy
+                                        )?.pointId
                                     } else {
-                                        scope.launch {
-                                            val savedPointId = withContext(Dispatchers.IO) {
-                                                if (manualRadioPlacementIsGroundTruth) {
-                                                    database.saveManualRadioGroundTruth(
-                                                        pendingSignal, coordinate.latitude, coordinate.longitude, accuracy
-                                                    )?.pointId
-                                                } else {
-                                                    database.saveManualRadioObservation(
-                                                        pendingSignal, coordinate.latitude, coordinate.longitude, accuracy
-                                                    )
-                                                }
-                                            }
-                                            if (savedPointId != null) {
-                                                pendingManualRadioSignal = null
-                                                refreshLocalUi()
-                                                openRadioPointDetails(savedPointId)
-                                                val message = if (manualRadioPlacementIsGroundTruth) {
-                                                    "Физическое место передатчика сохранено."
-                                                } else {
-                                                    "Наблюдение сохранено в локальной базе."
-                                                }
-                                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    if (manualRadioPlacementIsGroundTruth) "Не удалось сохранить место передатчика."
-                                                    else "Не удалось сохранить наблюдение в локальную базу.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        }
+                                        database.saveManualRadioObservation(
+                                            signal, coordinate.latitude, coordinate.longitude, accuracy
+                                        )
                                     }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Сохранить") }
+                                }
+                                if (savedPointId != null) {
+                                    pendingManualRadioSignal = null
+                                    refreshLocalUi()
+                                    openRadioPointDetails(savedPointId)
+                                    val message = if (isGroundTruth) {
+                                        "Физическое место передатчика сохранено."
+                                    } else {
+                                        "Наблюдение сохранено в локальной базе."
+                                    }
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        if (isGroundTruth) "Не удалось сохранить место передатчика."
+                                        else "Не удалось сохранить наблюдение в локальную базу.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     }
-                }
+                )
             }
             if (selectedTab == AppTab.MAP && selectedMapPoint != null) {
-                RadioPointDetailsSheet(
+                AppContentSlot { Box(Modifier.fillMaxSize()) { RadioPointDetailsSheet(
                     modifier = Modifier.align(Alignment.BottomCenter),
                     maxSheetHeight = detailsSheetMaxHeight,
                     onSheetTopInWindowChanged = { detailsSheetTopInWindowPx = it },
@@ -4596,7 +4552,8 @@ fun ClearGpsApp(
                         pointToEdit = selectedMapPoint
                         closeRadioPointDetails()
                     }
-                )
+                ) }
+                }
             }
     }
     }
@@ -4614,7 +4571,7 @@ fun ClearGpsApp(
         }
     if (selectedMapLocation != null) {
         val selected = selectedMapLocation!!
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { selectedMapLocation = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Сведения о местоположении") },
@@ -4633,13 +4590,13 @@ fun ClearGpsApp(
             },
             confirmButton = { TextButton(onClick = { selectedMapLocation = null }) { Text("Закрыть") } }
 
-        )
+        ) }
     }
 
     if (pendingObservationDeletion != null) {
         val observationToDelete = pendingObservationDeletion!!
         val pointIdToDelete = selectedMapPoint?.id
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { pendingObservationDeletion = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Удалить наблюдение?") },
@@ -4664,7 +4621,7 @@ fun ClearGpsApp(
             dismissButton = {
                 TextButton(onClick = { pendingObservationDeletion = null }) { Text("Нет") }
             }
-        )
+        ) }
     }
 
     if (selectedTransmitterGroundTruth != null) {
@@ -4680,7 +4637,7 @@ fun ClearGpsApp(
             android.location.Location.distanceBetween(truth.latitude, truth.longitude, centerLatitude, centerLongitude, result)
             result[0].toDouble()
         } else null
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { selectedTransmitterGroundTruth = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Эталонное место передатчика") },
@@ -4746,7 +4703,7 @@ fun ClearGpsApp(
                 }) { Text("Скопировать диагностику") }
             },
             dismissButton = { TextButton(onClick = { selectedTransmitterGroundTruth = null }) { Text("Закрыть") } }
-        )
+        ) }
     }
 
     if (pointToEdit != null) {
@@ -4758,7 +4715,7 @@ fun ClearGpsApp(
     }
 
     if (showZoneNameDialog) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { showZoneNameDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
@@ -4775,7 +4732,7 @@ fun ClearGpsApp(
                 }) { Text("Сохранить") }
             },
             dismissButton = { TextButton(onClick = { showZoneNameDialog = false }) { Text("Отмена") } }
-        )
+        ) }
     }
 
     if (zoneToEdit != null) {
@@ -4794,7 +4751,7 @@ fun ClearGpsApp(
     }
 
     if (showSourceExportWarning) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = {
                 showSourceExportWarning = false
                 pendingSourceExportId = null
@@ -4834,7 +4791,7 @@ fun ClearGpsApp(
                     pendingSourceExportFileName = null
                 }) { Text("Отмена") }
             }
-        )
+        ) }
     }
 
     if (showExportOptions) {
@@ -4857,7 +4814,7 @@ fun ClearGpsApp(
     }
 
     if (pendingCrashReport != null) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { pendingCrashReport = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Clear GPS завершилось с ошибкой") },
@@ -4912,11 +4869,11 @@ fun ClearGpsApp(
                     TextButton(onClick = { pendingCrashReport = null }) { Text("Позже") }
                 }
             }
-        )
+        ) }
     }
 
     if (showDiagnosticLogs) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { showDiagnosticLogs = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Журнал диагностики Clear GPS") },
@@ -4951,11 +4908,11 @@ fun ClearGpsApp(
             dismissButton = {
                 TextButton(onClick = { showDiagnosticLogs = false }) { Text("Закрыть") }
             }
-        )
+        ) }
     }
 
     if (showDeleteAllDialog) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
@@ -4977,11 +4934,11 @@ fun ClearGpsApp(
                 }) { Text("Удалить всё") }
             },
             dismissButton = { TextButton(onClick = { showDeleteAllDialog = false }) { Text("Отмена") } }
-        )
+        ) }
     }
 
     if (showRadioOnlyInfo) {
-        AlertDialog(
+        AppContentSlot { AlertDialog(
             onDismissRequest = { showRadioOnlyInfo = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
@@ -4991,12 +4948,12 @@ fun ClearGpsApp(
                 Text("Clear GPS не будет запрашивать GPS-провайдер и будет определять положение только по совпадениям с точками из локальной базы. Сначала собери базу в местах с известными координатами или импортируй WiGLE CSV. Без совпадений координат не будет. Обычное приложение Android не может физически выключить GPS-модуль для всей системы; для этого используй системные настройки. Android также может ограничивать Wi‑Fi/Bluetooth-сканирование, когда глобальная геолокация выключена.")
             },
             confirmButton = { TextButton(onClick = { showRadioOnlyInfo = false }) { Text("Понятно") } }
-        )
+        ) }
         }
         if (showCellSiteDetails && selectedCellSite != null) {
             val site = selectedCellSite!!
             val siteSectors = cellSiteSectorRecords.filter { it.siteId == site.id }
-            AlertDialog(
+            AppContentSlot { AlertDialog(
                 onDismissRequest = { showCellSiteDetails = false },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text("Физическая сотовая площадка") },
@@ -5157,7 +5114,7 @@ fun ClearGpsApp(
                         TextButton(onClick = { showCellSiteDetails = false }) { Text("Закрыть") }
                     }
                 }
-            )
+            ) }
         }
         if (showMapStyle && selectedTab == AppTab.MAP) {
             MapStyleBottomSheet(
@@ -5251,12 +5208,12 @@ fun ClearGpsApp(
             )
         }
         if (selectedRadioCategory != null) {
-            RadioDetectionsBottomSheet(
+            AppContentSlot { RadioDetectionsBottomSheet(
                 category = selectedRadioCategory!!,
                 signals = observedRadioSignals.filter { it.type == selectedRadioCategory },
                 onDismiss = { selectedRadioCategory = null },
                 onSignalSelected = { signal -> handleRadioSignalSelected(signal) }
-            )
+            ) }
         }
     }
 }

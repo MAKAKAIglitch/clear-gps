@@ -1343,5 +1343,126 @@ internal fun MapHomeScreen(
         }
     }
 }
-
 @Composable
+internal fun ManualRadioPlacementOverlay(
+    signal: RadioSignal,
+    isGroundTruth: Boolean,
+    accuracyText: String,
+    onAccuracyChange: (String) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
+            Icon(
+            Icons.Outlined.GpsFixed,
+            contentDescription = if (isGroundTruth) "Прицел места передатчика" else "Прицел места наблюдения",
+            tint = colors.primary,
+                modifier = Modifier.size(42.dp).zIndex(10f)
+            )
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.TopCenter)
+            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp)
+            .fillMaxWidth(0.94f),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceContainerHigh,
+        shadowElevation = 8.dp
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (isGroundTruth) "Физическое место передатчика" else "Место наблюдения сигнала",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                if (signal.type == "wifi" && signal.ssid.isNotBlank()) signal.ssid else signal.identifier,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (isGroundTruth) {
+                    "Перемести карту так, чтобы прицел указывал на физическое место передатчика."
+                } else {
+                    "Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети."
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = accuracyText,
+                onValueChange = { onAccuracyChange(it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Погрешность, метры") }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                    Text("Отмена")
+                }
+                FilledTonalButton(onClick = onSave, modifier = Modifier.weight(1f)) {
+                    Text("Сохранить")
+                }
+            }
+        }
+    }
+}
+}
+@Composable
+internal fun MapFloatingControls(
+    panelBottomOffset: Dp,
+    sourceMode: MapSourceMode,
+    dark: Boolean,
+    onCenter: () -> Unit,
+    onAttributionClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize()) {
+        Surface(
+            Modifier.align(Alignment.BottomEnd).padding(
+                end = 16.dp,
+                bottom = panelBottomOffset +
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp
+            ),
+            shape = CircleShape,
+            color = colors.primaryContainer,
+            shadowElevation = 6.dp
+        ) {
+            IconButton(onClick = onCenter, modifier = Modifier.size(50.dp)) {
+                Icon(Icons.Outlined.MyLocation, "Центрировать карту", tint = colors.onPrimaryContainer)
+            }
+        }
+        if (sourceMode == MapSourceMode.OFFLINE) {
+            Surface(
+                Modifier.align(Alignment.BottomStart).padding(
+                    start = 12.dp,
+                    bottom = panelBottomOffset +
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp
+                ),
+                shape = RoundedCornerShape(10.dp),
+                color = colors.surfaceContainerHigh.copy(alpha = 0.94f)
+            ) {
+                Text(
+                    "Офлайн-холст · тайлы не запрашиваются",
+                    Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurface
+                )
+            }
+        } else {
+            MapAttribution(
+                modifier = Modifier.align(Alignment.BottomStart).padding(
+                    start = 12.dp,
+                    bottom = panelBottomOffset +
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp
+                ),
+                dark = dark,
+                sourceMode = sourceMode,
+                onClick = onAttributionClick
+            )
+        }
+    }
+}
+
