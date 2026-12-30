@@ -1577,9 +1577,17 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
         if (oldVersion < 25) createRadioAccuracyCalibrationTable(db)
         if (oldVersion < 26) {
-            db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_status TEXT NOT NULL DEFAULT 'trusted'")
-            db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_reason TEXT NOT NULL DEFAULT ''")
-            db.execSQL("CREATE INDEX IF NOT EXISTS radio_obs_quality ON radio_observations(quality_status, radio_type, identifier)")
+            val observationColumns = tableColumns(db, "radio_observations")
+            if ("quality_status" !in observationColumns) {
+                db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_status TEXT NOT NULL DEFAULT 'trusted'")
+            }
+            if ("quality_reason" !in observationColumns) {
+                db.execSQL("ALTER TABLE radio_observations ADD COLUMN quality_reason TEXT NOT NULL DEFAULT ''")
+            }
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS radio_obs_quality " +
+                    "ON radio_observations(quality_status, radio_type, identifier)"
+            )
         }
     }
 
