@@ -128,8 +128,10 @@ internal object WifiBandCentroidProfile {
             val agePenalty = (anchor.ageMillis / DAY_MS.toDouble() * 0.35).coerceAtMost(750.0)
             val effectiveAccuracy = (anchor.accuracyMeters + agePenalty).coerceIn(20.0, 50_000.0)
             val accuracyWeight = (100.0 / effectiveAccuracy).pow(0.8).coerceIn(0.12, 3.5)
-            val rssiWeight = exp((anchor.rssiDbm.coerceIn(-110, -25) + 70.0) / config.rssiScaleDb)
-                .coerceIn(0.45, 1.9)
+            // RSSI is not a distance measurement, but it helps resolve conflicting AP clusters.
+            // The old 0.45 floor let a -100 dBm distant AP retain too much influence.
+            val rssiWeight = exp((anchor.rssiDbm.coerceIn(-110, -25) + 70.0) / 18.0)
+                .coerceIn(0.08, 2.2)
             val sourceWeight = when (anchor.positionSource.lowercase()) {
                 "manual-edit" -> 1.2
                 "wigle-import", "neostumbler-import" -> 0.85

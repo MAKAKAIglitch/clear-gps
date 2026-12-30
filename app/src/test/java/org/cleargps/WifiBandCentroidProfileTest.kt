@@ -123,6 +123,25 @@ class WifiBandCentroidProfileTest {
     }
 
     @Test
+    fun nearbyStrongAnchorsBeatLargerClusterOfVeryWeakDistantAccessPoints() {
+        val input = listOf(
+            anchor("near-a", 0.0, 0.0, 5_180, rssi = -48),
+            anchor("near-b", 25.0, 10.0, 5_180, rssi = -55),
+            anchor("far-a", 4_000.0, 4_000.0, 5_180, rssi = -99),
+            anchor("far-b", 4_030.0, 4_000.0, 5_180, rssi = -101),
+            anchor("far-c", 4_000.0, 4_030.0, 5_180, rssi = -103),
+            anchor("far-d", 4_030.0, 4_030.0, 5_180, rssi = -105)
+        )
+
+        val estimate = Wifi5GHzCentroidProfile.estimate(input)
+
+        assertNotNull(estimate)
+        assertEquals(setOf("near-a", "near-b"), estimate!!.matchedIdentifiers)
+        assertTrue(abs(estimate.latitude - baseLat) < 0.001)
+        assertTrue(abs(estimate.longitude - baseLon) < 0.001)
+    }
+
+    @Test
     fun clusterAcrossAntimeridianProducesNearbyCenter() {
         val nearWest = listOf(
             anchor("west-a", 0.0, 0.0, 2_412).copy(longitude = 179.9998),
