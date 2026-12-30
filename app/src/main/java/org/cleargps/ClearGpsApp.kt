@@ -1762,22 +1762,7 @@ fun ClearGpsApp(
         }
     }
 
-    val exportNeoStumblerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val output = context.contentResolver.openOutputStream(uri, "w")
-                        ?: throw IllegalStateException("Не удалось открыть файл для записи.")
-                    output.use { database.exportNeoStumblerZip(it) }
-                }
-                Toast.makeText(context, context.getString(R.string.export_neostumbler_success), Toast.LENGTH_LONG).show()
-            } catch (error: Exception) {
-                Toast.makeText(context, "NeoStumbler ZIP export failed: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
+    val exportNeoStumbler = rememberNeoStumblerExportAction(database)
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
@@ -4854,52 +4839,23 @@ fun ClearGpsApp(
     }
 
     if (showExportOptions) {
-        AlertDialog(
-            onDismissRequest = { showExportOptions = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Экспорт данных") },
-            text = {
-                Text(
-                    "WiGLE и NeoStumbler exports содержат реальные идентификаторы радио (включая BSSID/MAC), " +
-                        "SSID, доступные координаты и время наблюдений. Clear GPS backup содержит полную локальную " +
-                        "радиобазу и историю. Файл сохраняется в выбранном месте; Clear GPS не отправляет его автоматически, " +
-                        "но стороннее хранилище может синхронизировать содержимое."
-                )
+        RadioDatabaseExportDialog(
+            onDismiss = { showExportOptions = false },
+            onExportWigleCsv = {
+                showExportOptions = false
+                exportCsvLauncher.launch("ClearGPS-WiGLE.csv")
             },
-            confirmButton = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TextButton(
-                        onClick = {
-                            showExportOptions = false
-                            exportCsvLauncher.launch("ClearGPS-WiGLE.csv")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("WiGLE CSV") }
-                    TextButton(
-                        onClick = {
-                            showExportOptions = false
-                            exportWigleSqliteLauncher.launch("ClearGPS-WiGLE.sqlite")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("WiGLE SQLite") }
-                    TextButton(
-                        onClick = {
-                            showExportOptions = false
-                            exportNeoStumblerLauncher.launch("ClearGPS-NeoStumbler.zip")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.export_neostumbler_zip)) }
-                    TextButton(
-                        onClick = {
-                            showExportOptions = false
-                            exportSqliteLauncher.launch("ClearGPS-backup.sqlite")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Резервная копия Clear GPS") }
-                }
+            onExportWigleSqlite = {
+                showExportOptions = false
+                exportWigleSqliteLauncher.launch("ClearGPS-WiGLE.sqlite")
             },
-            dismissButton = {
-                TextButton(onClick = { showExportOptions = false }) { Text("Отмена") }
+            onExportNeoStumbler = {
+                showExportOptions = false
+                exportNeoStumbler()
+            },
+            onExportBackup = {
+                showExportOptions = false
+                exportSqliteLauncher.launch("ClearGPS-backup.sqlite")
             }
         )
     }
@@ -10456,3 +10412,66 @@ private fun RadioDetectionsBottomSheet(
         }
     }
 }
+
+
+@Composable
+private fun rememberNeoStumblerExportAction(database: LocalRadioDatabase): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri, "w")
+                        ?: throw IllegalStateException("Не удалось открыть файл для записи.")
+                    output.use { database.exportNeoStumblerZip(it) }
+                }
+                Toast.makeText(context, context.getString(R.string.export_neostumbler_success), Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "NeoStumbler ZIP export failed: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    return { launcher.launch("ClearGPS-NeoStumbler.zip") }
+}
+
+@Composable
+private fun RadioDatabaseExportDialog(
+    onDismiss: () -> Unit,
+    onExportWigleCsv: () -> Unit,
+    onExportWigleSqlite: () -> Unit,
+    onExportNeoStumbler: () -> Unit,
+    onExportBackup: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Экспорт данных") },
+        text = {
+            Text(
+                "WiGLE и NeoStumbler exports содержат реальные идентификаторы радио (включая BSSID/MAC), " +
+                    "SSID, доступные координаты и время наблюдений. Clear GPS backup содержит полную локальную " +
+                    "радиобазу и историю. Файл сохраняется в выбранном месте; Clear GPS не отправляет его автоматически, " +
+                    "но стороннее хранилище может синхронизировать содержимое."
+            )
+        },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(onClick = onExportWigleCsv, modifier = Modifier.fillMaxWidth()) { Text("WiGLE CSV") }
+                TextButton(onClick = onExportWigleSqlite, modifier = Modifier.fillMaxWidth()) { Text("WiGLE SQLite") }
+                TextButton(onClick = onExportNeoStumbler, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.export_neostumbler_zip))
+                }
+                TextButton(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) {
+                    Text("Резервная копия Clear GPS")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
+    )
+}
+
