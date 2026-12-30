@@ -1,7 +1,7 @@
 name: Map issue
 description: Report missing map tiles, rendering problems, or incorrect map markers.
 title: "[Map]: "
-labels: ["map"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

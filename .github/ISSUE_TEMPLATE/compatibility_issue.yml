@@ -1,7 +1,7 @@
 name: Compatibility issue
 description: Report a problem specific to a device or Android version.
 title: "[Compatibility]: "
-labels: ["compatibility"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

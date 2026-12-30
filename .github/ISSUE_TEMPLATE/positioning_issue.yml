@@ -1,7 +1,7 @@
 name: Positioning issue
 description: Report inaccurate coordinates, location jumps, or unstable positioning.
 title: "[Positioning]: "
-labels: ["positioning"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
