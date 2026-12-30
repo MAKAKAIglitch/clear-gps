@@ -144,6 +144,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.rotate
@@ -5654,6 +5655,7 @@ private fun MapHomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     var showDetails by remember { mutableStateOf(false) }
+    var coordinatesRevealed by remember { mutableStateOf(false) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
     var pendingUseGps by remember { mutableStateOf(mode.usesGps) }
     var pendingUseRadio by remember { mutableStateOf(mode.includesRadio) }
@@ -5728,13 +5730,26 @@ private fun MapHomeScreen(
                     )
                 }
                 if (coordinate != null) {
+                    val coordinateBlur by animateDpAsState(
+                        targetValue = if (coordinatesRevealed) 0.dp else 10.dp,
+                        animationSpec = tween(220),
+                        label = "coordinatePrivacyBlur"
+                    )
                     Text(
                         String.format(Locale.US, "%.5f, %.5f", coordinate.latitude, coordinate.longitude),
+                        modifier = Modifier
+                            .blur(coordinateBlur)
+                            .clickable(role = Role.Button) { coordinatesRevealed = !coordinatesRevealed },
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.onPrimaryContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (coordinatesRevealed) "Нажми, чтобы скрыть координаты" else "Нажми, чтобы показать координаты",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.72f)
                     )
                     Text(
                         (if (accuracy != null) stringResource(if (mode.usesRadio) R.string.home_radio_accuracy else R.string.home_gps_accuracy, accuracy.toInt()) else stringResource(R.string.home_accuracy_unknown)) + " · " + source,
