@@ -90,7 +90,7 @@ Storage limits are independent:
 - `scan_history` retains at most **500** entries.
 - The persisted map marker limit is separate from observation retention. It defaults to **50,000** geolocated `radio_points`; choices are 5,000, 10,000, 20,000, 50,000, 100,000, 250,000 and 500,000, with a maximum of **500,000**. Only rows with valid coordinates can become map markers; there is no additional low-RAM/device-class cap. Wi-Fi, cell and BLE point layers use MapLibre clustering.
 
-Imports are merged into the existing local database, not used to replace it. The implemented file formats include WiGLE CSV (plain/gzip), WiGLE-shaped SQLite (`network/location`) and a full Clear GPS SQLite backup. A WiGLE-shaped export cannot preserve every Clear GPS-only field: use the full backup to preserve application history and metadata. Settings/zones use a separate `.cgsettings` format.
+Imports are merged into the existing local database, not used to replace it. Supported radio-data imports include WiGLE CSV (plain/gzip) and WiGLE-shaped SQLite (`network/location`), native NeoStumbler CSV/ZIP, and Neo View combined CSV plus area GeoJSON exports. A full Clear GPS SQLite backup preserves Clear GPS-only metadata and history; a WiGLE-shaped export does not. Settings/zones use a separate `.cgsettings` format.
 
 SSID exclusion is applied on supported recording and matching paths. The radio-position estimate is not meant to become its own ground-truth training coordinate; provenance and quality remain relevant when positions conflict.
 

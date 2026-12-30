@@ -43,6 +43,51 @@ class LocalRadioDatabaseImportTest {
     }
 
     @Test
+    fun importsNeoViewCombinedCsvAndPreservesRadioTypesAndCoordinates() {
+        val csv = """type,identifier,latitude,longitude,observed,source,properties
+wifi,aa:bb:cc:dd:ee:51,52.274,40.452,2026-01-02T03:04:05Z,neo-view,"{""macAddress"":""aa:bb:cc:dd:ee:51"",""ssid"":""Home"",""frequency"":2412,""signalStrength"":-55,""locationAccuracy"":8}"
+bluetooth,aa:bb:cc:dd:ee:52,52.275,40.453,2026-01-02T03:05:05Z,neo-view,"{""macAddress"":""aa:bb:cc:dd:ee:52"",""beaconType"":""iBeacon"",""signalStrength"":-63}"
+"""
+        val result = database.importRadioCsv(ByteArrayInputStream(csv.toByteArray(Charsets.UTF_8)))
+
+        assertEquals("Neo View CSV", result.format)
+        assertEquals(2, result.observationsImported)
+        assertEquals(2, result.uniqueRadios)
+        assertEquals(1, countRows("radio_observations", "radio_type = ?", "wifi"))
+        assertEquals(1, countRows("radio_observations", "radio_type = ?", "ble"))
+        assertEquals("neostumbler-import", readPointPositionSource("aa:bb:cc:dd:ee:51"))
+        assertEquals(52.274, readPointCoordinate("aa:bb:cc:dd:ee:51", "latitude")!!, 0.000001)
+    }
+
+    @Test
+    fun importsNeoViewAreaGeoJsonAsRadioObservations() {
+        val geoJson = """{
+          "type":"FeatureCollection",
+          "features":[{
+            "type":"Feature",
+            "geometry":{"type":"Point","coordinates":[40.452,52.274]},
+            "properties":{
+              "kind":"wifi",
+              "identifier":"aa:bb:cc:dd:ee:53",
+              "observed":"2026-01-02T03:04:05Z",
+              "macAddress":"aa:bb:cc:dd:ee:53",
+              "ssid":"Area AP",
+              "frequency":2437,
+              "signalStrength":-58,
+              "locationAccuracy":12
+            }
+          }]
+        }"""
+        val result = database.importRadioCsv(ByteArrayInputStream(geoJson.toByteArray(Charsets.UTF_8)))
+
+        assertEquals("Neo View GeoJSON", result.format)
+        assertEquals(1, result.observationsImported)
+        assertEquals(1, countRows("radio_observations", "radio_type = ?", "wifi"))
+        assertEquals(52.274, readPointCoordinate("aa:bb:cc:dd:ee:53", "latitude")!!, 0.000001)
+        assertEquals("neostumbler-import", readPointPositionSource("aa:bb:cc:dd:ee:53"))
+    }
+
+    @Test
     fun reimportingIdenticalWigleCsvReusesSourceAndDoesNotDuplicateRows() {
         val csv = wigleCsv(
             "aa:bb:cc:dd:ee:01,Home,52.274,40.452,2026-01-02 03:04:05,2412,-55,WIFI",
