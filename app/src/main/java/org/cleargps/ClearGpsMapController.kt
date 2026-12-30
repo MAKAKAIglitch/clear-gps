@@ -74,6 +74,7 @@ class ClearGpsMapController {
     )
     private var cellSiteMapFeatureKeys: List<CellSiteMapFeatureKey> = emptyList()
     private var cachedRadioMapFeatures: List<Feature> = emptyList()
+    private var allRadioMapFeatures: List<Feature> = emptyList()
     private var cachedCellSiteMapFeatures: List<Feature> = emptyList()
     private var radioFeaturesDirty = true
     private var cellSiteFeaturesDirty = true
@@ -990,6 +991,7 @@ class ClearGpsMapController {
         val nextMarkers = prepared.markers
         if (nextMarkers != radioMapMarkers) {
             radioMapMarkers = nextMarkers
+            allRadioMapFeatures = prepared.features
             radioFeaturesDirty = true
             radioSourceNeedsUpdate = true
         }
@@ -1502,17 +1504,14 @@ class ClearGpsMapController {
         if (!radioSourceNeedsUpdate) return
 
         if (radioFeaturesDirty) {
+            // Feature geometry/properties were prepared on Dispatchers.Default.
+            // Main only selects the cached objects that belong to currently visible layers.
             cachedRadioMapFeatures = if (showRadioPoints) {
-                radioMapMarkers.asSequence()
-                    .filter { MapLayerVisibilityPolicy.isRadioTypeVisible(it.type, layerVisibility) }
-                    .map { marker ->
-                        Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
-                            addStringProperty("type", marker.type)
-                            addStringProperty("pointId", marker.pointIds.first().toString())
-                            addStringProperty("pointIds", marker.pointIds.joinToString(","))
-                        }
-                    }
-                    .toList()
+                radioMapMarkers.mapIndexedNotNull { index, marker ->
+                    if (MapLayerVisibilityPolicy.isRadioTypeVisible(marker.type, layerVisibility)) {
+                        allRadioMapFeatures.getOrNull(index)
+                    } else null
+                }
             } else emptyList()
             radioFeaturesDirty = false
         }
