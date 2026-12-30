@@ -3235,7 +3235,9 @@ fun ClearGpsApp(
                             mapController.attach(view, viewContext, mapIsDark, mapSourceMode == MapSourceMode.OFFLINE)
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (mapIsDark) Color(0xFF101318) else Color(0xFFF5F3EE))
                         .onGloballyPositioned { coordinates ->
                             val mapTop = coordinates.positionInWindow().y.roundToInt()
                             mapViewportTopInWindowPx = mapTop
