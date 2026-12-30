@@ -41,11 +41,6 @@ data class MapCoordinate(val latitude: Double, val longitude: Double)
 enum class MapTapMode { NONE, PLACE_ANCHOR, PLACE_TRANSMITTER, DRAW_ZONE }
 
 class ClearGpsMapController {
-    private companion object {
-        const val MAP_BACKGROUND_LIGHT = "#F5F3EE"
-        const val MAP_BACKGROUND_DARK = "#101318"
-    }
-
     private var attachedMapView: MapView? = null
     private var map: MapLibreMap? = null
     private var mapClickListener: MapLibreMap.OnMapClickListener? = null
@@ -1691,6 +1686,8 @@ class ClearGpsMapController {
     private fun emptyCollection() = FeatureCollection.fromFeatures(emptyArray<Feature>())
 
     companion object {
+        private const val MAP_BACKGROUND_LIGHT = "#F5F3EE"
+        private const val MAP_BACKGROUND_DARK = "#101318"
         private const val RADIO_CLUSTERS_LAYER = "cleargps-radio-clusters-layer"
         private const val RADIO_CLUSTER_COUNT_LAYER = "cleargps-radio-cluster-count-layer"
         private const val OBSERVATION_CLUSTERS_LAYER = "cleargps-observation-clusters-layer"
