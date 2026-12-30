@@ -1948,10 +1948,18 @@ class RadioGeolocationRepository(private val context: Context) {
                 BleScanPayload(seen.map { (identifier, accumulator) -> accumulator.toSignal(identifier) }, seenProtocols.toSet(), seenDetails.toList())
             }
 
+            fun clearScanBuffers() = synchronized(resultLock) {
+                seen.clear()
+                seenProtocols.clear()
+                seenDetails.clear()
+            }
+
             // Scan failure and timeout can race. Only the first completion may resume the
-            // coroutine, and callbacks cannot mutate results after the scan has completed.
+            // coroutine. Release the potentially large advertisement buffers even if Android
+            // keeps its framework callback wrapper alive after stopScan().
             fun finish(results: BleScanPayload) {
                 if (!completed.compareAndSet(false, true)) return
+                clearScanBuffers()
                 val activeContinuation = continuationRef.getAndSet(null) ?: return
                 if (activeContinuation.isActive) activeContinuation.resume(results)
             }
@@ -2085,6 +2093,7 @@ class RadioGeolocationRepository(private val context: Context) {
                 // ScanCallback wrapper alive briefly even after stopScan().
                 continuationRef.set(null)
                 completed.set(true)
+                clearScanBuffers()
                 handler.removeCallbacks(stopTask)
                 try { scanner.stopScan(callback) } catch (_: SecurityException) { } catch (_: RuntimeException) { }
             }
