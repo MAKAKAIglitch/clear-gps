@@ -4486,86 +4486,23 @@ fun ClearGpsApp(
         ) }
     }
 
-    if (selectedTransmitterGroundTruth != null) {
-        val truth = selectedTransmitterGroundTruth!!
-        val center = selectedPointCenter
-        val siteEstimate = selectedCellSite?.takeIf { truth.radioType == "cell-site" }
-        val centerLatitude = siteEstimate?.latitude ?: center?.latitude
-        val centerLongitude = siteEstimate?.longitude ?: center?.longitude
-        val centerAccuracy = siteEstimate?.uncertaintyMeters ?: center?.accuracyMeters
-        val centerSamples = center?.sampleCount
-        val distanceMeters = if (centerLatitude != null && centerLongitude != null) {
-            val result = FloatArray(1)
-            android.location.Location.distanceBetween(truth.latitude, truth.longitude, centerLatitude, centerLongitude, result)
-            result[0].toDouble()
-        } else null
-        AppContentSlot { AlertDialog(
-            onDismissRequest = { selectedTransmitterGroundTruth = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Эталонное место передатчика") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Тип: " + when (truth.radioType) { "wifi" -> "Wi‑Fi"; "cell-site" -> "Сотовая площадка"; else -> "Сотовая вышка" })
-                    Text("Идентификатор: " + truth.identifier)
-                    Text("Эталон: " + String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude))
-                    if (centerLatitude != null && centerLongitude != null) {
-                        Text("Расчётная координата: " + String.format(Locale.US, "%.6f, %.6f", centerLatitude, centerLongitude))
-                        Text("Расхождение: " + (distanceMeters?.let { value -> "${value.toInt()} м" } ?: "—"))
-                        Text("Оценочная погрешность: ±${centerAccuracy?.toInt() ?: 0} м" + (centerSamples?.let { " · $it наблюдений" } ?: ""))
-                    } else {
-                        Text("Расчётный центр пока отсутствует — недостаточно наблюдений с координатами.")
-                    }
+    selectedTransmitterGroundTruth?.let { truth ->
+        TransmitterGroundTruthDialog(
+            truth = truth,
+            center = selectedPointCenter,
+            siteEstimate = selectedCellSite?.takeIf { truth.radioType == "cell-site" },
+            observations = selectedPointObservations,
+            onDismiss = { selectedTransmitterGroundTruth = null },
+            onCopyPayload = { payload ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS transmitter ground truth", payload))
+                    Toast.makeText(context, "Диагностика эталонной точки скопирована.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val payload = org.json.JSONObject().apply {
-                        put("format", "clear-gps-transmitter-ground-truth-v1")
-                        put("radio_type", truth.radioType)
-                        put("identifier", truth.identifier)
-                        put("label", truth.label)
-                        put("ground_truth", org.json.JSONObject().apply {
-                            put("latitude", truth.latitude); put("longitude", truth.longitude)
-                        })
-                        if (centerLatitude != null && centerLongitude != null) put("calculated_center", org.json.JSONObject().apply {
-                            put("latitude", centerLatitude); put("longitude", centerLongitude)
-                            put("accuracy_meters", centerAccuracy)
-                            if (centerSamples != null) put("sample_count", centerSamples)
-                            put("distance_to_ground_truth_meters", distanceMeters)
-                        })
-                        put("created_at", truth.createdAt)
-                        if (siteEstimate == null && selectedPointObservations.isNotEmpty()) put("observations", org.json.JSONArray().apply {
-                            selectedPointObservations.take(200).forEach { observation ->
-                                put(org.json.JSONObject().apply {
-                                    put("observed_at", observation.observedAt)
-                                    put("latitude", observation.latitude)
-                                    put("longitude", observation.longitude)
-                                    put("accuracy_meters", observation.accuracyMeters)
-                                    put("rssi_dbm", observation.rssi)
-                                    put("frequency_mhz", observation.frequency)
-                                    put("position_source", observation.positionSource)
-                                })
-                            }
-                        })
-                        if (siteEstimate != null) put("cell_members", org.json.JSONArray().apply {
-                            siteEstimate.members.forEach { member ->
-                                put(org.json.JSONObject().apply {
-                                    put("rat", member.technology.token)
-                                    put("mcc", member.mcc); put("mnc", member.mnc)
-                                    put("area_code", member.areaCode); put("cell_id", member.cellId)
-                                })
-                            }
-                        })
-                    }.toString(2)
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS transmitter ground truth", payload))
-                        Toast.makeText(context, "Диагностика эталонной точки скопирована.", Toast.LENGTH_SHORT).show()
-                    } else Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
-                }) { Text("Скопировать диагностику") }
-            },
-            dismissButton = { TextButton(onClick = { selectedTransmitterGroundTruth = null }) { Text("Закрыть") } }
-        ) }
+            }
+        )
     }
 
     if (pointToEdit != null) {
