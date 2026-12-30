@@ -339,6 +339,10 @@ fun ClearGpsApp(
     onMapViewDisposed: (MapView) -> Unit
 ) {
     val context = LocalContext.current
+    remember(context.applicationContext) {
+        AlgorithmRunReportStore.recordLaunch(context.applicationContext)
+        true
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -8936,6 +8940,7 @@ private fun SettingsScreen(
     onRequestBatteryOptimizationExemption: () -> Unit,
     onExportSettingsZoneBackup: () -> Unit, onImportSettingsZoneBackup: () -> Unit
 ) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val settingsScope = rememberCoroutineScope()
     var showStatusTab by remember { mutableStateOf(false) }
@@ -9874,7 +9879,7 @@ private fun SettingsScreen(
                                     Icon(Icons.Outlined.ImportExport, null); Spacer(Modifier.width(5.dp)); Text("Экспорт")
                                 }
                             }
-                            OutlinedButton(onClick = { algorithmReportsText = AlgorithmRunReportStore.read(LocalContext.current); showAlgorithmReports = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            OutlinedButton(onClick = { algorithmReportsText = AlgorithmRunReportStore.read(context); showAlgorithmReports = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Outlined.Assessment, null); Spacer(Modifier.width(7.dp)); Text("Отчёты самодиагностики")
                             }
                             Text("Отчёты запусков сохраняются автоматически локально. Постоянные радиоидентификаторы и точные координаты в них не записываются.", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -9919,8 +9924,7 @@ private fun SettingsScreen(
         },
         confirmButton = {
             TextButton(onClick = {
-                val ctx = LocalContext.current
-                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS run reports", algorithmReportsText))
             }) { Text("Скопировать") }
         },
