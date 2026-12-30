@@ -7513,28 +7513,13 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             throw IllegalArgumentException("SQLite-файл похож на Clear GPS, но структура таблиц неполная.")
         }
 
-        val sourceWifiGroups = LinkedHashMap<Long, LinkedHashSet<String>>()
+        // Read imported Wi-Fi groups after the row merge, one group at a time. Holding every
+        // group/member in a map scales RAM with the entire backup size.
         val sourceGroupMemberColumns = tableColumns(sourceDb, "wifi_network_group_members")
-        if (sourceGroupMemberColumns.containsAll(setOf("group_id", "point_id"))) {
-            sourceDb.rawQuery(
-                "SELECT m.group_id, p.identifier FROM wifi_network_group_members m " +
-                    "INNER JOIN radio_points p ON p.id = m.point_id WHERE p.radio_type = 'wifi' " +
-                    "ORDER BY m.group_id, m.added_at, m.point_id",
-                null
-            ).use { cursor ->
-                while (cursor.moveToNext()) {
-                    val identifier = canonicalIdentifier(cursor.getString(1).orEmpty())
-                    if (identifier.isNotBlank()) {
-                        sourceWifiGroups.getOrPut(cursor.getLong(0)) { LinkedHashSet() }.add(identifier)
-                    }
-                }
-            }
-        }
 
         val target = writableDatabase
         var observationsImported = 0
         var newRadios = 0
-        val touched = LinkedHashSet<String>()
         var sourceId = 0L
         target.beginTransaction()
         try {
@@ -7578,7 +7563,6 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                             arrayOf("wifi", identifier)
                         )
                     }
-                    touched.add(type + "|" + identifier)
                 }
             }
 
@@ -7677,15 +7661,39 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             target.endTransaction()
         }
 
-        // Restore only explicitly confirmed groups. Imported BSSIDs are resolved by their
-        // canonical identifiers because their SQLite row IDs can differ on the target device.
-        sourceWifiGroups.values.forEach { sourceIdentifiers ->
-            val targetIds = sourceIdentifiers.mapNotNull { identifier ->
-                findWifiPointByIdentifier(identifier)?.id
-            }.distinct()
-            if (targetIds.size >= 2) groupWifiPoints(targetIds)
+        // Restore confirmed groups with bounded temporary memory.
+        if (sourceGroupMemberColumns.containsAll(setOf("group_id", "point_id"))) {
+            var currentGroupId: Long? = null
+            val identifiers = LinkedHashSet<String>()
+            fun flushGroup() {
+                val targetIds = identifiers.mapNotNull { identifier ->
+                    findWifiPointByIdentifier(identifier)?.id
+                }.distinct()
+                if (targetIds.size >= 2) groupWifiPoints(targetIds)
+                identifiers.clear()
+            }
+            sourceDb.rawQuery(
+                "SELECT m.group_id, p.identifier FROM wifi_network_group_members m " +
+                    "INNER JOIN radio_points p ON p.id = m.point_id WHERE p.radio_type = 'wifi' " +
+                    "ORDER BY m.group_id, m.added_at, m.point_id",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val groupId = cursor.getLong(0)
+                    if (currentGroupId != null && groupId != currentGroupId) flushGroup()
+                    currentGroupId = groupId
+                    val identifier = canonicalIdentifier(cursor.getString(1).orEmpty())
+                    if (identifier.isNotBlank()) identifiers.add(identifier)
+                }
+            }
+            flushGroup()
         }
-        return RadioImportResult(observationsImported, touched.size, newRadios, "SQLite Clear GPS", sourceId)
+        val uniqueRadioCount = sourceDb.rawQuery(
+            "SELECT COUNT(*) FROM (SELECT radio_type, identifier FROM radio_points " +
+                "UNION SELECT radio_type, identifier FROM radio_observations)",
+            null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+        return RadioImportResult(observationsImported, uniqueRadioCount, newRadios, "SQLite Clear GPS", sourceId)
     }
 
     /**
@@ -8151,17 +8159,36 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         return getDouble(index).takeIf { it.isFinite() }
     }
 
-    private fun copyBounded(input: InputStream, output: OutputStream, maxBytes: Int) {
-        val buffer = ByteArray(16 * 1024)
+    private fun copyBounded(input: InputStream, output: OutputStream, maxBytes: Long) {
+        var snapshot = RadioDatabaseMemoryController.sample(appContext)
+        var buffer = ByteArray(
+            (snapshot.recommendedBatchSize * 16).coerceIn(8 * 1024, 64 * 1024)
+        )
         var total = 0L
+        var nextMemoryCheckAt = 16L * 1024L * 1024L
         while (true) {
             val read = input.read(buffer)
             if (read < 0) break
             total += read
             if (total > maxBytes) throw IllegalArgumentException(
-                "SQLite-файл больше 128 МБ. Разбей базу на меньшие файлы и импортируй отдельно."
+                "SQLite-файл превышает лимит импорта 2 ГБ."
             )
+            if (appContext.cacheDir.usableSpace < read.toLong()) {
+                throw IllegalStateException("Недостаточно свободного места для временного файла импорта.")
+            }
             output.write(buffer, 0, read)
+            if (total >= nextMemoryCheckAt) {
+                snapshot = RadioDatabaseMemoryController.sample(appContext)
+                buffer = ByteArray(
+                    when (snapshot.pressure) {
+                        RadioDatabaseMemoryController.Pressure.NORMAL -> 64 * 1024
+                        RadioDatabaseMemoryController.Pressure.ELEVATED -> 16 * 1024
+                        RadioDatabaseMemoryController.Pressure.CRITICAL -> 8 * 1024
+                    }
+                )
+                if (snapshot.pressure == RadioDatabaseMemoryController.Pressure.CRITICAL) Thread.yield()
+                nextMemoryCheckAt = total + 16L * 1024L * 1024L
+            }
         }
         output.flush()
     }
@@ -8421,7 +8448,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         private const val MAX_FINGERPRINT_CACHE_SAMPLES = 20_000
         private const val MAX_IMPORT_BYTES = 32 * 1024 * 1024
         private const val MAX_IMPORTED_RADIO_AGE_MS = 365L * 24 * 60 * 60 * 1_000L
-        private const val MAX_SQLITE_IMPORT_BYTES = 128 * 1024 * 1024
+        private const val MAX_SQLITE_IMPORT_BYTES = 2L * 1024L * 1024L * 1024L
         private val VALID_TYPES = setOf("wifi", "ble", "cell")
         private val UTC_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
