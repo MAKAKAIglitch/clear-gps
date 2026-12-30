@@ -20,9 +20,13 @@ internal object RadioFixReliability {
     const val BLE_FRESH_AGE_MS = 6_000L
     const val CELL_INFO_MAX_AGE_MS = 5L * 60L * 1_000L
     const val CELL_INFO_FRESH_AGE_MS = 30_000L
-    private const val WIFI_STALE_DRIFT_METERS_PER_SECOND = 35.0
-    private const val BLE_STALE_DRIFT_METERS_PER_SECOND = 25.0
-    private const val CELL_STALE_DRIFT_METERS_PER_SECOND = 5.0
+    // Position-age uncertainty is separate from the stricter mock-provider hold policy below.
+    // The previous 35/25/5 m/s values treated every cached scan as if the handset were
+    // travelling at highway speed, producing 600-1,000 m accuracy jumps while stationary.
+    // Use conservative ordinary-motion rates here; mockAccuracyWithAge keeps its 35 m/s cap.
+    private const val WIFI_STALE_DRIFT_METERS_PER_SECOND = 5.0
+    private const val BLE_STALE_DRIFT_METERS_PER_SECOND = 3.0
+    private const val CELL_STALE_DRIFT_METERS_PER_SECOND = 1.0
     private const val MAX_MOCK_ACCURACY_METERS = 5_000f
 
     fun isCellInfoFresh(timestampElapsedMillis: Long, nowElapsedMillis: Long): Boolean {

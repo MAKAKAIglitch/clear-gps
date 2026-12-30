@@ -149,7 +149,9 @@ class RadioFixReliabilityTest {
             RadioFixReliability.cellAgePenaltyMeters(60_000L, 2, 4) <
                 RadioFixReliability.cellAgePenaltyMeters(60_000L, 4, 4)
         )
-        assertEquals(1_000.0, RadioFixReliability.cellAgePenaltyMeters(600_000L, 4, 4), 0.0)
+        assertEquals(570.0, RadioFixReliability.cellAgePenaltyMeters(600_000L, 4, 4), 0.0)
+        assertEquals(95.0, RadioFixReliability.wifiAgePenaltyMeters(34_000L, 4, 4), 0.0)
+        assertEquals(27.0, RadioFixReliability.bleAgePenaltyMeters(15_000L, 2, 2), 0.0)
         assertEquals(0.0, RadioFixReliability.cellAgePenaltyMeters(null, 4, 4), 0.0)
     }
 

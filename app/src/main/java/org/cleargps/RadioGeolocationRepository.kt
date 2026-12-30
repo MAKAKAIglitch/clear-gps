@@ -329,6 +329,14 @@ class RadioGeolocationRepository(private val context: Context) {
                 cellAgeMillis = snapshot.cellAgeMillis,
                 bleAgeMillis = snapshot.bleAgeMillis
             ) ?: 0L
+            if (stalePenalty > 0.0) {
+                DiagnosticLogStore.log(
+                    context, "RADIO_QUALITY",
+                    "Возрастная надбавка к погрешности=${stalePenalty.toInt()} м; " +
+                        "самое старое участвующее свидетельство=${oldestEvidenceAgeMillis / 1_000}s; " +
+                        "типы=${candidate.matchedRadioTypes.sorted().joinToString(",")}"
+                )
+            }
             val evidenceTimestamp = (System.currentTimeMillis() - oldestEvidenceAgeMillis).coerceAtLeast(0L)
             candidate.copy(
                 updatedAt = evidenceTimestamp,
