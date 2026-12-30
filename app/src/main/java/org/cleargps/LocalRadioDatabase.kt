@@ -2453,6 +2453,10 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             return PositionEstimateCalculation(null, 0L, 0L, 0L, 0)
         }
 
+        // Evaluate beacon proximity before historical fingerprint early-returns as well:
+        // a known single beacon remains useful even when Wi-Fi already finds a fingerprint.
+        val bleCentroidEstimate = estimateBleBeaconCentroidPosition(current, now)
+
         // Prefer a past scan fingerprint: its coordinates are where the phone was,
         // not an average of the physical positions of nearby transmitters.
         val fingerprintQueryStartedAtNanos = System.nanoTime()
@@ -2534,7 +2538,6 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
         }
         // Use the calibrated BLE solver only with explicit transmitter ground truth.
         // Ordinary receiver observations/imported coordinates are not beacon locations.
-        val bleCentroidEstimate = estimateBleBeaconCentroidPosition(current, now)
         val wifiAnchorEstimate = estimateWifiBandCentroidPosition(matches, now)
         // The generic anchor estimator handles mapped Wi-Fi/cell points; BLE requires
         // explicit transmitter ground truth in the dedicated solver above.
