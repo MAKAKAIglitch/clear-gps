@@ -773,6 +773,13 @@ internal fun lookupRadioFingerprintPosition(
                 currentByKey[sample.radioType + "|" + sample.identifier]?.let { it to sample }
             }
             if (overlaps.size < 2) return@mapNotNull null
+            // Partial CellInfo signatures are reusable environment clues, not unique tower IDs.
+            // Permit a cell-only historical fix only with at least three distinct partial
+            // signatures; with fewer, require another radio family or a complete cell identity.
+            val overlapsHaveIndependentAnchor = overlaps.any { (current, _) ->
+                current.type != "cell" || !current.identifier.startsWith("env:", ignoreCase = true)
+            }
+            if (!overlapsHaveIndependentAnchor && overlaps.size < 3) return@mapNotNull null
 
             var weightedSimilarity = 0.0
             currentByType.forEach { (type, currentOfType) ->

@@ -99,6 +99,41 @@ class LocalRadioDatabaseBatchLookupTest {
     }
 
     @Test
+    fun partialCellEnvironmentFingerprintCanLocateWithThreeIndependentSignatures() {
+        val sourceId = database.listRadioSources().single { it.kind == "local" }.id
+        val observedAt = System.currentTimeMillis() - 5_000L
+        val signatures = listOf(
+            "env:lte:250:11:channel:6300:pci:1575",
+            "env:lte:250:11:channel:6400:pci:6338",
+            "env:wcdma:250:11:channel:10564:psc:123"
+        )
+        signatures.forEachIndexed { index, identifier ->
+            insertFingerprintObservation(
+                "cell", identifier, sourceId, observedAt,
+                52.0 + index * 0.00001, 4.0 + index * 0.00001
+            )
+        }
+
+        val twoSignals = signatures.take(2).mapIndexed { index, identifier ->
+            RadioSignal("cell", identifier, -75 - index, 0)
+        }
+        val insufficient = database.evaluatePosition(
+            twoSignals, useWifi = false, useCells = true, useBle = false
+        )
+        assertNull(insufficient.estimate)
+
+        val threeSignals = signatures.mapIndexed { index, identifier ->
+            RadioSignal("cell", identifier, -75 - index, 0)
+        }
+        val located = database.evaluatePosition(
+            threeSignals, useWifi = false, useCells = true, useBle = false
+        )
+        assertNotNull(located.estimate)
+        assertTrue(located.estimate!!.matchedCount >= 3)
+        assertTrue(located.estimate!!.matchedRadioTypes.contains("cell"))
+    }
+
+    @Test
     fun locatedFingerprintIndexesAreUsedByAllSqlStages() {
         assertTrue(indexExists("radio_obs_radio_compact_located_time"))
         assertTrue(indexExists("radio_obs_radio_exact_located_time"))
