@@ -4149,7 +4149,17 @@ fun ClearGpsApp(
                     onObservationLongClick = { observation -> pendingObservationDeletion = observation },
                     onObservationSelected = { observationId ->
                         selectedObservationId = observationId
-                        selectedPointObservations.firstOrNull { it.id == observationId }?.let { observation ->
+                        val observation = selectedPointObservations.firstOrNull { it.id == observationId }
+                        if (observation != null) {
+                            selectedPointEvidence = null
+                            scope.launch {
+                                val evidence = withContext(Dispatchers.IO) {
+                                    database.getRadioScanEvidence(observation.observedAt)
+                                }
+                                if (selectedObservationId == observationId) {
+                                    selectedPointEvidence = evidence
+                                }
+                            }
                             val latitude = observation.latitude
                             val longitude = observation.longitude
                             if (latitude != null && longitude != null) {

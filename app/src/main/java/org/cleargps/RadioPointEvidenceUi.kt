@@ -356,6 +356,14 @@ private fun sourceLabel(source: String): String = when (source.lowercase(Locale.
 }
 
 @Composable
+private fun radioTypeLabel(type: String): String = when (type.lowercase(Locale.ROOT)) {
+    "wifi" -> stringResource(R.string.radio_evidence_type_wifi)
+    "cell" -> stringResource(R.string.radio_evidence_type_cell)
+    "ble" -> stringResource(R.string.radio_evidence_type_ble)
+    else -> type.uppercase(Locale.ROOT)
+}
+
+@Composable
 private fun qualityLabel(status: String): String = when (status.lowercase(Locale.ROOT)) {
     "trusted" -> stringResource(R.string.radio_evidence_quality_trusted)
     "suspect" -> stringResource(R.string.radio_evidence_quality_suspect)

@@ -16,7 +16,7 @@
 - Added Russian and English text plus English fallback strings for the other supported locales.
 
 ## Data limitations
-- The evidence panel uses the exact scan timestamp associated with the saved point coordinate. It does not substitute current live device state.
+- The evidence panel uses the exact scan timestamp associated with the saved point coordinate. Selecting a historical observation switches the panel to that observation's scan snapshot. It does not substitute current live device state.
 - Legacy, manually edited, imported, or otherwise unlinked coordinates may have no matching scan snapshot; the UI reports that instead of inventing provenance.
 - Individual signal rows are available only when that scan was recorded. Scan summaries can exist without individual signal rows.
 - The panel displays at most 256 individual signal records and 24 rows at once; the scan counts and match metadata remain complete for the saved summary.
