@@ -1185,4 +1185,14 @@
     <string name="settings_back">Back to settings</string>
     <string name="export_neostumbler_zip">NeoStumbler ZIP</string>
     <string name="export_neostumbler_success">NeoStumbler archive saved.</string>
+    <string name="home_beacondb_card_title">BeaconDB activity</string>
+    <string name="home_beacondb_source_off">Position source off</string>
+    <string name="home_beacondb_requests_off">Network requests off</string>
+    <string name="home_beacondb_requesting">Request in progress</string>
+    <string name="home_beacondb_waiting">Waiting for first request</string>
+    <string name="home_beacondb_waiting_detail">The latest BeaconDB request and result will appear here.</string>
+    <string name="home_beacondb_event_success">Response processed</string>
+    <string name="home_beacondb_event_warning">Request skipped or limited</string>
+    <string name="home_beacondb_event_error">Request failed</string>
+    <string name="home_beacondb_event_info">Last activity</string>
 </resources>

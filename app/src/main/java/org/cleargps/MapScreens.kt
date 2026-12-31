@@ -615,7 +615,11 @@ internal fun MapHomeScreen(
     onOpenObd2: () -> Unit,
     onRecording: (Boolean) -> Unit, onMonitoring: () -> Unit, onMock: () -> Unit,
     onOpenPoints: () -> Unit, onOpenZones: () -> Unit,
-    beaconDbSourceEnabled: Boolean, onBeaconDbSourceEnabled: (Boolean) -> Unit
+    beaconDbSourceEnabled: Boolean,
+    beaconDbLookupAllowed: Boolean,
+    beaconDbLoading: Boolean,
+    beaconDbLastEvent: RadioRefinementEvent?,
+    onBeaconDbSourceEnabled: (Boolean) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     var showDetails by remember { mutableStateOf(false) }
@@ -999,6 +1003,31 @@ internal fun MapHomeScreen(
             }
         }
 
+        val beaconDbStatusLabel = when {
+            !beaconDbSourceEnabled -> stringResource(R.string.home_beacondb_source_off)
+            !beaconDbLookupAllowed -> stringResource(R.string.home_beacondb_requests_off)
+            beaconDbLoading -> stringResource(R.string.home_beacondb_requesting)
+            beaconDbLastEvent == null -> stringResource(R.string.home_beacondb_waiting)
+            beaconDbLastEvent.status == "success" -> stringResource(R.string.home_beacondb_event_success)
+            beaconDbLastEvent.status == "warning" || beaconDbLastEvent.status == "rate_limited" -> stringResource(R.string.home_beacondb_event_warning)
+            beaconDbLastEvent.status == "error" || beaconDbLastEvent.status == "failure" -> stringResource(R.string.home_beacondb_event_error)
+            else -> stringResource(R.string.home_beacondb_event_info)
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerLow, tonalElevation = 1.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(13.dp), color = colors.secondaryContainer, modifier = Modifier.size(40.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Cloud, contentDescription = null, tint = colors.onSecondaryContainer) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.home_beacondb_card_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(beaconDbStatusLabel, style = MaterialTheme.typography.labelSmall, color = when { !beaconDbSourceEnabled || !beaconDbLookupAllowed -> colors.onSurfaceVariant; beaconDbLastEvent?.status == "success" -> colors.primary; beaconDbLastEvent?.status == "error" || beaconDbLastEvent?.status == "failure" -> colors.error; else -> colors.onSurfaceVariant }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(beaconDbLastEvent?.message ?: stringResource(R.string.home_beacondb_waiting_detail), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    beaconDbLastEvent?.let { event -> Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(event.timestampMillis)), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant.copy(alpha = 0.75f)) }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             FilledTonalButton(
                 onClick = onFixToggle,

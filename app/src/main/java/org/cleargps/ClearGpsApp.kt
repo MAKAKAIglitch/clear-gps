@@ -519,6 +519,13 @@ fun ClearGpsApp(
     }
     var radioRefinementJob by remember { mutableStateOf<Job?>(null) }
     var radioRefinementEvents by remember { mutableStateOf(RadioRefinementEventStore.read(context)) }
+    var beaconDbLastEvent by remember { mutableStateOf(radioRefinementEvents.firstOrNull { it.provider == "BeaconDB" }) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.HOME) while (true) {
+            beaconDbLastEvent = withContext(Dispatchers.IO) { RadioRefinementEventStore.read(context).firstOrNull { it.provider == "BeaconDB" } }
+            delay(3_000L)
+        }
+    }
     var openCellIdRefinementRequestsUsedToday by remember {
         mutableStateOf(OpenCellIdLocalDbAutoLookupBudget.requestsUsedToday(context))
     }
@@ -1352,6 +1359,7 @@ fun ClearGpsApp(
 
     fun appendRadioRefinementEvent(event: RadioRefinementEvent) {
         radioRefinementEvents = RadioRefinementEventStore.read(context)
+        if (event.provider == "BeaconDB") beaconDbLastEvent = event
         radioRefinementStatus = event.message
         openCellIdRefinementRequestsUsedToday = OpenCellIdLocalDbAutoLookupBudget.requestsUsedToday(context)
     }
@@ -3384,6 +3392,9 @@ fun ClearGpsApp(
                                     onOpenPoints = { navigateToTab(AppTab.POINTS) },
                                     onOpenZones = { navigateToTab(AppTab.ZONES) },
                                     beaconDbSourceEnabled = beaconDbPositionSourceEnabled,
+                                    beaconDbLookupAllowed = beaconDbEnabled,
+                                    beaconDbLoading = beaconDbLoading,
+                                    beaconDbLastEvent = beaconDbLastEvent,
                                     onBeaconDbSourceEnabled = { enabled ->
                                         beaconDbPositionSourceEnabled = enabled
                                         prefs.edit().putBoolean(ClearGpsPreferences.KEY_RADIO_SOURCE_BEACONDB_ENABLED, enabled).apply()

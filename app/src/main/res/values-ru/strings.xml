@@ -1185,4 +1185,14 @@
     <string name="settings_back">Назад к настройкам</string>
     <string name="export_neostumbler_zip">NeoStumbler ZIP</string>
     <string name="export_neostumbler_success">Архив NeoStumbler сохранён.</string>
+    <string name="home_beacondb_card_title">Активность BeaconDB</string>
+    <string name="home_beacondb_source_off">Источник позиции выключен</string>
+    <string name="home_beacondb_requests_off">Сетевые запросы выключены</string>
+    <string name="home_beacondb_requesting">Выполняется запрос</string>
+    <string name="home_beacondb_waiting">Ожидание первого запроса</string>
+    <string name="home_beacondb_waiting_detail">Последний запрос BeaconDB и его результат появятся здесь.</string>
+    <string name="home_beacondb_event_success">Ответ обработан</string>
+    <string name="home_beacondb_event_warning">Запрос пропущен или ограничен</string>
+    <string name="home_beacondb_event_error">Ошибка запроса</string>
+    <string name="home_beacondb_event_info">Последняя активность</string>
 </resources>
