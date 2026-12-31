@@ -235,7 +235,10 @@ fun ClearGpsApp(
     }
     val initialRadioPointCounts = remember { radioRepository.pointCounts() }
     val mapController = remember { ClearGpsMapController().apply { setEsriApiKey(EsriApiKeyStore.read(context)) } }
-    val obd2Repository = remember { Obd2Repository(context.applicationContext) }
+    val obd2Connection = remember(context.applicationContext, prefs) {
+        Obd2ConnectionCoordinator(context.applicationContext, prefs)
+    }
+    val obd2Repository = obd2Connection.repository
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
     var appVisible by remember { mutableStateOf(true) }
@@ -303,22 +306,16 @@ fun ClearGpsApp(
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedCarSubTab by remember { mutableStateOf(CarSubTab.ANDROID_AUTO) }
     var vehicleLocationState by remember { mutableStateOf(VehicleLocationRepository.state.value) }
-    var obd2Adapters by remember { mutableStateOf(emptyList<Obd2Adapter>()) }
-    var selectedObd2Address by remember {
-        mutableStateOf(prefs.getString(Obd2SharedState.KEY_ADAPTER_ADDRESS, "").orEmpty())
-    }
-    var obd2AutoReconnectEnabled by remember {
-        mutableStateOf(prefs.getBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, false))
-    }
+    var obd2Adapters by obd2Connection.adapters
+    var selectedObd2Address by obd2Connection.selectedAddress
+    var obd2AutoReconnectEnabled by obd2Connection.autoReconnectEnabled
     var pendingObdBleScan by remember { mutableStateOf(false) }
-    var obd2PermissionRevision by remember { mutableStateOf(0) }
-    var obd2BleScanning by remember { mutableStateOf(false) }
-    var obd2Connected by remember { mutableStateOf(false) }
-    var obd2Connecting by remember { mutableStateOf(false) }
-    var obd2ConnectionRequested by remember { mutableStateOf(false) }
-    var obd2ConnectJob by remember { mutableStateOf<Job?>(null) }
-    var obd2ReconnectJob by remember { mutableStateOf<Job?>(null) }
-    var obd2Telemetry by remember { mutableStateOf(Obd2Telemetry()) }
+    var obd2PermissionRevision by obd2Connection.permissionRevision
+    var obd2BleScanning by obd2Connection.bleScanning
+    var obd2Connected by obd2Connection.connected
+    var obd2Connecting by obd2Connection.connecting
+    var obd2ConnectionRequested by obd2Connection.connectionRequested
+    var obd2Telemetry by obd2Connection.telemetry
     var obd2ExternalBroadcastEnabled by remember {
         mutableStateOf(prefs.getBoolean(Obd2ExternalTelemetryBroadcast.KEY_ENABLED, false))
     }
@@ -326,8 +323,8 @@ fun ClearGpsApp(
     var obd2CalibrationSnapshot by remember { mutableStateOf(Obd2SpeedCalibrationSnapshot()) }
     var obd2GearLearningSnapshot by remember { mutableStateOf(Obd2GearLearningSnapshot()) }
     var obd2DriveMetricsSnapshot by remember { mutableStateOf(Obd2DriveMetricsSnapshot()) }
-    var obd2Status by remember { mutableStateOf("Не подключено. Выбери сопряжённый Bluetooth OBD-II адаптер.") }
-    var obd2StatusIsError by remember { mutableStateOf(false) }
+    var obd2Status by obd2Connection.status
+    var obd2StatusIsError by obd2Connection.statusIsError
     var fusionNowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var pointsView by remember { mutableStateOf(PointsView.POINTS) }
     var pointSortField by remember {
@@ -1852,86 +1849,9 @@ fun ClearGpsApp(
         }
     }
 
-    suspend fun loadPairedObdAdapters() {
-        try {
-            val pairedClassic = obd2Repository.pairedAdapters()
-            val previousNonClassicCandidates = obd2Adapters.filter {
-                it.transportType != Obd2TransportType.CLASSIC_SPP
-            }
-            val savedWifiCandidate = selectedObd2Address
-                .takeIf { it.startsWith("wifi:", ignoreCase = true) }
-                ?.let { key -> runCatching { Obd2AdapterSelection.parse(key) }.getOrNull() }
-                ?.takeIf { it.transportType == Obd2TransportType.WIFI_TCP }
-                ?.let { Obd2Adapter("Wi-Fi OBD-II TCP", it.address, Obd2TransportType.WIFI_TCP, it.port) }
-            val available = (pairedClassic + previousNonClassicCandidates + listOfNotNull(savedWifiCandidate))
-                .distinctBy { it.selectionKey }
-            obd2Adapters = available
-            val selectionIsManualEndpoint = selectedObd2Address.startsWith("ble:", ignoreCase = true) ||
-                selectedObd2Address.startsWith("wifi:", ignoreCase = true)
-            if (available.none { it.selectionKey.equals(selectedObd2Address, ignoreCase = true) } &&
-                (!selectionIsManualEndpoint || selectedObd2Address.isBlank())
-            ) {
-                selectedObd2Address = available.firstOrNull()?.selectionKey.orEmpty()
-                prefs.edit().putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, selectedObd2Address).apply()
-            }
-            val previousFailureCanNowBeCleared =
-                obd2Status.startsWith("Не найден сопряжённый OBD-II адаптер.") ||
-                    obd2Status.startsWith("Без разрешения «Устройства поблизости»")
-            when {
-                available.isEmpty() -> {
-                    obd2StatusIsError = false
-                    obd2Status = "Сопряжённых Classic SPP-адаптеров не найдено. Можно выполнить BLE-поиск или вручную добавить Wi-Fi OBD. GPS/радиопозиционирование работает независимо."
-                }
-                obd2Connected && obd2Telemetry.updatedAt > 0L -> {
-                    // Refreshing the paired-device list must not hide a live speed-reading
-                    // error or overwrite a valid telemetry status with an unrelated message.
-                }
-                obd2StatusIsError && !previousFailureCanNowBeCleared -> {
-                    // Keep a connection/read failure visible until a new connection attempt
-                    // succeeds or returns its own current status.
-                }
-                else -> {
-                    obd2StatusIsError = false
-                    obd2Status = "Classic SPP: " + pairedClassic.size + "; BLE-кандидатов в текущем списке: " +
-                        previousNonClassicCandidates.count { it.transportType == Obd2TransportType.BLE_GATT } + ". BLE-поиск выполняется только вручную."
-                }
-            }
-        } catch (error: Exception) {
-            obd2Adapters = obd2Adapters.filter { it.transportType != Obd2TransportType.CLASSIC_SPP }
-            obd2StatusIsError = true
-            obd2Status = (error.message ?: "Не удалось получить список Bluetooth-устройств.") +
-                " Пробуем резервный вариант: позиционирование продолжается по выбранному GPS/радио источнику."
-        }
-    }
+    suspend fun loadPairedObdAdapters() = obd2Connection.loadPairedAdapters()
 
-    suspend fun loadBleObdAdapters() {
-        obd2BleScanning = true
-        try {
-            val found = obd2Repository.scanBleAdapters()
-            val classic = obd2Adapters.filter { it.transportType == Obd2TransportType.CLASSIC_SPP }
-            obd2Adapters = (classic + found).distinctBy { it.selectionKey }
-            if (found.isNotEmpty() && obd2Adapters.none {
-                it.selectionKey.equals(selectedObd2Address, ignoreCase = true)
-            }) {
-                selectedObd2Address = found.first().selectionKey
-                prefs.edit().putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, selectedObd2Address).apply()
-            }
-            obd2StatusIsError = false
-            obd2Status = if (found.isEmpty()) {
-                "BLE-поиск завершён: подходящие по имени OBD/ELM-устройства не найдены. Некоторые клоны не рекламируют распознаваемое имя; Classic SPP доступен отдельно."
-            } else {
-                "Найдено BLE-кандидатов: " + found.size + ". Выбери устройство и подключись; совместимость подтверждается только успешным чтением."
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            obd2StatusIsError = true
-            obd2Status = (error.message ?: "Не удалось выполнить BLE-поиск.") +
-                " BLE-идентификаторы не сохранены и не отправлены в сеть."
-        } finally {
-            obd2BleScanning = false
-        }
-    }
+    suspend fun loadBleObdAdapters() = obd2Connection.loadBleAdapters()
 
     val obd2PermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -2002,177 +1922,33 @@ fun ClearGpsApp(
     }
 
     val addWifiObdAdapter: (String, String) -> Unit = { hostInput, portInput ->
-        try {
-            val selection = Obd2AdapterSelection.parse("wifi:${hostInput.trim()}:${portInput.trim()}")
-            val adapter = Obd2Adapter(
-                name = "Wi-Fi OBD-II TCP",
-                address = selection.address,
-                transportType = Obd2TransportType.WIFI_TCP,
-                port = selection.port
-            )
-            obd2Adapters = (obd2Adapters.filterNot {
-                it.selectionKey.equals(selection.key, ignoreCase = true)
-            } + adapter).distinctBy { it.selectionKey }
-            selectedObd2Address = selection.key
-            prefs.edit().putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, selection.key).apply()
-            obd2StatusIsError = false
-            obd2Status = "Wi-Fi OBD добавлен: ${selection.address}:${selection.port}. Подключись к Wi-Fi сети адаптера в настройках Android, затем нажми «Подключить и читать параметры»."
-        } catch (error: Exception) {
-            obd2StatusIsError = true
-            obd2Status = error.message ?: "Некорректный адрес Wi-Fi OBD."
-        }
+        obd2Connection.addWifiAdapter(hostInput, portInput)
     }
 
     LaunchedEffect(selectedTab, selectedCarSubTab) {
         if (selectedTab == AppTab.CAR && selectedCarSubTab == CarSubTab.OBD2) refreshPairedObdAdapters()
     }
 
+    fun resetObd2SessionAnalytics() {
+        obd2SessionAnalytics.resetCalibrationAndGearLearning()
+        obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
+        obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
+        obd2SessionAnalytics.resetDriveMetrics()
+        obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
+    }
+
     fun scheduleObdReconnect() {
-        if (!obd2ConnectionRequested || !obd2AutoReconnectEnabled ||
-            obd2ReconnectJob?.isActive == true
-        ) return
-        val addressToReconnect = selectedObd2Address
-        if (addressToReconnect.isBlank()) {
-            obd2ConnectionRequested = false
-            return
-        }
-
-        obd2Connecting = true
-        obd2StatusIsError = false
-        obd2Status = "Связь с OBD-II потеряна. Жду включения адаптера и повторяю подключение с растущей паузой."
-        obd2ReconnectJob = scope.launch {
-            var lastError: Exception? = null
-            var backoffStage = 0
-            try {
-                while (obd2ConnectionRequested && obd2AutoReconnectEnabled) {
-                    val waitMillis = Obd2ReconnectPolicy.delayBeforeAttempt(backoffStage) ?: return@launch
-                    obd2StatusIsError = false
-                    obd2Status = "Автоподключение · попытка ${backoffStage + 1}, следующая через ${waitMillis / 1_000} с…"
-                    delay(waitMillis)
-                    if (!obd2ConnectionRequested || !obd2AutoReconnectEnabled) return@launch
-
-                    try {
-                        val adapter = obd2Repository.connect(addressToReconnect)
-                        if (!obd2ConnectionRequested || !obd2AutoReconnectEnabled) {
-                            obd2Repository.disconnect()
-                            return@launch
-                        }
-                        selectedObd2Address = adapter.selectionKey
-                        prefs.edit()
-                            .putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, adapter.selectionKey)
-                            .putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true)
-                            .apply()
-                        Obd2SharedState.clearSpeed(prefs)
-                        obd2SessionAnalytics.resetCalibrationAndGearLearning()
-                        obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
-                        
-                        obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
-                        obd2SessionAnalytics.resetDriveMetrics()
-                        obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
-                        obd2Telemetry = Obd2Telemetry()
-                        obd2Connected = true
-                        obd2StatusIsError = false
-                        obd2Status = "Связь с OBD-II восстановлена. Проверяю свежие PID; GPS/радиопозиционирование продолжает работать независимо."
-                        return@launch
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        lastError = error
-                        obd2Repository.disconnect()
-                        if (!obd2ConnectionRequested || !obd2AutoReconnectEnabled) return@launch
-                        if (!Obd2ReconnectPolicy.shouldRetry(error)) {
-                            obd2ConnectionRequested = false
-                            obd2StatusIsError = true
-                            obd2Status = "Автоподключение приостановлено: " +
-                                (error.message ?: error.javaClass.simpleName) +
-                                ". Проверь Bluetooth, разрешение и выбранный endpoint. Переключатель автоподключения оставлен включённым."
-                            return@launch
-                        }
-                        backoffStage = Obd2ReconnectPolicy.nextBackoffStage(backoffStage)
-                        obd2StatusIsError = false
-                        obd2Status = "Адаптер пока недоступен" +
-                            (lastError?.message?.let { ": $it" } ?: "") +
-                            ". Следующая попытка через ${Obd2ReconnectPolicy.delayBeforeAttempt(backoffStage)!! / 1_000} с."
-                    }
-                }
-            } finally {
-                obd2Connecting = false
-                obd2ReconnectJob = null
-            }
-        }
+        obd2Connection.scheduleReconnect(scope, ::resetObd2SessionAnalytics)
     }
 
     fun beginObdConnection(addressToConnect: String) {
-        if (addressToConnect.isBlank() || obd2Connecting) return
-        obd2ReconnectJob?.cancel()
-        obd2ReconnectJob = null
-        obd2ConnectJob?.cancel()
-        obd2ConnectionRequested = true
-        obd2AutoReconnectEnabled = true
-        prefs.edit().putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true).apply()
-        obd2ConnectJob = scope.launch {
-            obd2Connecting = true
-            obd2StatusIsError = false
-            obd2Status = if (addressToConnect.startsWith("wifi:", ignoreCase = true)) {
-                "Подключение к Wi-Fi OBD TCP…"
-            } else {
-                "Подключение к Bluetooth-адаптеру…"
-            }
-            var retryAfterFailure = false
-            try {
-                val adapter = obd2Repository.connect(addressToConnect)
-                if (!obd2ConnectionRequested || !obd2AutoReconnectEnabled) {
-                    obd2Repository.disconnect()
-                    return@launch
-                }
-                selectedObd2Address = adapter.selectionKey
-                prefs.edit()
-                    .putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, adapter.selectionKey)
-                    .putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true)
-                    .apply()
-                Obd2SharedState.clearSpeed(prefs)
-                obd2SessionAnalytics.resetCalibrationAndGearLearning()
-                obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
-                
-                obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
-                obd2SessionAnalytics.resetDriveMetrics()
-                obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
-                obd2Telemetry = Obd2Telemetry()
-                obd2Connected = true
-                obd2StatusIsError = false
-                obd2Status = "Подключено. Проверяю карты возможностей, VIN и разрешённые PID; для позиции используется только свежая скорость 0D."
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                obd2Connected = false
-                obd2Telemetry = Obd2Telemetry()
-                Obd2SharedState.clearSpeed(prefs)
-                retryAfterFailure = obd2ConnectionRequested &&
-                    obd2AutoReconnectEnabled && Obd2ReconnectPolicy.shouldRetry(error)
-                if (retryAfterFailure) {
-                    obd2StatusIsError = false
-                    obd2Status = (error.message ?: "Адаптер пока не отвечает.") +
-                        " Продолжаю автоматические попытки; GPS/радиопозиционирование работает независимо."
-                } else {
-                    obd2ConnectionRequested = false
-                    obd2StatusIsError = true
-                    obd2Status = (error.message ?: "Не удалось подключиться к адаптеру.") +
-                        " Проверь Bluetooth-разрешение или параметры endpoint. GPS/радиопозиционирование продолжает работать."
-                }
-            } finally {
-                obd2Connecting = false
-                obd2ConnectJob = null
-            }
-            if (retryAfterFailure && obd2ConnectionRequested && obd2AutoReconnectEnabled) {
-                scheduleObdReconnect()
-            }
-        }
+        obd2Connection.beginConnection(addressToConnect, scope, ::resetObd2SessionAnalytics)
     }
 
     LaunchedEffect(appVisible, obd2AutoReconnectEnabled, selectedObd2Address, obd2Adapters, obd2PermissionRevision) {
         if (!appVisible || !obd2AutoReconnectEnabled || selectedObd2Address.isBlank() ||
-            obd2Connected || obd2Connecting || obd2ConnectJob?.isActive == true ||
-            obd2ReconnectJob?.isActive == true
+            obd2Connected || obd2Connecting || obd2Connection.isConnectJobActive ||
+            obd2Connection.isReconnectJobActive
         ) return@LaunchedEffect
 
         val isWifiEndpoint = selectedObd2Address.startsWith("wifi:", ignoreCase = true)
@@ -2280,32 +2056,19 @@ fun ClearGpsApp(
                 } catch (error: Exception) {
                     if (!obd2Connected) break
                     val failureMessage = error.message ?: "Связь с OBD-II адаптером потеряна."
-                    obd2Connected = false
-                    obd2Telemetry = Obd2Telemetry()
-                    Obd2SharedState.clearSpeed(prefs)
-                    obd2Repository.disconnect()
-                    if (obd2ConnectionRequested) {
-                        obd2StatusIsError = false
-                        obd2Status = failureMessage +
-                            " Старые данные очищены. Пробую автоматически восстановить связь с тем же адаптером; GPS/радио продолжает работать."
-                        scheduleObdReconnect()
-                    } else {
-                        obd2StatusIsError = true
-                        obd2Status = failureMessage +
-                            " Старые данные очищены. GPS/радиопозиционирование продолжает работать; при необходимости подключи адаптер вручную."
-                    }
+                    obd2Connection.handleConnectionLost(
+                        failureMessage = failureMessage,
+                        scope = scope,
+                        onSessionReset = ::resetObd2SessionAnalytics
+                    )
                     break
                 }
             }
         }
     }
 
-    DisposableEffect(obd2Repository) {
-        onDispose {
-            obd2ReconnectJob?.cancel()
-            obd2ConnectJob?.cancel()
-            obd2Repository.close()
-        }
+    DisposableEffect(obd2Connection) {
+        onDispose { obd2Connection.close() }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -3921,15 +3684,7 @@ fun ClearGpsApp(
                                     statusIsError = obd2StatusIsError,
                                     autoReconnectEnabled = obd2AutoReconnectEnabled,
                                     onAutoReconnectEnabledChange = { enabled ->
-                                        obd2AutoReconnectEnabled = enabled
-                                        prefs.edit().putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, enabled).apply()
-                                        if (!enabled) {
-                                            obd2ConnectionRequested = false
-                                            obd2ReconnectJob?.cancel()
-                                            obd2ReconnectJob = null
-                                        } else if (obd2Connected) {
-                                            obd2ConnectionRequested = true
-                                        }
+                                        obd2Connection.setAutoReconnectEnabled(enabled)
                                     },
                                     externalBroadcastEnabled = obd2ExternalBroadcastEnabled,
                                     onExternalBroadcastEnabledChange = { enabled ->
@@ -3944,10 +3699,7 @@ fun ClearGpsApp(
                                     onRefresh = { refreshPairedObdAdapters() },
                                     onScanBle = { scanBleObdAdapters() },
                                     onAddWifi = { host, port -> addWifiObdAdapter(host, port) },
-                                    onSelect = {
-                                        selectedObd2Address = it
-                                        prefs.edit().putString(Obd2SharedState.KEY_ADAPTER_ADDRESS, it).apply()
-                                    },
+                                    onSelect = { obd2Connection.selectAdapter(it) },
                                     onConnect = {
                                         if (selectedObd2Address.isBlank()) {
                                             obd2StatusIsError = true
@@ -3959,35 +3711,21 @@ fun ClearGpsApp(
                                             // The explicit Connect action also arms auto-connect. Once
                                             // Android grants permission, the paired-device list refresh
                                             // triggers the same startup connection effect.
-                                            obd2AutoReconnectEnabled = true
-                                            prefs.edit().putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true).apply()
+                                            obd2Connection.armAutoReconnect()
                                             obd2PermissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
                                         } else {
                                             beginObdConnection(selectedObd2Address)
                                         }
                                     },
-                                    onDisconnect = {
-                                        obd2ConnectionRequested = false
-                                        obd2AutoReconnectEnabled = false
-                                        prefs.edit().putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, false).apply()
-                                        obd2ReconnectJob?.cancel()
-                                        obd2ReconnectJob = null
-                                        obd2ConnectJob?.cancel()
-                                        obd2ConnectJob = null
-                                        obd2Connecting = false
-                                        obd2Connected = false
-                                        obd2Telemetry = Obd2Telemetry()
-                                        Obd2SharedState.clearSpeed(prefs)
-                                        obd2Repository.disconnect()
-                                        obd2StatusIsError = false
-                                        obd2Status = "Отключено пользователем. GPS/радиопозиционирование продолжает работать без скорости OBD-II."
-                                    },
+                                    onDisconnect = { obd2Connection.disconnectByUser() },
                                     onOpenBluetoothSettings = {
                                         try {
                                             context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                                         } catch (_: Exception) {
-                                            obd2StatusIsError = true
-                                            obd2Status = "Не удалось открыть системные настройки Bluetooth. Пробуем резервный вариант: позиционирование продолжается по выбранному GPS/радио источнику."
+                                            obd2Connection.setStatus(
+                                                "Не удалось открыть системные настройки Bluetooth. Пробуем резервный вариант: позиционирование продолжается по выбранному GPS/радио источнику.",
+                                                isError = true
+                                            )
                                         }
                                     }
                                 ) }
