@@ -404,6 +404,7 @@ fun ClearGpsApp(
     var mapHeaderHeightPx by remember { mutableStateOf(0) }
     var mapHeaderBottomInWindowPx by remember { mutableStateOf(0) }
     var selectedPointObservations by remember { mutableStateOf(emptyList<RadioPointObservation>()) }
+    var selectedPointEvidence by remember { mutableStateOf<RadioScanEvidence?>(null) }
     var pendingObservationDeletion by remember { mutableStateOf<RadioPointObservation?>(null) }
     var selectedPointGroundTruth by remember { mutableStateOf<TransmitterGroundTruth?>(null) }
     var selectedPointCenter by remember { mutableStateOf<RadioPointCenter?>(null) }
@@ -786,7 +787,8 @@ fun ClearGpsApp(
                             excludedPointIds = group?.members?.map { it.id }?.toSet().orEmpty()
                         )
                     } else emptyList()
-                    Triple(point, RadioObservationSortPolicy.strongestFirst(history), Triple(group, candidates, groundTruth))
+                    Triple(point, RadioObservationSortPolicy.strongestFirst(history), Triple(group, candidates, groundTruth)) to
+                        database.getRadioScanEvidence(point.positionObservedAt)
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -798,7 +800,8 @@ fun ClearGpsApp(
                 ).show()
                 return@launch
             }
-            val data = loaded ?: return@launch
+            val result = loaded ?: return@launch
+            val data = result.first
             val point = data.first
             val observations = data.second
             val center = estimateObservationCenter(observations)
@@ -807,6 +810,7 @@ fun ClearGpsApp(
             selectedWifiNetworkCandidates = data.third.second
             selectedPointGroundTruth = data.third.third
             selectedPointObservations = observations
+            selectedPointEvidence = result.second
             selectedPointCenter = center
             selectedObservationId = null
             selectedPointFocusRequest += 1
@@ -821,6 +825,7 @@ fun ClearGpsApp(
         selectedWifiNetworkGroup = null
         selectedWifiNetworkCandidates = emptyList()
         selectedPointObservations = emptyList()
+        selectedPointEvidence = null
         selectedPointCenter = null
         selectedObservationId = null
         detailsSheetTopInWindowPx = 0
@@ -4093,6 +4098,7 @@ fun ClearGpsApp(
                     onSheetTopInWindowChanged = { detailsSheetTopInWindowPx = it },
                     point = selectedMapPoint!!,
                     observations = selectedPointObservations,
+                    evidence = selectedPointEvidence,
                     center = selectedPointCenter,
                     groundTruth = selectedPointGroundTruth,
                     selectedObservationId = selectedObservationId,

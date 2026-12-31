@@ -1708,6 +1708,7 @@ internal fun RadioPointDetailsSheet(
     onSheetTopInWindowChanged: (Int) -> Unit,
     point: RadioPointRecord,
     observations: List<RadioPointObservation>,
+    evidence: RadioScanEvidence?,
     center: RadioPointCenter?,
     groundTruth: TransmitterGroundTruth?,
     selectedObservationId: Long?,
@@ -1724,9 +1725,9 @@ internal fun RadioPointDetailsSheet(
 ) {
     val colors = MaterialTheme.colorScheme
     val kind = when (point.type) {
-        "wifi" -> "Wi‑Fi"
+        "wifi" -> stringResource(R.string.radio_evidence_type_wifi)
         "cell" -> stringResource(R.string.radio_point_cell_tower)
-        else -> "Bluetooth LE"
+        else -> stringResource(R.string.radio_evidence_type_ble)
     }
     val pointIcon = when (point.type) {
         "wifi" -> Icons.Outlined.Wifi
@@ -1864,6 +1865,12 @@ internal fun RadioPointDetailsSheet(
                         Text(stringResource(R.string.radio_details_set_physical), fontWeight = FontWeight.SemiBold)
                     }
                 }
+                item(key = "position-evidence") {
+                    RadioPointEvidenceCard(
+                        evidence = evidence,
+                        observations = observations
+                    )
+                }
                 item(key = "summary") {
                     Surface(
                         Modifier.fillMaxWidth(),
@@ -1916,7 +1923,7 @@ internal fun RadioPointDetailsSheet(
                                     color = colors.tertiaryContainer
                                 ) {
                                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("Пик сигнала", style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryContainer)
+                                        Text(stringResource(R.string.radio_details_peak_signal), style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryContainer)
                                         Text(
                                             "${point.peakRssi} dBm",
                                             style = MaterialTheme.typography.titleLarge,
@@ -1926,9 +1933,9 @@ internal fun RadioPointDetailsSheet(
                                     }
                                 }
                             }
-                            Text("MAC / ID: " + point.identifier, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.radio_details_identifier, point.identifier), style = MaterialTheme.typography.bodySmall)
                             if (point.type == "wifi") {
-                                Text("SSID: " + point.ssid.ifBlank { stringResource(R.string.radio_details_ssid_unknown) })
+                                Text(stringResource(R.string.radio_details_ssid_value, point.ssid.ifBlank { stringResource(R.string.radio_details_ssid_unknown) }))
                             }
                             if (point.frequency > 0) Text(stringResource(R.string.radio_details_last_frequency, point.frequency))
                             val frequencies = observations.map { it.frequency }.filter { it > 0 }.distinct().sorted()
@@ -1944,7 +1951,7 @@ internal fun RadioPointDetailsSheet(
                                 )
                             }
                             if (point.type == "wifi" && !point.wifiMldMac.isNullOrBlank()) {
-                                Text("MLD MAC (Wi-Fi 7): " + point.wifiMldMac, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.radio_details_mld_mac, point.wifiMldMac), fontWeight = FontWeight.SemiBold)
                                 Text(
                                     stringResource(R.string.radio_details_mlo),
                                     style = MaterialTheme.typography.bodySmall,

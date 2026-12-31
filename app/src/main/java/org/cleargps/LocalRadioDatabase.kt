@@ -200,6 +200,22 @@ data class RadioScanHistoryItem(
     val accuracyMeters: Double?, val mode: String, val recorded: Boolean
 )
 
+data class RadioScanSignalEvidence(
+    val type: String, val identifier: String, val rssi: Int, val frequency: Int,
+    val qualityStatus: String, val qualityReason: String, val positionSource: String,
+    val sourceName: String?
+)
+
+data class RadioScanEvidence(
+    val scannedAt: Long, val wifiCount: Int, val cellCount: Int, val bleCount: Int,
+    val matchedCount: Int, val estimateAccuracyMeters: Double?, val referenceAccuracyMeters: Double?,
+    val mode: String, val recorded: Boolean,
+    val fingerprint: String, val fallbackUsed: Boolean, val matchedRadioTypes: Set<String>,
+    val contributingSources: Set<String>, val referenceSource: String,
+    val sourceConflictDetected: Boolean, val ambiguousFingerprint: Boolean,
+    val signals: List<RadioScanSignalEvidence>
+)
+
 data class RadioImportResult(
     val observationsImported: Int,
     val uniqueRadios: Int,
@@ -1198,7 +1214,11 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 scanned_at INTEGER NOT NULL, wifi_count INTEGER NOT NULL, cell_count INTEGER NOT NULL,
                 ble_count INTEGER NOT NULL, matched_count INTEGER NOT NULL,
-                latitude REAL, longitude REAL, accuracy REAL, mode TEXT NOT NULL, recorded INTEGER NOT NULL
+                latitude REAL, longitude REAL, accuracy REAL, mode TEXT NOT NULL, recorded INTEGER NOT NULL,
+                fingerprint TEXT NOT NULL DEFAULT '', fallback_used INTEGER NOT NULL DEFAULT 0,
+                matched_radio_types TEXT NOT NULL DEFAULT '', contributing_sources TEXT NOT NULL DEFAULT '',
+                reference_source TEXT NOT NULL DEFAULT '', reference_accuracy REAL,
+                source_conflict INTEGER NOT NULL DEFAULT 0, ambiguous_fingerprint INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX scan_history_time ON scan_history(scanned_at DESC)")
@@ -1610,6 +1630,17 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 "CREATE INDEX IF NOT EXISTS radio_obs_quality " +
                     "ON radio_observations(quality_status, radio_type, identifier)"
             )
+        }
+        if (oldVersion < 27) {
+            val columns = tableColumns(db, "scan_history")
+            if ("fingerprint" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN fingerprint TEXT NOT NULL DEFAULT ''")
+            if ("fallback_used" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN fallback_used INTEGER NOT NULL DEFAULT 0")
+            if ("matched_radio_types" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN matched_radio_types TEXT NOT NULL DEFAULT ''")
+            if ("contributing_sources" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN contributing_sources TEXT NOT NULL DEFAULT ''")
+            if ("reference_source" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN reference_source TEXT NOT NULL DEFAULT ''")
+            if ("reference_accuracy" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN reference_accuracy REAL")
+            if ("source_conflict" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN source_conflict INTEGER NOT NULL DEFAULT 0")
+            if ("ambiguous_fingerprint" !in columns) db.execSQL("ALTER TABLE scan_history ADD COLUMN ambiguous_fingerprint INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -2257,8 +2288,16 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
                 put("scanned_at", now); put("wifi_count", wifiCount); put("cell_count", cellCount)
                 put("ble_count", bleCount); put("matched_count", estimate?.matchedCount ?: 0)
                 put("mode", mode); put("recorded", if (shouldRecord && allowRadioWrite) 1 else 0)
+                put("reference_source", reference?.source.orEmpty())
+                if (reference != null) put("reference_accuracy", reference.accuracyMeters)
                 if (estimate != null) {
                     put("latitude", estimate.latitude); put("longitude", estimate.longitude); put("accuracy", estimate.accuracyMeters)
+                    put("fingerprint", estimate.fingerprint)
+                    put("fallback_used", if (estimate.fallbackUsed) 1 else 0)
+                    put("matched_radio_types", estimate.matchedRadioTypes.sorted().joinToString(","))
+                    put("contributing_sources", estimate.contributingSources.sorted().joinToString(","))
+                    put("source_conflict", if (estimate.sourceConflictDetected) 1 else 0)
+                    put("ambiguous_fingerprint", if (estimate.ambiguousFingerprint) 1 else 0)
                 }
             }
             val scanHistoryId = db.insert("scan_history", null, history)
@@ -4928,6 +4967,55 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
             }
         }
         return result
+    }
+
+    /**
+     * Loads the scan snapshot that produced a radio point's currently saved coordinate.
+     * recordScan writes the scan and its signal observations with one shared timestamp.
+     */
+    fun getRadioScanEvidence(observedAtMillis: Long?): RadioScanEvidence? {
+        val timestamp = observedAtMillis?.takeIf { it > 0L } ?: return null
+        val scan = readableDatabase.rawQuery(
+            "SELECT scanned_at, wifi_count, cell_count, ble_count, matched_count, accuracy, reference_accuracy, mode, recorded, " +
+                "fingerprint, fallback_used, matched_radio_types, contributing_sources, reference_source, source_conflict, ambiguous_fingerprint " +
+                "FROM scan_history WHERE scanned_at = ? ORDER BY id DESC LIMIT 1",
+            arrayOf(timestamp.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            RadioScanEvidence(
+                scannedAt = cursor.getLong(0), wifiCount = cursor.getInt(1),
+                cellCount = cursor.getInt(2), bleCount = cursor.getInt(3),
+                matchedCount = cursor.getInt(4),
+                estimateAccuracyMeters = if (cursor.isNull(5)) null else cursor.getDouble(5),
+                referenceAccuracyMeters = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                mode = cursor.getString(7).orEmpty(), recorded = cursor.getInt(8) != 0,
+                fingerprint = cursor.getString(9).orEmpty(), fallbackUsed = cursor.getInt(10) != 0,
+                matchedRadioTypes = cursor.getString(11).orEmpty().split(',').filter(String::isNotBlank).toSet(),
+                contributingSources = cursor.getString(12).orEmpty().split(',').filter(String::isNotBlank).toSet(),
+                referenceSource = cursor.getString(13).orEmpty(),
+                sourceConflictDetected = cursor.getInt(14) != 0,
+                ambiguousFingerprint = cursor.getInt(15) != 0,
+                signals = emptyList()
+            )
+        }
+        val signals = ArrayList<RadioScanSignalEvidence>()
+        readableDatabase.rawQuery(
+            "SELECT o.radio_type, o.identifier, o.rssi, o.frequency, o.quality_status, o.quality_reason, " +
+                "o.position_source, s.name FROM radio_observations o " +
+                "LEFT JOIN radio_sources s ON s.id = o.source_id " +
+                "WHERE o.observed_at = ? ORDER BY o.radio_type, o.rssi DESC, o.identifier LIMIT 256",
+            arrayOf(timestamp.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                signals += RadioScanSignalEvidence(
+                    type = cursor.getString(0).orEmpty(), identifier = cursor.getString(1).orEmpty(),
+                    rssi = cursor.getInt(2), frequency = cursor.getInt(3),
+                    qualityStatus = cursor.getString(4).orEmpty(), qualityReason = cursor.getString(5).orEmpty(),
+                    positionSource = cursor.getString(6).orEmpty(), sourceName = cursor.getString(7)
+                )
+            }
+        }
+        return scan.copy(signals = signals)
     }
 
     /**
@@ -8542,7 +8630,7 @@ class LocalRadioDatabase(context: Context, databaseName: String? = DB_NAME) : SQ
     companion object {
         private const val RADIO_HISTORY_MAINTENANCE_INTERVAL = 20L
         private const val DB_NAME = "clear_gps_radio.sqlite"
-        private const val DB_VERSION = 26
+        private const val DB_VERSION = 27
         private const val OPEN_CELL_OSM_MIN_RADIUS_METERS = 100
         private const val OPEN_CELL_OSM_MAX_RADIUS_METERS = 5_000
         private const val OPEN_CELL_OSM_MAX_ATTEMPTS_PER_DAY = 2
