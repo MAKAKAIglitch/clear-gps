@@ -420,7 +420,7 @@
     <string name="settings_background_power_title">Power saving for optional background tasks</string>
     <string name="settings_background_power_detail">Enabled by default. On battery power, with the screen off or charge at/below the threshold, updates to external radio catalogues, extra replay radio snapshots, and DEM diagnostics are paused. Active GPS/radio positioning is not disabled. Android system battery saver is also respected.</string>
     <string name="settings_low_battery_threshold">Low battery threshold: %1$d%%</string>
-    <string name="settings_low_battery_detail">Default is 20%. Optional tasks resume when power is connected. Threshold is limited to 5–50%.</string>
+    <string name="settings_low_battery_detail" formatted="false">Default is 20%. Optional tasks resume when power is connected. Threshold is limited to 5–50%.</string>
     <string name="settings_publish_low_accuracy_title">Publish position even with very poor accuracy</string>
     <string name="settings_publish_low_accuracy_detail">Allows publishing a fresh radio estimate with accuracy worse than 50 km. Coordinates are not artificially improved: the receiving app gets the original large accuracy value. Stale measurements and estimates with fewer than two matches are still not published.</string>
     <string name="settings_show_radio_points_title">Radio points on map</string>
@@ -1198,7 +1198,7 @@
     <string name="home_beacondb_event_error">Request failed</string>
     <string name="home_beacondb_event_info">Last activity</string>
     <string name="radio_evidence_title">Why this coordinate?</string>
-    <string name="radio_evidence_subtitle">Evidence captured by the scan that supplied this point's saved coordinate.</string>
+    <string name="radio_evidence_subtitle">Evidence captured by the scan that supplied this point\'s saved coordinate.</string>
     <string name="radio_evidence_missing">No scan snapshot is linked to this coordinate. Older or manually edited points may not have provenance.</string>
     <string name="radio_evidence_matched">Matched signals</string>
     <string name="radio_evidence_accuracy">Estimated accuracy</string>
