@@ -83,12 +83,14 @@ class ClearGpsMapController {
     private var cellSiteFeaturesDirty = true
     private var radioSourceNeedsUpdate = true
     private var beaconDbSource: GeoJsonSource? = null
+    private var beaconDbAccuracySource: GeoJsonSource? = null
     private var openCellIdSource: GeoJsonSource? = null
     private var cellSiteUncertaintySource: GeoJsonSource? = null
     private var cellSiteSectorsSource: GeoJsonSource? = null
     private var openStreetMapStructuresSource: GeoJsonSource? = null
     private var layerVisibility: MapLayerVisibility = MapLayerVisibility()
     private var beaconDbCoordinate: MapCoordinate? = null
+    private var beaconDbAccuracyMeters: Double? = null
     private var openCellIdCoordinates: List<MapCoordinate> = emptyList()
     private var primaryLocation: MapCoordinate? = null
     private var vehicleLocation: MapCoordinate? = null
@@ -409,6 +411,7 @@ class ClearGpsMapController {
         radioPointsSource = null
         radioSourceNeedsUpdate = true
         beaconDbSource = null
+        beaconDbAccuracySource = null
         openCellIdSource = null
         cellSiteUncertaintySource = null
         cellSiteSectorsSource = null
@@ -451,8 +454,9 @@ class ClearGpsMapController {
         renderLookupLayers()
     }
 
-    fun updateBeaconDbEstimate(coordinate: MapCoordinate?) {
+    fun updateBeaconDbEstimate(coordinate: MapCoordinate?, accuracyMeters: Double?) {
         beaconDbCoordinate = coordinate?.takeIf(::isValidCoordinate)
+        beaconDbAccuracyMeters = accuracyMeters?.takeIf { it.isFinite() && it > 0.0 }
         renderLookupLayers()
     }
 
@@ -1183,6 +1187,7 @@ class ClearGpsMapController {
         radioPointsSource = GeoJsonSource(RADIO_POINTS_SOURCE, emptyCollection(), pointSourceOptions)
         radioSourceNeedsUpdate = true
         beaconDbSource = GeoJsonSource(BEACONDB_SOURCE, emptyCollection())
+        beaconDbAccuracySource = GeoJsonSource(BEACONDB_ACCURACY_SOURCE, emptyCollection())
         openCellIdSource = GeoJsonSource(OPENCELLID_SOURCE, emptyCollection(), pointSourceOptions)
         cellSiteUncertaintySource = GeoJsonSource(CELL_SITE_UNCERTAINTY_SOURCE, emptyCollection())
         cellSiteSectorsSource = GeoJsonSource(CELL_SITE_SECTORS_SOURCE, emptyCollection())
@@ -1192,7 +1197,7 @@ class ClearGpsMapController {
         listOf(locationSource, vehicleLocationSource, vehicleAccuracySource, calculatedLocationSource, calculatedAccuracySource, accuracySource, anchorSource,
             polygonSource, privacyPolygonSource, privacyLineSource, lineSource, inertialTrailSource, zonePointsSource, zoneLabelsSource, selectedPointCenterSource,
             selectedPointAccuracySource, observationPointsSource, selectedObservationSource,
-            radioPointsSource, beaconDbSource, openCellIdSource,
+            radioPointsSource, beaconDbSource, beaconDbAccuracySource, openCellIdSource,
             cellSiteUncertaintySource, cellSiteSectorsSource, openStreetMapStructuresSource)
             .forEach { style.addSource(it!!) }
 
@@ -1350,8 +1355,14 @@ class ClearGpsMapController {
             Expression.not(Expression.has("point_count")),
             Expression.eq(Expression.get("type"), "cell_site")
         )))
+        style.addLayer(FillLayer(BEACONDB_ACCURACY_LAYER, BEACONDB_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.fillColor("#8B5CF6"), PropertyFactory.fillOpacity(0.12f)
+        ))
+        style.addLayer(LineLayer(BEACONDB_ACCURACY_OUTLINE_LAYER, BEACONDB_ACCURACY_SOURCE).withProperties(
+            PropertyFactory.lineColor("#8B5CF6"), PropertyFactory.lineWidth(1.8f), PropertyFactory.lineOpacity(0.72f)
+        ))
         style.addLayer(CircleLayer(BEACONDB_LAYER, BEACONDB_SOURCE).withProperties(
-            PropertyFactory.circleRadius(9f), PropertyFactory.circleColor("#0891B2"),
+            PropertyFactory.circleRadius(9f), PropertyFactory.circleColor("#8B5CF6"),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleOpacity(0.98f)
         ))
@@ -1690,6 +1701,9 @@ class ClearGpsMapController {
         beaconDbSource?.setGeoJson(
             beaconPoint?.let { pointCollection(it) } ?: emptyCollection()
         )
+        beaconDbAccuracySource?.setGeoJson(
+            beaconPoint?.let { accuracyCollection(it, beaconDbAccuracyMeters) } ?: emptyCollection()
+        )
         // Historic OpenCellID coordinates are retained in SQLite but are not rendered.
         openCellIdSource?.setGeoJson(emptyCollection())
         map?.triggerRepaint()
@@ -1756,11 +1770,14 @@ class ClearGpsMapController {
         private const val SELECTED_OBSERVATION_SOURCE = "cleargps-selected-observation"
         private const val RADIO_POINTS_SOURCE = "cleargps-radio-points"
         private const val BEACONDB_SOURCE = "cleargps-beacondb-estimate"
+        private const val BEACONDB_ACCURACY_SOURCE = "cleargps-beacondb-accuracy"
         private const val OPENCELLID_SOURCE = "cleargps-opencellid-cells"
         private const val CELL_SITE_UNCERTAINTY_SOURCE = "cleargps-cell-site-uncertainty"
         private const val CELL_SITE_SECTORS_SOURCE = "cleargps-cell-site-sectors"
         private const val OPENSTREETMAP_STRUCTURES_SOURCE = "cleargps-osm-cell-structures"
         private const val BEACONDB_LAYER = "cleargps-beacondb-estimate-layer"
+        private const val BEACONDB_ACCURACY_LAYER = "cleargps-beacondb-accuracy-layer"
+        private const val BEACONDB_ACCURACY_OUTLINE_LAYER = "cleargps-beacondb-accuracy-outline-layer"
         private const val OPENCELLID_LAYER = "cleargps-opencellid-cells-layer"
         private const val OPENCELLID_CLUSTERS_LAYER = "cleargps-opencellid-clusters-layer"
         private const val OPENCELLID_CLUSTER_COUNT_LAYER = "cleargps-opencellid-cluster-count-layer"

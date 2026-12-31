@@ -2866,10 +2866,9 @@ fun ClearGpsApp(
         mapController.setLayerVisibility(mapLayerVisibility)
     }
     LaunchedEffect(beaconDbLookupResult?.coordinate) {
-        val coordinate = beaconDbLookupResult?.coordinate?.let {
-            MapCoordinate(it.latitude, it.longitude)
-        }
-        mapController.updateBeaconDbEstimate(coordinate)
+        val estimate = beaconDbLookupResult?.coordinate
+        val coordinate = estimate?.let { MapCoordinate(it.latitude, it.longitude) }
+        mapController.updateBeaconDbEstimate(coordinate, estimate?.accuracyMeters)
     }
     LaunchedEffect(Unit) {
         mapController.updateOpenCellIdPoints(emptyList())

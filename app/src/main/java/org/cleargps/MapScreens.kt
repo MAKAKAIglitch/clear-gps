@@ -512,8 +512,8 @@ internal fun MapLayersBottomSheet(
                 onVisibilityChange(visibility.copy(showManualAnchor = it))
             }
             MapLayerToggleRow(
-                "BeaconDB",
-                if (beaconDbAvailable) stringResource(R.string.map_layer_beacon_latest)
+                stringResource(R.string.map_layer_beacondb_title),
+                if (beaconDbAvailable) stringResource(R.string.map_layer_beacondb_detail)
                 else stringResource(R.string.map_layer_beacon_empty),
                 visibility.showBeaconDbEstimate
             ) {

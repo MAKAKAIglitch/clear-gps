@@ -485,6 +485,8 @@
     <string name="map_layer_centers_detail">GPS/mock и отдельный рассчитанный центр радио-позиции с погрешностью.</string>
     <string name="map_layer_anchor_title">Ручной ориентир</string>
     <string name="map_layer_anchor_detail">Сохранённая пользователем контрольная координата.</string>
+    <string name="map_layer_beacondb_title">Оценка BeaconDB</string>
+    <string name="map_layer_beacondb_detail">Только последняя полученная координата. Фиолетовая точка и круг показывают оценку и заявленную погрешность; предыдущий результат не сохраняется.</string>
     <string name="map_layer_beacon_latest">Последняя оценка в этой сессии. Включение слоя не выполняет запрос.</string>
     <string name="map_layer_beacon_empty">Результата пока нет. Включение слоя не выполняет запрос.</string>
     <string name="map_layer_opencellid_count">%1$d координат ячеек из локального кэша, прошедших проверку статуса и срока. Это не координата телефона.</string>

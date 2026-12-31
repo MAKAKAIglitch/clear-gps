@@ -485,6 +485,8 @@
     <string name="map_layer_centers_detail">GPS/mock and the separately calculated radio-position center with its accuracy.</string>
     <string name="map_layer_anchor_title">Manual anchor</string>
     <string name="map_layer_anchor_detail">User-saved reference coordinate.</string>
+    <string name="map_layer_beacondb_title">BeaconDB estimate</string>
+    <string name="map_layer_beacondb_detail">Latest returned coordinate only. Purple marker and its circle show the estimate and reported uncertainty; no previous result is kept.</string>
     <string name="map_layer_beacon_latest">Latest estimate in this session. Enabling the layer does not make a request.</string>
     <string name="map_layer_beacon_empty">No result yet. Enabling the layer does not make a request.</string>
     <string name="map_layer_opencellid_count">%1$d cell coordinates from the local cache passed status and age checks. This is not the phone\'s location.</string>
