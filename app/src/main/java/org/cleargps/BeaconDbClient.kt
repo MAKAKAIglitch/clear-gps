@@ -41,6 +41,7 @@ internal object BeaconDbClient {
         withContext(Dispatchers.IO) {
             val normalized = request.normalized()
             if (!normalized.canLookup()) {
+                logFailure(context, "Request skipped: insufficient supported radio signals", "WARN")
                 return@withContext normalized.toResult(
                     unsupportedCellCount,
                     message = "BeaconDB нужны поддерживаемая сотовая ячейка или минимум два Wi-Fi/BLE-идентификатора. Запрос не отправлялся."
@@ -48,13 +49,15 @@ internal object BeaconDbClient {
             }
             val body = try {
                 BeaconDbProtocol.buildRequestBody(normalized)
-            } catch (_: IllegalArgumentException) {
+            } catch (error: IllegalArgumentException) {
+                logFailure(context, "Request serialization failed (" + error.javaClass.simpleName + ")")
                 return@withContext normalized.toResult(
                     unsupportedCellCount,
                     message = "Не удалось подготовить поддерживаемые радиосигналы. Запрос не отправлялся."
                 )
             }
             if (body.length > MAX_REQUEST_CHARS) {
+                logFailure(context, "Request rejected: payload exceeds " + MAX_REQUEST_CHARS + " characters", "WARN")
                 return@withContext normalized.toResult(
                     unsupportedCellCount,
                     message = "Слишком много радиосигналов для одного запроса BeaconDB; запрос не отправлялся."
@@ -117,6 +120,7 @@ internal object BeaconDbClient {
                 val responseBody = responseStream?.use(::readBounded).orEmpty()
                 val queriedAt = System.currentTimeMillis()
                 if (statusCode !in 200..299) {
+                    logFailure(context, "HTTP " + statusCode + "; response_chars=" + responseBody.length)
                     val statusMessage = when (statusCode) {
                         404 -> "BeaconDB не смогла оценить положение по этим сигналам."
                         429 -> "BeaconDB временно ограничила частоту запросов. Попробуй позже."
@@ -130,11 +134,14 @@ internal object BeaconDbClient {
                     )
                 }
                 val coordinate = BeaconDbProtocol.parseCoordinateResponse(responseBody)
-                    ?: return@withContext normalized.toResult(
+                    ?: run {
+                        logFailure(context, "HTTP " + statusCode + " returned an invalid or coordinate-free response")
+                        return@withContext normalized.toResult(
                         unsupportedCellCount,
                         queriedAtMillis = queriedAt,
                         message = "BeaconDB вернула ответ без пригодных координат. Результат не сохранён."
                     )
+                    }
                 lookupCache.putRequest(fingerprint, coordinate, queriedAt, expectedGeneration = cacheGeneration)
                 normalized.toResult(
                     unsupportedCellCount,
@@ -145,6 +152,7 @@ internal object BeaconDbClient {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                logFailure(context, "Network lookup failed (" + error.javaClass.simpleName + ")")
                 normalized.toResult(
                     unsupportedCellCount,
                     queriedAtMillis = System.currentTimeMillis(),
@@ -154,6 +162,14 @@ internal object BeaconDbClient {
                 connection?.disconnect()
             }
         }
+
+    /**
+     * Logs only failure stage, HTTP status, response size, or exception type.
+     * Request/response bodies, coordinates, radio identifiers and exception messages are excluded.
+     */
+    private fun logFailure(context: Context, detail: String, level: String = "ERROR") {
+        DiagnosticLogStore.log(context.applicationContext, "BEACONDB", detail, level)
+    }
 
     private fun BeaconDbRequest.toResult(
         unsupportedCellCount: Int,
