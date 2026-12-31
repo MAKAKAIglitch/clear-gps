@@ -1118,7 +1118,7 @@
     <string name="radio_details_no_coordinates">No coordinates are saved in observations. A center will appear after recording a point with an available location.</string>
     <string name="radio_details_wifi_network">Confirmed shared Wi-Fi network</string>
     <string name="radio_details_network_members">%1$s · %2$d access points</string>
-    <string name="radio_details_manual_link">This link was created manually. Each point's BSSID and history are stored separately.</string>
+    <string name="radio_details_manual_link">This link was created manually. BSSID and history are stored separately for each point.</string>
     <string name="radio_details_ssid_missing">SSID not received</string>
     <string name="radio_details_open">Open</string>
     <string name="radio_details_detach">Detach this point from the network</string>
@@ -1198,7 +1198,7 @@
     <string name="home_beacondb_event_error">Request failed</string>
     <string name="home_beacondb_event_info">Last activity</string>
     <string name="radio_evidence_title">Why this coordinate?</string>
-    <string name="radio_evidence_subtitle">Evidence captured by the scan that supplied this point's saved coordinate.</string>
+    <string name="radio_evidence_subtitle">Evidence captured by the scan that supplied the saved coordinate for this point.</string>
     <string name="radio_evidence_missing">No scan snapshot is linked to this coordinate. Older or manually edited points may not have provenance.</string>
     <string name="radio_evidence_matched">Matched signals</string>
     <string name="radio_evidence_accuracy">Estimated accuracy</string>
