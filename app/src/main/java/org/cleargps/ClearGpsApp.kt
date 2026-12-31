@@ -322,11 +322,9 @@ fun ClearGpsApp(
     var obd2ExternalBroadcastEnabled by remember {
         mutableStateOf(prefs.getBoolean(Obd2ExternalTelemetryBroadcast.KEY_ENABLED, false))
     }
-    val obd2SpeedCalibration = remember { Obd2SpeedCalibration() }
+    val obd2SessionAnalytics = remember { Obd2SessionAnalytics() }
     var obd2CalibrationSnapshot by remember { mutableStateOf(Obd2SpeedCalibrationSnapshot()) }
-    val obd2GearRatioLearner = remember { Obd2GearRatioLearner() }
     var obd2GearLearningSnapshot by remember { mutableStateOf(Obd2GearLearningSnapshot()) }
-    val obd2DriveMetricsTracker = remember { Obd2DriveMetricsTracker() }
     var obd2DriveMetricsSnapshot by remember { mutableStateOf(Obd2DriveMetricsSnapshot()) }
     var obd2Status by remember { mutableStateOf("Не подключено. Выбери сопряжённый Bluetooth OBD-II адаптер.") }
     var obd2StatusIsError by remember { mutableStateOf(false) }
@@ -2065,11 +2063,11 @@ fun ClearGpsApp(
                             .putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true)
                             .apply()
                         Obd2SharedState.clearSpeed(prefs)
-                        obd2SpeedCalibration.reset()
+                        obd2SessionAnalytics.resetCalibrationAndGearLearning()
                         obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
-                        obd2GearRatioLearner.reset()
+                        
                         obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
-                        obd2DriveMetricsTracker.reset()
+                        obd2SessionAnalytics.resetDriveMetrics()
                         obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
                         obd2Telemetry = Obd2Telemetry()
                         obd2Connected = true
@@ -2133,11 +2131,11 @@ fun ClearGpsApp(
                     .putBoolean(Obd2SharedState.KEY_AUTO_CONNECT_ENABLED, true)
                     .apply()
                 Obd2SharedState.clearSpeed(prefs)
-                obd2SpeedCalibration.reset()
+                obd2SessionAnalytics.resetCalibrationAndGearLearning()
                 obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
-                obd2GearRatioLearner.reset()
+                
                 obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
-                obd2DriveMetricsTracker.reset()
+                obd2SessionAnalytics.resetDriveMetrics()
                 obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
                 obd2Telemetry = Obd2Telemetry()
                 obd2Connected = true
@@ -2200,11 +2198,11 @@ fun ClearGpsApp(
 
     LaunchedEffect(obd2Connected) {
         if (!obd2Connected) {
-            obd2SpeedCalibration.reset()
+            obd2SessionAnalytics.resetCalibrationAndGearLearning()
             obd2CalibrationSnapshot = Obd2SpeedCalibrationSnapshot()
-            obd2GearRatioLearner.reset()
+            
             obd2GearLearningSnapshot = Obd2GearLearningSnapshot()
-            obd2DriveMetricsTracker.reset()
+            obd2SessionAnalytics.resetDriveMetrics()
             obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
             Obd2SharedState.setSpeedCorrectionScale(prefs, null)
         }
@@ -2212,11 +2210,11 @@ fun ClearGpsApp(
 
     LaunchedEffect(obd2Connected, obd2Telemetry) {
         if (!obd2Connected) {
-            obd2DriveMetricsTracker.reset()
+            obd2SessionAnalytics.resetDriveMetrics()
             obd2DriveMetricsSnapshot = Obd2DriveMetricsSnapshot()
             return@LaunchedEffect
         }
-        obd2DriveMetricsSnapshot = obd2DriveMetricsTracker.observe(
+        obd2DriveMetricsSnapshot = obd2SessionAnalytics.observeDriveMetrics(
             speedKmh = Obd2SharedState.freshSpeedKmh(prefs),
             speedSampleElapsedRealtimeNanos = obd2Telemetry.speedSampleElapsedRealtimeNanos,
             nowElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
@@ -2231,7 +2229,7 @@ fun ClearGpsApp(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             gps.hasSpeedAccuracy()
         ) gps.speedAccuracyMetersPerSecond.toDouble() else null
-        val calibration = obd2SpeedCalibration.observe(
+        val sessionAnalytics = obd2SessionAnalytics.observeTrustedTelemetry(
             gnssSpeedKmh = gps?.takeIf { it.hasSpeed() }?.speed?.toDouble()?.times(3.6),
             gnssAccuracyMeters = gps?.takeIf { it.hasAccuracy() }?.accuracy?.toDouble(),
             gnssSpeedAccuracyMetersPerSecond = speedAccuracy,
@@ -2239,31 +2237,12 @@ fun ClearGpsApp(
             gnssProvider = gps?.provider,
             gnssIsMock = gps == null || isMockLocation(gps),
             gnssTrustedNormal = filterState == FilterState.NORMAL.name,
-            obdSpeedKmh = obd2Telemetry.vehicleSpeedKmh,
-            obdSampleElapsedRealtimeNanos = obd2Telemetry.speedSampleElapsedRealtimeNanos,
-            obdQueryDurationMillis = obd2Telemetry.speedQueryDurationMillis,
+            telemetry = obd2Telemetry,
             nowElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
         )
-        obd2CalibrationSnapshot = calibration
-        obd2GearLearningSnapshot = obd2GearRatioLearner.observe(
-            engineRpm = obd2Telemetry.engineRpm,
-            vehicleSpeedKmh = obd2Telemetry.vehicleSpeedKmh,
-            engineLoadPercent = obd2Telemetry.engineLoadPercent,
-            throttlePercent = obd2Telemetry.throttlePercent,
-            engineRpmSampleElapsedRealtimeNanos = obd2Telemetry.engineRpmSampleElapsedRealtimeNanos,
-            engineRpmQueryDurationMillis = obd2Telemetry.engineRpmQueryDurationMillis,
-            speedSampleElapsedRealtimeNanos = obd2Telemetry.speedSampleElapsedRealtimeNanos,
-            speedQueryDurationMillis = obd2Telemetry.speedQueryDurationMillis,
-            trustedSpeedPair = calibration.differenceKmh != null &&
-                calibration.status in setOf(
-                    Obd2CalibrationStatus.COLLECTING,
-                    Obd2CalibrationStatus.CALIBRATED
-                ),
-            nowElapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-        )
-        calibration.activeCorrectionScale?.let { scale ->
-            Obd2SharedState.setSpeedCorrectionScale(prefs, scale)
-        }
+        obd2CalibrationSnapshot = sessionAnalytics.calibration
+        obd2GearLearningSnapshot = sessionAnalytics.gearLearning
+        obd2SessionAnalytics.persistActiveSpeedCorrection(prefs)
     }
 
     LaunchedEffect(obd2Connected) {

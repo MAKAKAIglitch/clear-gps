@@ -30,6 +30,8 @@ internal class Obd2SpeedCalibration {
     private var activeCorrectionScale: Double? = null
     private var snapshot = Obd2SpeedCalibrationSnapshot()
 
+    fun currentActiveCorrectionScale(): Double? = activeCorrectionScale
+
     fun reset() {
         samples.clear()
         lastProcessedObdTimestampNanos = null
