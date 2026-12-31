@@ -265,7 +265,7 @@ class LocalRadioDatabaseBatchLookupTest {
                 evaluation.fingerprintQueryDurationMillis + 1L
         )
         assertTrue(evaluation.fingerprintCandidateTimestampCount <= 250)
-        assertEquals(26, evaluation.fingerprintDatabaseVersion)
+        assertEquals(27, evaluation.fingerprintDatabaseVersion)
         assertTrue(evaluation.compactMacIndexAvailable)
         assertTrue(evaluation.fingerprintMacKeyCount > 0)
         assertTrue(evaluation.fingerprintExactKeyCount > 0)
