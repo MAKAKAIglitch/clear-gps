@@ -34,6 +34,11 @@ class BackgroundRefinementPolicyTest {
         ))
     }
 
+    @Test fun beaconDbGlobalCeilingIsFourRequestsPerMinute() {
+        assertEquals(4, BeaconDbAutoRefinementPolicy.MAX_REQUESTS_PER_MINUTE)
+        assertEquals(60_000L, BeaconDbAutoRefinementPolicy.RATE_LIMIT_BACKOFF_MILLIS)
+    }
+
     @Test fun beaconDbRespectsGlobalAndPerFingerprintBackoff() {
         val now = 1_000_000L
         assertTrue(BeaconDbAutoRefinementPolicy.mayAttempt(

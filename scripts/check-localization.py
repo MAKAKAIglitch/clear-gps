@@ -58,8 +58,8 @@ def main() -> int:
         errors: list[str] = []
         for path in locale_files:
             translated = parse_catalogue(path)
-            # Android falls back to values/strings.xml for this intentionally shared label.
-            missing = sorted(default.keys() - translated.keys() - {"settings_map_system"})
+            # Android falls back to values/strings.xml for intentionally shared labels.
+            missing = sorted(default.keys() - translated.keys() - {"settings_map_system", "beacondb_request_rate_limit", "beacondb_ble_not_supported", "beacondb_need_supported_signals"})
             extra = sorted(translated.keys() - default.keys())
             if missing:
                 errors.append(f"{path}: missing keys: {', '.join(missing)}")

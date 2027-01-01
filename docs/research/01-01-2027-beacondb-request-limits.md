@@ -1,59 +1,58 @@
-# BeaconDB request limits and client-side pacing — 01-01-2027
+# BeaconDB request limits and Clear GPS client guardrails — 01-01-2027
 
-## Summary
+## Provider-side findings
 
-The official BeaconDB public documentation does not publish a numeric request quota (requests/second, requests/minute, daily quota, or per-client burst limit) for the public `POST https://api.beacondb.net/v1/geolocate` endpoint. Do not present an assumed number as a provider guarantee.
+The official BeaconDB public documentation does not publish a numeric request quota (requests/second, requests/minute, daily quota, or per-client burst limit) for the public POST https://api.beacondb.net/v1/geolocate endpoint. Do not present an assumed number as a provider guarantee.
 
 Official usage documentation:
-- Identifies `/v1/geolocate` as MLS/Ichnaea-compatible.
+- Identifies /v1/geolocate as MLS/Ichnaea-compatible.
 - Asks clients to send a User-Agent identifying the application.
 - Describes BeaconDB as experimental and potentially inaccurate/unreliable.
 - Does not state a public rate quota or a documented retry schedule.
-- Links to a Codeberg issue/comment for software integrators; the Codeberg issue tracker was not readable in this research environment.
+- Links to a Codeberg issue/comment for software integrators; the Codeberg issue tracker was not readable in the research environment.
 
 Sources:
-- https://beacondb.net/ (usage and developer sections)
-- https://github.com/beacondb/beacondb (read-only source mirror)
+- https://beacondb.net/
+- https://github.com/beacondb/beacondb (read-only mirror; canonical project host is Codeberg)
 - https://github.com/beacondb/beacondb/blob/main/src/main.rs
+- https://github.com/beacondb/beacondb/blob/main/src/geolocate.rs
 - https://github.com/beacondb/beacondb/blob/main/config.example.toml
-- https://github.com/beacondb/beacondb/issues/11 (mirror says issue tracker moved to Codeberg)
+- https://github.com/beacondb/beacondb/issues/11
 
-## Server-source inspection
+The public GitHub mirror reported 169 stars and 6 forks when checked on 2027-01-01. The inspected Actix application setup did not show an application-level rate-limit middleware or per-client quota, and the example configuration did not expose a rate-limit setting. The current geolocate handler defines MAX_GEOLOCATE_AP = 250 and truncates Wi-Fi AP input to that count. It does not impose an explicit cell-tower count cap in the handler. The server JSON parser is configured with a 500 MiB body limit. This does not establish that the public deployment has no additional limits: a reverse proxy, hosting layer, abuse-protection system, or operational policy may impose limits outside the source application.
 
-The public GitHub mirror currently reports 169 stars and 6 forks (checked 2027-01-01). It is explicitly a read-only mirror; Codeberg is the canonical project host.
+## Clear GPS policy implemented
 
-Inspected `src/main.rs` and `config.example.toml` from the mirror:
-- The Actix Web application registers the geolocate and geosubmit services.
-- The shown application setup does not register a request-rate middleware or an application-level per-client request quota.
-- The example server config exposes HTTP port, H3 resolution, GeoIP path and stats path; no rate-limit setting is shown.
-- This is not proof that the public deployment has no limits: a reverse proxy, hosting layer, abuse protection, or operational policy may impose limits outside the source application. The public deployment's actual enforcement remains undisclosed.
+The following values are Clear GPS safety limits, not BeaconDB-published quotas:
 
-## Clear GPS current implementation audit
+- **Global hard ceiling:** 4 actual HTTP lookups in any rolling 60-second window, shared by automatic positioning, correction/fallback, and manual refinement.
+- **Minimum spacing:** 15 seconds between actual requests.
+- **Concurrency:** one request in flight per app process. Concurrent identical lookups wait for the first lookup and reuse its successful cache result.
+- **Persistent pacing state:** request timestamps, cooldown deadlines, and failure counters are stored in SharedPreferences. No radio identifiers, coordinates, or request bodies are stored there.
+- **HTTP 429:** honor a valid Retry-After value in either delay-seconds or HTTP-date format. If absent or invalid, use escalating pauses of 1 minute, 5 minutes, then 15 minutes.
+- **HTTP 5xx and network failures:** bounded escalating pauses of 1 minute, 5 minutes, then 15 minutes. A successful response resets the transient-failure and 429 fallback streaks.
+- **Automatic live correction:** a changed radio-identity fingerprint may be queried after 15 seconds; the same successful identity refreshes after 15 minutes; the same failed identity retries after 5 minutes. Snapshot capture for this path is no more frequent than every 15 seconds.
+- **Historical database refinement:** retains its separate conservative 5-minute global interval and per-identity backoff (7 days after a saved success; 5 minutes, 30 minutes, then 12 hours after repeated failures). A rate-limited identity is eligible again after 1 minute, while the shared request throttle continues to honor any longer provider cooldown.
+- **Manual refinement:** its user-selected interval remains 1–15 minutes, with a 1-minute minimum; no more than 10 candidate groups are processed per run, and the shared 4/minute ceiling still applies.
+- **Successful result cache:** 120 seconds, at most 32 entries, process-local. Cache hits do not consume network request slots.
+- **Transport bounds:** 8-second connect timeout, 12-second read timeout, request body maximum 64 KiB, response read maximum 16,384 characters.
+- **Payload bounds:** at most 16 supported cells and 64 Wi-Fi access points per request; historical auto-refinement selects at most 32 Wi-Fi access points. BLE addresses are not sent.
+- The descriptive User-Agent remains configured. Clear GPS calls only the read-only geolocate endpoint and does not submit observations.
 
-At branch `dev`, HEAD inspected during this research:
-- `BeaconDbClient` sends POST requests to `/v1/geolocate` and includes `User-Agent: ClearGPS/0.4.0 (+https://github.com/MAKAKAIglitch/clear-gps)`.
-- Connect timeout: 8 seconds; read timeout: 12 seconds.
-- Request body cap: 64 KiB; response read cap: 16,384 characters.
-- Successful requests are cached in process memory for 120 seconds, maximum 32 entries.
-- Live positioning uses `lookupCached`, so periodic radio fixes do not independently generate a network request on every scan.
-- Explicit `lookup` performs a network request on cache miss.
-- HTTP 429 is recognized and surfaced to the user, but the inspected path does not parse `Retry-After` or maintain a global cooldown after 429.
-- Cache is process-local, not persisted in SQLite; disabling the source clears it.
+## BeaconDB server request contract inspection
 
-## Recommended client policy (our own conservative guardrail, NOT a BeaconDB-published quota)
+The current BeaconDB source mirror defines its geolocate request with `cellTowers`, `wifiAccessPoints`, `considerIp`, and fallback options. It does not define `bluetoothBeacons`; the current handler therefore does not process BLE input. The broader Ichnaea documentation describes a Bluetooth extension, but that field is absent from the BeaconDB fork inspected on 2027-01-01. Clear GPS now excludes BLE MAC addresses from the request body and from cache/identity fingerprints. BLE-only snapshots cannot trigger a BeaconDB request. The UI reports how many BLE beacons were detected but not sent.
 
-Until the provider confirms a policy, keep BeaconDB requests deliberately sparse:
-1. One request in flight globally per app process; coalesce duplicate lookups.
-2. Global minimum interval of 30 seconds between actual network requests (maximum 2/minute per running app instance), including changed fingerprints. Cache hits do not count as requests.
-3. Preserve the existing 120-second successful fingerprint cache.
-4. On HTTP 429, stop automatic requests and honor a valid `Retry-After` header. If absent or invalid, use exponential cooldown starting at 60 seconds, then 5 minutes, then 15 minutes; reset only after a successful request or a sufficiently long quiet period.
-5. On 5xx/network errors, use bounded exponential backoff; do not retry immediately in a loop.
-6. Keep lookups user/source-triggered or tied to a meaningful new radio snapshot, not every GPS tick. Never send duplicate Wi-Fi/cell/BLE lookups separately when one combined request can represent the same scan.
-7. Keep the descriptive User-Agent and do not send submission requests; Clear GPS is lookup-only.
+The handler truncates Wi-Fi access points at 250, while Clear GPS caps them at 64. No explicit cell tower array cap was found in the handler; Clear GPS caps cells at 16. The Actix JSON body parser allows up to 500 MiB, while Clear GPS keeps its own 64 KiB payload ceiling. The handler attempts Wi-Fi geolocation first and returns it when available; only if Wi-Fi lookup fails does it iterate cell towers. It therefore does not jointly fuse Wi-Fi and cell measurements into one weighted estimate. The handler source does not expose a numeric per-client request quota.
 
-The 30-second global interval is an application safety budget, not a claim about BeaconDB's actual quota. It should be revisited if the maintainer publishes a quota or provides guidance.
+## Existing privacy and request contract
 
-## Privacy and validation
+- One request can contain supported GSM/WCDMA/LTE cells and Wi-Fi BSSID/RSSI. BLE MAC addresses are not serialized because the current BeaconDB handler does not support them.
+- SSIDs, BLE MAC addresses, Bluetooth names and advertisement payloads, GPS coordinates, and scan history are not serialized.
+- IP-only and coarse-cell fallbacks remain disabled in the request body.
+- Network access remains opt-in and is blocked by configured BeaconDB privacy zones.
+- The request cache is memory-only; raw identifiers are not written to the pacing preferences.
 
-- No user coordinates, radio identifiers, device identifiers, or diagnostic logs are included in this note.
-- Before implementation, add unit tests for global cooldown, cache bypass, concurrent request coalescing, 429 with and without Retry-After, and 5xx backoff.
+## Validation still required
+
+Unit tests cover the rolling-window ceiling, minimum spacing, Retry-After seconds and HTTP-date parsing, persistent cooldown, escalating fallback pauses, transient failure backoff, and reset after success. Android CI and a controlled device/network check are still required to confirm compilation, integration behavior, and actual service responses. The configured 4/minute ceiling must be revisited if BeaconDB maintainers publish a quota or provide client guidance.

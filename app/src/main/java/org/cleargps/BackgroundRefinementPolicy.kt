@@ -88,13 +88,13 @@ internal object NetworkAccessPolicy {
 
 internal object BeaconDbAutoRefinementPolicy {
     const val GLOBAL_REQUEST_INTERVAL_MILLIS = 5L * 60L * 1_000L
-    const val MAX_REQUESTS_PER_MINUTE = 10
+    const val MAX_REQUESTS_PER_MINUTE = BeaconDbRequestThrottle.MAX_REQUESTS_PER_MINUTE // Shared client throttle is authoritative across every BeaconDB path.
     const val MAX_WIFI_ACCESS_POINTS = 32
     const val MAX_ACCEPTED_ACCURACY_METERS = 5_000.0
     const val SOURCE_TRUST_WEIGHT = 0.20
 
     const val SUCCESS_BACKOFF_MILLIS = 7L * 24L * 60L * 60L * 1_000L
-    const val RATE_LIMIT_BACKOFF_MILLIS = 24L * 60L * 60L * 1_000L
+    const val RATE_LIMIT_BACKOFF_MILLIS = 60L * 1_000L // Retry-After and global cooldown are enforced centrally.
 
     fun canRun(environment: BeaconDbRefinementEnvironment): Boolean =
         environment.validatedWifi &&

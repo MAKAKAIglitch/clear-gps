@@ -1248,4 +1248,7 @@
     <string name="radio_evidence_coordinate_accuracy">Coordinate accuracy</string>
     <string name="radio_evidence_estimate_accuracy">Radio estimate accuracy: %1$d m</string>
     <string name="radio_evidence_location_semantics">This marks where the signal was observed, not necessarily where the transmitter is installed.</string>
+    <string name="beacondb_request_rate_limit">Clear GPS allows at most 4 BeaconDB requests per 60 seconds. Try again in about %1$d s.</string>
+    <string name="beacondb_ble_not_supported">The current BeaconDB server does not process BLE beacons. %1$d detected; none were sent.</string>
+    <string name="beacondb_need_supported_signals">BeaconDB needs a supported cell or at least two Wi-Fi access points. BLE-only requests are not supported.</string>
 </resources>

@@ -1128,7 +1128,7 @@ class RadioGeolocationRepository(private val context: Context) {
                         } else 0
                         val outcome = when {
                             saved > 0 -> "success"
-                            result.message.contains("429") || result.message.contains("огранич", true) -> "rate_limited"
+                            result.rateLimited -> "rate_limited"
                             else -> "failure"
                         }
                         val next = BeaconDbAutoRefinementPolicy.nextAllowedAt(now, (previous?.attempts ?: 0) + 1, outcome)
@@ -1144,7 +1144,7 @@ class RadioGeolocationRepository(private val context: Context) {
                         if (!result.fromCache) {
                             val eventStatus = when {
                                 saved > 0 -> "success"
-                                zoneBlocked || result.message.contains("429") -> "warning"
+                                zoneBlocked || result.rateLimited -> "warning"
                                 else -> "info"
                             }
                             val eventMessage = when {

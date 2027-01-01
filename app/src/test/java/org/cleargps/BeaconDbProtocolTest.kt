@@ -25,7 +25,7 @@ class BeaconDbProtocolTest {
     }
 
     @Test
-    fun wifiAndBleSignalsAreMappedWithAgeAndFrequencyButNamesAreNeverSent() {
+    fun wifiAndBleSignalsAreMappedButUnsupportedBleIsNeverSent() {
         val wifi = BeaconDbProtocol.wifiFromSignal(
             RadioSignal(
                 "wifi", "aa:bb:cc:dd:ee:ff", -50,
@@ -50,10 +50,11 @@ class BeaconDbProtocolTest {
         )
         val json = JSONObject(BeaconDbProtocol.buildRequestBody(request))
         assertTrue(json.has("wifiAccessPoints"))
-        assertTrue(json.has("bluetoothBeacons"))
+        assertFalse(json.has("bluetoothBeacons"))
         assertTrue(json.has("cellTowers"))
         assertFalse(json.toString().contains("Visible Network"))
         assertFalse(json.toString().contains("advertisementPayload"))
+        assertFalse(json.toString().contains("00:11:22:33:44:55"))
     }
 
     @Test
@@ -86,7 +87,7 @@ class BeaconDbProtocolTest {
     }
 
     @Test
-    fun wifiAndBleRequireTwoUniqueIdentifiersOnlyWhenNoCellExists() {
+    fun wifiRequiresTwoUniqueAccessPointsWhenNoCellExists() {
         val oneWifi = BeaconDbRequest(wifiAccessPoints = listOf(
             BeaconDbWifiAccessPoint("aa:bb:cc:dd:ee:01", -45, ssid = "one")
         ))
@@ -95,11 +96,16 @@ class BeaconDbProtocolTest {
         ))
         assertFalse(oneWifi.canLookup())
         assertTrue(twoWifi.canLookup())
+        val bleOnly = BeaconDbRequest(bluetoothBeacons = listOf(
+            BeaconDbBluetoothBeacon("00:11:22:33:44:55", -70),
+            BeaconDbBluetoothBeacon("00:11:22:33:44:66", -72)
+        ))
+        assertFalse(bleOnly.canLookup())
         assertTrue(oneWifi.copy(cells = listOf(BeaconDbCell("lte", 250, 1, 10, 101, -80))).canLookup())
     }
 
     @Test
-    fun requestContainsAllRadiosAndDisablesIpAndCoarseFallbacks() {
+    fun requestContainsOnlyServerSupportedRadiosAndDisablesFallbacks() {
         val body = JSONObject(BeaconDbProtocol.buildRequestBody(BeaconDbRequest(
             cells = listOf(
                 BeaconDbCell("gsm", 250, 1, 10, 20, -70),
@@ -116,7 +122,7 @@ class BeaconDbProtocolTest {
         assertFalse(body.getJSONObject("fallbacks").getBoolean("ipf"))
         assertEquals(2, body.getJSONArray("cellTowers").length())
         assertEquals(2, body.getJSONArray("wifiAccessPoints").length())
-        assertEquals(1, body.getJSONArray("bluetoothBeacons").length())
+        assertFalse(body.has("bluetoothBeacons"))
         assertEquals(-50, body.getJSONArray("wifiAccessPoints").getJSONObject(0).getInt("signalStrength"))
         assertFalse(body.toString().contains("Home"))
         assertFalse(body.toString().contains("Office"))
@@ -132,6 +138,9 @@ class BeaconDbProtocolTest {
         assertEquals(1, json.getJSONArray("cellTowers").length())
         assertEquals(1, json.getJSONArray("wifiAccessPoints").length())
         assertEquals(BeaconDbProtocol.cacheFingerprint(a), BeaconDbProtocol.cacheFingerprint(b))
+        val withBle = a.copy(bluetoothBeacons = listOf(BeaconDbBluetoothBeacon("00:11:22:33:44:55", -70)))
+        assertEquals(BeaconDbProtocol.cacheFingerprint(a), BeaconDbProtocol.cacheFingerprint(withBle))
+        assertEquals(BeaconDbProtocol.identityFingerprint(a), BeaconDbProtocol.identityFingerprint(withBle))
     }
 
     @Test

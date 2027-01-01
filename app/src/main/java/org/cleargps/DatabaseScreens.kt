@@ -1411,6 +1411,13 @@ internal fun BeaconDbDatabaseContent(
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.onSurfaceVariant
                         )
+                        if (result.ignoredBluetoothBeaconCount > 0) {
+                            Text(
+                                stringResource(R.string.beacondb_ble_not_supported, result.ignoredBluetoothBeaconCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
                         if (result.queriedAtMillis > 0L) {
                             Text(stringResource(R.string.beacondb_request_time, dateTime(result.queriedAtMillis)),
                                 style = MaterialTheme.typography.labelSmall,

@@ -3,6 +3,8 @@ package org.cleargps
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 import javax.net.ssl.HttpsURLConnection
@@ -15,13 +17,11 @@ internal object BeaconDbClient {
     private const val MAX_RESPONSE_CHARS = 16_384
     private const val MAX_REQUEST_CHARS = 64 * 1_024
     private val lookupCache = BeaconDbLookupCache()
+    private val requestMutex = Mutex()
 
     fun clearCache() = lookupCache.clear()
 
-    /**
-     * Returns only an already-cached response. Live positioning uses this method so an enabled
-     * BeaconDB source contributes to fusion without turning periodic radio scans into network calls.
-     */
+    /** Returns only an already-cached response; live scans never trigger a request by themselves. */
     fun lookupCached(request: BeaconDbRequest, unsupportedCellCount: Int): BeaconDbLookupResult? {
         val normalized = request.normalized()
         if (!normalized.canLookup()) return null
@@ -37,40 +37,45 @@ internal object BeaconDbClient {
         )
     }
 
-    suspend fun lookup(context: Context, request: BeaconDbRequest, unsupportedCellCount: Int): BeaconDbLookupResult =
-        withContext(Dispatchers.IO) {
-            val normalized = request.normalized()
-            if (!normalized.canLookup()) {
-                logFailure(context, "Request skipped: insufficient supported radio signals", "WARN")
-                return@withContext normalized.toResult(
-                    unsupportedCellCount,
-                    message = "BeaconDB нужны поддерживаемая сотовая ячейка или минимум два Wi-Fi/BLE-идентификатора. Запрос не отправлялся."
-                )
-            }
-            val body = try {
-                BeaconDbProtocol.buildRequestBody(normalized)
-            } catch (error: IllegalArgumentException) {
-                logFailure(context, "Request serialization failed (" + error.javaClass.simpleName + ")")
-                return@withContext normalized.toResult(
-                    unsupportedCellCount,
-                    message = "Не удалось подготовить поддерживаемые радиосигналы. Запрос не отправлялся."
-                )
-            }
-            if (body.length > MAX_REQUEST_CHARS) {
-                logFailure(context, "Request rejected: payload exceeds " + MAX_REQUEST_CHARS + " characters", "WARN")
-                return@withContext normalized.toResult(
-                    unsupportedCellCount,
-                    message = "Слишком много радиосигналов для одного запроса BeaconDB; запрос не отправлялся."
-                )
-            }
+    suspend fun lookup(
+        context: Context,
+        request: BeaconDbRequest,
+        unsupportedCellCount: Int
+    ): BeaconDbLookupResult = withContext(Dispatchers.IO) {
+        val normalized = request.normalized()
+        if (!normalized.canLookup()) {
+            logFailure(context, "Request skipped: insufficient supported radio signals", "WARN")
+            return@withContext normalized.toResult(
+                unsupportedCellCount,
+                message = context.getString(R.string.beacondb_need_supported_signals)
+            )
+        }
+        val body = try {
+            BeaconDbProtocol.buildRequestBody(normalized)
+        } catch (error: IllegalArgumentException) {
+            logFailure(context, "Request serialization failed (" + error.javaClass.simpleName + ")")
+            return@withContext normalized.toResult(
+                unsupportedCellCount,
+                message = "Не удалось подготовить поддерживаемые радиосигналы. Запрос не отправлялся."
+            )
+        }
+        if (body.length > MAX_REQUEST_CHARS) {
+            logFailure(context, "Request rejected: payload exceeds " + MAX_REQUEST_CHARS + " characters", "WARN")
+            return@withContext normalized.toResult(
+                unsupportedCellCount,
+                message = "Слишком много радиосигналов для одного запроса BeaconDB; запрос не отправлялся."
+            )
+        }
 
-            var connection: HttpsURLConnection? = null
-            val fingerprint = BeaconDbProtocol.cacheFingerprint(normalized)
-            val cacheGeneration = lookupCache.generation()
+        val fingerprint = BeaconDbProtocol.cacheFingerprint(normalized)
+        val cacheGeneration = lookupCache.generation()
+
+        // Serialize network lookups. A waiter rechecks cache, collapsing concurrent identical calls.
+        requestMutex.withLock {
             lookupCache.getRequest(fingerprint)?.let { cached ->
                 val ageText = if (cached.ageMillis < 1_000L) "менее 1 с"
                     else (cached.ageMillis / 1_000L).toString() + " с"
-                return@withContext normalized.toResult(
+                return@withLock normalized.toResult(
                     unsupportedCellCount,
                     coordinate = cached.coordinate,
                     queriedAtMillis = cached.queriedAtMillis,
@@ -79,13 +84,15 @@ internal object BeaconDbClient {
                     cacheAgeMillis = cached.ageMillis
                 )
             }
+            if (!lookupCache.isGenerationCurrent(cacheGeneration)) {
+                return@withLock normalized.toResult(
+                    unsupportedCellCount,
+                    message = "Запрос BeaconDB отменён: разрешение было выключено. Сетевого обращения не было."
+                )
+            }
+
+            var connection: HttpsURLConnection? = null
             try {
-                if (!lookupCache.isGenerationCurrent(cacheGeneration)) {
-                    return@withContext normalized.toResult(
-                        unsupportedCellCount,
-                        message = "Запрос BeaconDB отменён: разрешение было выключено. Сетевого обращения не было."
-                    )
-                }
                 val activeConnection = NetworkGate.openBeaconDbLookupConnection(context, ENDPOINT)
                 connection = activeConnection
                 activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
@@ -102,9 +109,22 @@ internal object BeaconDbClient {
                     "ClearGPS/0.4.0 (+https://github.com/MAKAKAIglitch/clear-gps)"
                 )
                 if (!lookupCache.isGenerationCurrent(cacheGeneration)) {
-                    return@withContext normalized.toResult(
+                    return@withLock normalized.toResult(
                         unsupportedCellCount,
                         message = "Запрос BeaconDB отменён: разрешение было выключено. Сетевого обращения не было."
+                    )
+                }
+
+                val pacing = BeaconDbRequestThrottle.tryAcquire(context)
+                if (!pacing.allowed) {
+                    val waitSeconds = (
+                        pacing.retryAfterMillis / 1_000L +
+                            if (pacing.retryAfterMillis % 1_000L == 0L) 0L else 1L
+                        ).coerceAtLeast(1L)
+                    return@withLock normalized.toResult(
+                        unsupportedCellCount,
+                        message = context.getString(R.string.beacondb_request_rate_limit, waitSeconds),
+                        rateLimited = true
                     )
                 }
 
@@ -121,27 +141,37 @@ internal object BeaconDbClient {
                 val queriedAt = System.currentTimeMillis()
                 if (statusCode !in 200..299) {
                     logFailure(context, "HTTP " + statusCode + "; response_chars=" + responseBody.length)
+                    val rateLimited = statusCode == 429
+                    when {
+                        rateLimited -> BeaconDbRequestThrottle.recordRateLimit(
+                            context, activeConnection.getHeaderField("Retry-After"), queriedAt
+                        )
+                        statusCode in 500..599 -> BeaconDbRequestThrottle.recordTransientFailure(context, queriedAt)
+                    }
                     val statusMessage = when (statusCode) {
                         404 -> "BeaconDB не смогла оценить положение по этим сигналам."
-                        429 -> "BeaconDB временно ограничила частоту запросов. Попробуй позже."
+                        429 -> "BeaconDB временно ограничила частоту запросов (HTTP 429)."
                         in 500..599 -> "Сервис BeaconDB временно недоступен (HTTP $statusCode)."
                         else -> "BeaconDB отклонила запрос (HTTP $statusCode)."
                     }
-                    return@withContext normalized.toResult(
+                    return@withLock normalized.toResult(
                         unsupportedCellCount,
                         queriedAtMillis = queriedAt,
-                        message = "$statusMessage В локальную базу ничего не записано."
+                        message = "$statusMessage В локальную базу ничего не записано.",
+                        rateLimited = rateLimited
                     )
                 }
                 val coordinate = BeaconDbProtocol.parseCoordinateResponse(responseBody)
                     ?: run {
                         logFailure(context, "HTTP " + statusCode + " returned an invalid or coordinate-free response")
-                        return@withContext normalized.toResult(
-                        unsupportedCellCount,
-                        queriedAtMillis = queriedAt,
-                        message = "BeaconDB вернула ответ без пригодных координат. Результат не сохранён."
-                    )
+                        BeaconDbRequestThrottle.recordTransientFailure(context, queriedAt)
+                        return@withLock normalized.toResult(
+                            unsupportedCellCount,
+                            queriedAtMillis = queriedAt,
+                            message = "BeaconDB вернула ответ без пригодных координат. Результат не сохранён."
+                        )
                     }
+                BeaconDbRequestThrottle.recordSuccess(context)
                 lookupCache.putRequest(fingerprint, coordinate, queriedAt, expectedGeneration = cacheGeneration)
                 normalized.toResult(
                     unsupportedCellCount,
@@ -152,21 +182,20 @@ internal object BeaconDbClient {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                BeaconDbRequestThrottle.recordTransientFailure(context)
                 logFailure(context, "Network lookup failed (" + error.javaClass.simpleName + ")")
                 normalized.toResult(
                     unsupportedCellCount,
                     queriedAtMillis = System.currentTimeMillis(),
-                    message = "Не удалось выполнить запрос BeaconDB: " + error.javaClass.simpleName + ". Проверь интернет и попробуй ещё раз."
+                    message = "Не удалось выполнить запрос BeaconDB: " + error.javaClass.simpleName + ". Проверь интернет и попробуй позже."
                 )
             } finally {
                 connection?.disconnect()
             }
         }
+    }
 
-    /**
-     * Logs only failure stage, HTTP status, response size, or exception type.
-     * Request/response bodies, coordinates, radio identifiers and exception messages are excluded.
-     */
+    /** Logs failure stage/status/size/type only; never logs request or response data. */
     private fun logFailure(context: Context, detail: String, level: String = "ERROR") {
         DiagnosticLogStore.log(context.applicationContext, "BEACONDB", detail, level)
     }
@@ -177,7 +206,8 @@ internal object BeaconDbClient {
         queriedAtMillis: Long = 0L,
         message: String,
         fromCache: Boolean = false,
-        cacheAgeMillis: Long = 0L
+        cacheAgeMillis: Long = 0L,
+        rateLimited: Boolean = false
     ) = BeaconDbLookupResult(
         cells = cells,
         unsupportedCellCount = unsupportedCellCount,
@@ -187,7 +217,9 @@ internal object BeaconDbClient {
         fromCache = fromCache,
         cacheAgeMillis = cacheAgeMillis,
         wifiAccessPoints = wifiAccessPoints,
-        bluetoothBeacons = bluetoothBeacons
+        bluetoothBeacons = emptyList(),
+        ignoredBluetoothBeaconCount = bluetoothBeacons.size,
+        rateLimited = rateLimited
     )
 
     private fun readBounded(stream: InputStream): String {

@@ -281,7 +281,7 @@ internal class RadioRefinementCoordinator(context: Context) {
 
             val outcome = when {
                 saved > 0 -> "success"
-                result.message.contains("429") || result.message.contains("огранич", ignoreCase = true) -> "rate_limited"
+                result.rateLimited -> "rate_limited"
                 else -> "failure"
             }
             val nextAllowed = BeaconDbAutoRefinementPolicy.nextAllowedAt(

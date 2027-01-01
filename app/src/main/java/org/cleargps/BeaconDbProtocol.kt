@@ -80,11 +80,11 @@ data class BeaconDbRequest(
             .take(BeaconDbProtocol.MAX_BLUETOOTH_BEACONS)
     )
 
-    val uniqueWifiBluetoothNetworks: Int
-        get() = (wifiAccessPoints.map { it.identifier } + bluetoothBeacons.map { it.identifier }).distinct().size
+    val uniqueWifiNetworks: Int
+        get() = wifiAccessPoints.map { it.identifier }.distinct().size
 
     fun canLookup(): Boolean =
-        cells.any { it.isValid() } || uniqueWifiBluetoothNetworks >= BeaconDbProtocol.MIN_WIFI_BLE_NETWORKS
+        cells.any { it.isValid() } || uniqueWifiNetworks >= BeaconDbProtocol.MIN_WIFI_ACCESS_POINTS
 }
 
 data class BeaconDbCoordinate(
@@ -102,14 +102,16 @@ data class BeaconDbLookupResult(
     val fromCache: Boolean = false,
     val cacheAgeMillis: Long = 0L,
     val wifiAccessPoints: List<BeaconDbWifiAccessPoint> = emptyList(),
-    val bluetoothBeacons: List<BeaconDbBluetoothBeacon> = emptyList()
+    val bluetoothBeacons: List<BeaconDbBluetoothBeacon> = emptyList(),
+    val ignoredBluetoothBeaconCount: Int = 0,
+    val rateLimited: Boolean = false
 ) {
     val success: Boolean get() = coordinate != null
 }
 
 internal object BeaconDbProtocol {
     val SUPPORTED_RADIOS = setOf("gsm", "wcdma", "lte")
-    const val MIN_WIFI_BLE_NETWORKS = 2
+    const val MIN_WIFI_ACCESS_POINTS = 2
     const val MAX_CELL_TOWERS = 16
     const val MAX_WIFI_ACCESS_POINTS = 64
     const val MAX_BLUETOOTH_BEACONS = 128
@@ -183,7 +185,7 @@ internal object BeaconDbProtocol {
     fun buildRequestBody(request: BeaconDbRequest): String {
         val normalized = request.normalized()
         require(normalized.canLookup()) {
-            "A supported cell or at least two Wi-Fi/BLE network identifiers is required."
+            "A supported cell or at least two Wi-Fi access points is required."
         }
         val root = JSONObject()
             .put("considerIp", false)
@@ -217,35 +219,20 @@ internal object BeaconDbProtocol {
             }
             root.put("wifiAccessPoints", wifi)
         }
-        if (normalized.bluetoothBeacons.isNotEmpty()) {
-            val beacons = JSONArray()
-            normalized.bluetoothBeacons.forEach { beacon ->
-                val item = JSONObject()
-                    .put("macAddress", beacon.macAddress.lowercase(Locale.ROOT))
-                    .put("signalStrength", beacon.signalStrength)
-                beacon.ageMillis?.let { item.put("age", it) }
-                // Names and advertisement payloads are never read or sent.
-                beacons.put(item)
-            }
-            root.put("bluetoothBeacons", beacons)
-        }
+        // Current BeaconDB server parser does not accept bluetoothBeacons; do not send BLE identifiers.
         return root.toString()
     }
 
     /** Stable identity-only digest for automatic refresh scheduling; raw IDs are never persisted. */
     fun identityFingerprint(request: BeaconDbRequest): String {
         val normalized = request.normalized()
-        if (normalized.cells.isEmpty() && normalized.wifiAccessPoints.isEmpty() &&
-            normalized.bluetoothBeacons.isEmpty()
-        ) return ""
+        if (normalized.cells.isEmpty() && normalized.wifiAccessPoints.isEmpty()) return ""
         val canonical = buildString {
-            append("beacondb-auto-identities-v1\\n")
+            append("beacondb-auto-identities-v2\\n")
             append("cells\\n")
             normalized.cells.forEach { append(it.identifier).append('\n') }
             append("wifi\\n")
             normalized.wifiAccessPoints.forEach { append(it.identifier).append('\n') }
-            append("ble\\n")
-            normalized.bluetoothBeacons.forEach { append(it.identifier).append('\n') }
         }
         return java.security.MessageDigest.getInstance("SHA-256")
             .digest(canonical.toByteArray(Charsets.UTF_8))
@@ -258,17 +245,13 @@ internal object BeaconDbProtocol {
     fun cacheFingerprint(request: BeaconDbRequest): String {
         val normalized = request.normalized()
         return buildString {
-            append("beacondb-multiradio-v2\n")
+            append("beacondb-wifi-cell-v3\n")
             append("cells\n")
             normalized.cells.forEach { append(it.identifier).append(':').append(signalStrengthBucket(it.signalStrength)).append('\n') }
             append("wifi\n")
             normalized.wifiAccessPoints.forEach {
                 append(it.identifier).append(':').append(signalStrengthBucket(it.signalStrength)).append(':')
                     .append(it.frequencyMhz ?: 0).append('\n')
-            }
-            append("ble\n")
-            normalized.bluetoothBeacons.forEach {
-                append(it.identifier).append(':').append(signalStrengthBucket(it.signalStrength)).append('\n')
             }
         }
     }

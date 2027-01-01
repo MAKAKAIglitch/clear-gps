@@ -1248,4 +1248,7 @@
     <string name="radio_evidence_coordinate_accuracy">Точность координат</string>
     <string name="radio_evidence_estimate_accuracy">Точность радио-оценки: %1$d м</string>
     <string name="radio_evidence_location_semantics">Точка показывает место приёма сигнала, а не обязательно физическое расположение передатчика.</string>
+    <string name="beacondb_request_rate_limit">Clear GPS допускает не более 4 запросов BeaconDB за 60 секунд. Повтори попытку примерно через %1$d с.</string>
+    <string name="beacondb_ble_not_supported">Текущий сервер BeaconDB не обрабатывает BLE-маяки. Обнаружено: %1$d; они не отправлялись.</string>
+    <string name="beacondb_need_supported_signals">Для запроса BeaconDB нужна поддерживаемая сотовая ячейка или минимум две точки Wi-Fi. Запрос только с BLE не поддерживается.</string>
 </resources>
