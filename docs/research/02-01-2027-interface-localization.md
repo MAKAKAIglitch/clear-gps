@@ -1,6 +1,6 @@
 # Interface localization pass — 02-01-2027
 
-Moved hardcoded interface copy into Android resources and added Russian and English translations for the main screen export/import feedback, map actions, observation deletion and radio-only explanation; export/crash dialogs; database and physical cell-site reference cards; algorithm recording and self-diagnostics in Settings; and map manual-placement accessibility labels.
+Moved hardcoded interface copy into Android resources and added Russian and English translations for the main screen export/import feedback, map actions, observation deletion and radio-only explanation; export/crash dialogs; database and physical cell-site reference cards; algorithm recording and self-diagnostics in Settings; and battery-optimization feedback.
 
 Other existing locale folders intentionally fall back to the English default for new ui_* and a11y_* keys until those languages are translated separately.
 

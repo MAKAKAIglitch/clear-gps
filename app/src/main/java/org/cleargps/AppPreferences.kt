@@ -53,7 +53,7 @@ internal fun openBatteryOptimizationExemption(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
         Toast.makeText(
             context,
-            "На этой версии Android отдельный список оптимизации батареи недоступен.",
+            context.getString(R.string.ui_battery_unavailable),
             Toast.LENGTH_LONG
         ).show()
         return
@@ -63,7 +63,7 @@ internal fun openBatteryOptimizationExemption(context: Context) {
     if (powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true) {
         Toast.makeText(
             context,
-            "Clear GPS уже исключён из оптимизации батареи.",
+            context.getString(R.string.ui_battery_exempt),
             Toast.LENGTH_LONG
         ).show()
         return
@@ -93,7 +93,7 @@ internal fun openBatteryOptimizationExemption(context: Context) {
     } catch (_: Exception) {
         Toast.makeText(
             context,
-            "Не удалось открыть системные настройки батареи. Найди Clear GPS в настройках приложений.",
+            context.getString(R.string.ui_battery_settings_error),
             Toast.LENGTH_LONG
         ).show()
     }

@@ -1348,4 +1348,24 @@
     <string name="ui_move_map_observation">Move the map so the sight points to where the phone received this network\'s signal.</string>
     <string name="a11y_center_map">Center map</string>
     <string name="ui_offline_canvas">Offline canvas · tiles are not requested</string>
+    <string name="ui_export_title">Export data</string>
+    <string name="ui_export_backup_title">Clear GPS backup</string>
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_crash_title">Clear GPS encountered an error</string>
+    <string name="ui_copy_report">Copy report</string>
+    <string name="ui_later">Later</string>
+    <string name="ui_diagnostic_log_title">Clear GPS diagnostic log</string>
+    <string name="ui_log_empty">The log is empty.</string>
+    <string name="ui_copy_all">Copy all</string>
+    <string name="ui_close">Close</string>
+    <string name="ui_database_title">Database</string>
+    <string name="ui_points_count">%1$d points</string>
+    <string name="ui_observations_count">%1$d observations</string>
+    <string name="ui_save_edit">Save changes</string>
+    <string name="ui_lock_coordinate">Lock coordinate</string>
+    <string name="ui_unlock_coordinate">Unlock</string>
+    <string name="ui_save">Save</string>
+    <string name="ui_battery_unavailable">A separate battery optimization list is unavailable on this Android version.</string>
+    <string name="ui_battery_exempt">Clear GPS is already excluded from battery optimization.</string>
+    <string name="ui_battery_settings_error">Could not open system battery settings. Find Clear GPS in the app settings.</string>
 </resources>

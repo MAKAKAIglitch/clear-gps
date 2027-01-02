@@ -1348,4 +1348,24 @@
     <string name="ui_move_map_observation">Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети.</string>
     <string name="a11y_center_map">Центрировать карту</string>
     <string name="ui_offline_canvas">Офлайн-холст · тайлы не запрашиваются</string>
+    <string name="ui_export_title">Экспорт данных</string>
+    <string name="ui_export_backup_title">Резервная копия Clear GPS</string>
+    <string name="ui_cancel">Отмена</string>
+    <string name="ui_crash_title">В Clear GPS произошла ошибка</string>
+    <string name="ui_copy_report">Скопировать отчёт</string>
+    <string name="ui_later">Позже</string>
+    <string name="ui_diagnostic_log_title">Журнал диагностики Clear GPS</string>
+    <string name="ui_log_empty">Журнал пуст.</string>
+    <string name="ui_copy_all">Скопировать всё</string>
+    <string name="ui_close">Закрыть</string>
+    <string name="ui_database_title">База данных</string>
+    <string name="ui_points_count">%1$d точек</string>
+    <string name="ui_observations_count">%1$d наблюдений</string>
+    <string name="ui_save_edit">Сохранить правку</string>
+    <string name="ui_lock_coordinate">Закрепить координату</string>
+    <string name="ui_unlock_coordinate">Снять фиксацию</string>
+    <string name="ui_save">Сохранить</string>
+    <string name="ui_battery_unavailable">На этой версии Android отдельный список оптимизации батареи недоступен.</string>
+    <string name="ui_battery_exempt">Clear GPS уже исключён из оптимизации батареи.</string>
+    <string name="ui_battery_settings_error">Не удалось открыть системные настройки батареи. Найди Clear GPS в настройках приложений.</string>
 </resources>
