@@ -670,7 +670,7 @@ internal fun RadioDatabaseExportDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Экспорт данных") },
+        title = { Text(stringResource(R.string.ui_export_title)) },
         text = {
             Text(
                 "WiGLE и NeoStumbler exports содержат реальные идентификаторы радио (включая BSSID/MAC), " +
@@ -690,12 +690,12 @@ internal fun RadioDatabaseExportDialog(
                     Text(stringResource(R.string.export_neostumbler_zip))
                 }
                 TextButton(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) {
-                    Text("Резервная копия Clear GPS")
+                    Text(stringResource(R.string.ui_export_backup_title))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
         }
     )
 }
@@ -713,7 +713,7 @@ internal fun CrashReportDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Clear GPS завершилось с ошибкой") },
+        title = { Text(stringResource(R.string.ui_crash_title)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -735,13 +735,13 @@ internal fun CrashReportDialog(
             TextButton(onClick = onCopy) {
                 Icon(Icons.Outlined.ContentCopy, null)
                 Spacer(Modifier.width(5.dp))
-                Text("Скопировать отчёт")
+                Text(stringResource(R.string.ui_copy_report))
             }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = onOpenIssues) { Text("GitHub Issues") }
-                TextButton(onClick = onDismiss) { Text("Позже") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_later)) }
             }
         }
     )
@@ -756,11 +756,11 @@ internal fun DiagnosticLogDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Журнал диагностики Clear GPS") },
+        title = { Text(stringResource(R.string.ui_diagnostic_log_title)) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    logText.ifBlank { "Журнал пуст." },
+                    logText.ifBlank { stringResource(R.string.ui_log_empty) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -770,10 +770,10 @@ internal fun DiagnosticLogDialog(
             TextButton(onClick = onCopy) {
                 Icon(Icons.Outlined.ContentCopy, null)
                 Spacer(Modifier.width(5.dp))
-                Text("Скопировать всё")
+                Text(stringResource(R.string.ui_copy_all))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_close)) } }
     )
 }
 

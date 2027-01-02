@@ -269,7 +269,7 @@ internal fun DatabaseScreen(
         verticalArrangement = Arrangement.spacedBy(ClearGpsUiTokens.SectionSpacing)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("База данных", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ui_database_title), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomEnd = 18.dp, bottomStart = 18.dp),
@@ -290,8 +290,8 @@ internal fun DatabaseScreen(
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("$pointCount точек", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
-                        Text("$observationCount наблюдений", style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.78f))
+                        Text(stringResource(R.string.ui_points_count, pointCount), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+                        Text(stringResource(R.string.ui_observations_count, observationCount), style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.78f))
                     }
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = colors.onPrimaryContainer)
                 }
@@ -2242,14 +2242,14 @@ internal fun CellSiteDetailsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Физическая сотовая площадка") },
+        title = { Text(stringResource(R.string.ui_cell_site_title)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("ID записи: ${site.id}", style = MaterialTheme.typography.labelSmall)
-                Text("Состав: ${site.members.size} сот", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_cell_site_id, site.id), style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.ui_cell_site_members, site.members.size), fontWeight = FontWeight.SemiBold)
                 site.members.take(12).forEach { member ->
                     Text(
                         "${member.technology.token.uppercase()} · MCC ${member.mcc} / MNC ${member.mnc} · area ${member.areaCode} · ID ${member.cellId}",
@@ -2259,7 +2259,7 @@ internal fun CellSiteDetailsDialog(
                 if (site.members.size > 12) Text("И ещё ${site.members.size - 12} сот.", style = MaterialTheme.typography.labelSmall)
                 Text(
                     if (site.lockedByUser) {
-                        "Ручная координата · заданная погрешность ±${site.uncertaintyMeters.toInt()} м"
+                        stringResource(R.string.ui_cell_site_manual_accuracy, site.uncertaintyMeters.toInt())
                     } else {
                         "Оценочный балл координаты: ${(site.confidenceScore * 100.0).toInt()}% · погрешность ±${site.uncertaintyMeters.toInt()} м"
                     },
@@ -2267,17 +2267,17 @@ internal fun CellSiteDetailsDialog(
                 )
                 Text(
                     if (site.lockedByUser) {
-                        "Координата закреплена вручную и защищена от автоматического перемещения."
+                        stringResource(R.string.ui_cell_site_locked_note)
                     } else {
-                        "Автоматическая оценка. Балл — внутренний показатель качества, не статистическая вероятность; реальная точность на размеченных сетях ещё не подтверждена."
+                        stringResource(R.string.ui_cell_site_estimated_note)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text("Оценка секторов", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_cell_site_sectors), fontWeight = FontWeight.SemiBold)
                 if (sectors.isEmpty()) {
                     Text(
-                        "Подходящего направления пока нет. Нужны минимум 18 пространственно разнесённых локальных измерений с известным каналом и профилем приёмника.",
+                        stringResource(R.string.ui_cell_site_sector_missing),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2305,13 +2305,13 @@ internal fun CellSiteDetailsDialog(
                 OutlinedButton(onClick = onPlaceTransmitter, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Outlined.LocationOn, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Указать эталонное физическое место")
+                    Text(stringResource(R.string.ui_set_transmitter_location))
                 }
-                OutlinedTextField(value = latitudeText, onValueChange = onLatitudeChange, label = { Text("Широта") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = longitudeText, onValueChange = onLongitudeChange, label = { Text("Долгота") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = uncertaintyText, onValueChange = onUncertaintyChange, label = { Text("Погрешность, м") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = latitudeText, onValueChange = onLatitudeChange, label = { Text(stringResource(R.string.ui_latitude)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = longitudeText, onValueChange = onLongitudeChange, label = { Text(stringResource(R.string.ui_longitude)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = uncertaintyText, onValueChange = onUncertaintyChange, label = { Text(stringResource(R.string.ui_accuracy_m)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Ручная фиксация не делает неточную координату точной. Укажи погрешность по реальному способу измерения.",
+                    stringResource(R.string.ui_manual_accuracy_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2319,12 +2319,12 @@ internal fun CellSiteDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onSave) {
-                Text(if (site.lockedByUser) "Сохранить правку" else "Закрепить координату")
+                Text(if (site.lockedByUser) stringResource(R.string.ui_save_edit) else stringResource(R.string.ui_lock_coordinate))
             }
         },
         dismissButton = {
             Row {
-                if (site.lockedByUser) TextButton(onClick = onUnlock) { Text("Снять фиксацию") }
+                if (site.lockedByUser) TextButton(onClick = onUnlock) { Text(stringResource(R.string.ui_unlock_coordinate)) }
                 TextButton(onClick = onDismiss) { Text("Закрыть") }
             }
         }
@@ -2354,7 +2354,7 @@ internal fun TransmitterGroundTruthDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("Эталонное место передатчика") },
+        title = { Text(stringResource(R.string.ui_ground_truth_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Тип: " + when (truth.radioType) {
@@ -2362,14 +2362,14 @@ internal fun TransmitterGroundTruthDialog(
                     "cell-site" -> "Сотовая площадка"
                     else -> "Сотовая вышка"
                 })
-                Text("Идентификатор: " + truth.identifier)
-                Text("Эталон: " + String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude))
+                Text(stringResource(R.string.ui_radio_identifier, truth.identifier))
+                Text(stringResource(R.string.ui_ground_truth_coordinate, String.format(Locale.US, "%.6f, %.6f", truth.latitude, truth.longitude)))
                 if (centerLatitude != null && centerLongitude != null) {
-                    Text("Расчётная координата: " + String.format(Locale.US, "%.6f, %.6f", centerLatitude, centerLongitude))
-                    Text("Расхождение: " + (distanceMeters?.let { value -> "${value.toInt()} м" } ?: "—"))
+                    Text(stringResource(R.string.ui_estimated_coordinate, String.format(Locale.US, "%.6f, %.6f", centerLatitude, centerLongitude)))
+                    Text(stringResource(R.string.ui_coordinate_difference, distanceMeters?.let { value -> "${value.toInt()} м" } ?: "—"))
                     Text("Оценочная погрешность: ±${centerAccuracy?.toInt() ?: 0} м" + (centerSamples?.let { " · $it наблюдений" } ?: ""))
                 } else {
-                    Text("Расчётный центр пока отсутствует — недостаточно наблюдений с координатами.")
+                    Text(stringResource(R.string.ui_ground_truth_no_center))
                 }
             }
         },

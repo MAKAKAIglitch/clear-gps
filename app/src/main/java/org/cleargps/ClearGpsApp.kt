@@ -650,8 +650,7 @@ fun ClearGpsApp(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Toast.makeText(context, "Не удалось загрузить точки карты: " +
-                    (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_map_points_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             } finally {
                 if (mapPointLimit == normalized) mapPointsLoading = false
             }
@@ -1175,7 +1174,7 @@ fun ClearGpsApp(
             serviceStatus = "Мониторинг запущен"
             if (enableMock) {
                 mockEnabled = true
-                Toast.makeText(context, "Выбери Clear GPS как приложение фиктивного местоположения в настройках разработчика.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_mock_location_setup), Toast.LENGTH_LONG).show()
             }
         } catch (error: Exception) {
             prefs.edit().putBoolean(LocationMonitorService.KEY_MONITORING, false)
@@ -1486,9 +1485,9 @@ fun ClearGpsApp(
                     context.contentResolver.openOutputStream(uri, "w")?.use { it.write(data) }
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                 }
-                Toast.makeText(context, "Replay сохранён в выбранный файл. Автоматической отправки нет.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_replay_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка экспорта replay: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_replay_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1563,9 +1562,9 @@ fun ClearGpsApp(
                     context.contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                 }
-                Toast.makeText(context, "Обезличенная разметка риска сохранена в выбранное место. Clear GPS не отправляет файл автоматически.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_risk_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка экспорта разметки: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_risk_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1577,9 +1576,9 @@ fun ClearGpsApp(
                     context.contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csv) }
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                 }
-                Toast.makeText(context, "WiGLE CSV сохранён в выбранное место. История наблюдений включена; Clear GPS не отправляет файл автоматически.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_wigle_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка экспорта: " + (error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_error, error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1598,9 +1597,9 @@ fun ClearGpsApp(
                     context.contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csv) }
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                 }
-                Toast.makeText(context, "CSV выбранного источника сохранён в выбранное место. Clear GPS не отправляет файл автоматически.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_source_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка экспорта источника: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_source_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1612,9 +1611,9 @@ fun ClearGpsApp(
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                     output.use { database.exportSqliteBackup(it) }
                 }
-                Toast.makeText(context, "SQLite-резервная копия Clear GPS сохранена в выбранное место. Clear GPS не отправляет файл автоматически.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_sqlite_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка SQLite-экспорта: " + (error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_sqlite_error, error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1666,7 +1665,7 @@ fun ClearGpsApp(
                     Toast.LENGTH_LONG
                 ).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка импорта: " + (error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_import_error, error.message ?: "неизвестная ошибка"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1684,9 +1683,9 @@ fun ClearGpsApp(
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                     output.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
                 }
-                Toast.makeText(context, "Зоны экспортированы в JSON. Сетевой запрос не выполнялся.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_zones_json_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка JSON-экспорта зон: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_zones_json_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1703,9 +1702,9 @@ fun ClearGpsApp(
                         ?: throw IllegalStateException("Не удалось открыть файл для записи.")
                     output.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
                 }
-                Toast.makeText(context, "Зоны экспортированы в GeoJSON. Сетевой запрос не выполнялся.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_zones_geojson_ok), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка GeoJSON-экспорта зон: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_export_zones_geojson_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1751,7 +1750,7 @@ fun ClearGpsApp(
                     Toast.LENGTH_LONG
                 ).show()
             } catch (error: Exception) {
-                Toast.makeText(context, "Ошибка импорта зон: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ui_import_zones_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -2744,7 +2743,7 @@ fun ClearGpsApp(
         monitorEnabled = false
         mockEnabled = false
         serviceStatus = "Фикс отключён"
-        Toast.makeText(context, "Фикс и mock location отключены.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.ui_fix_disabled), Toast.LENGTH_SHORT).show()
     }
     val enableMock: () -> Unit = {
         pendingMockEnable = true
@@ -2781,7 +2780,7 @@ fun ClearGpsApp(
             selectedTab != AppTab.HOME -> { navigateToTab(AppTab.HOME); backExitArmed = false }
             !backExitArmed -> {
                 backExitArmed = true
-                Toast.makeText(context, "Нажми «Назад» ещё раз в течение 2 секунд, чтобы выйти.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.ui_back_exit), Toast.LENGTH_SHORT).show()
                 scope.launch { delay(2_000L); backExitArmed = false }
             }
             else -> (context as? android.app.Activity)?.finish()
@@ -2930,7 +2929,7 @@ fun ClearGpsApp(
                                 IconButton(onClick = { showMapStyle = true }) {
                                     Icon(
                                         Icons.Outlined.Map,
-                                        contentDescription = "Выбрать подложку карты",
+                                        contentDescription = context.getString(R.string.a11y_map_basemap),
                                         tint = colors.onPrimary
                                     )
                                 }
@@ -2945,7 +2944,7 @@ fun ClearGpsApp(
                                 IconButton(onClick = { showMapLayers = true }) {
                                     Icon(
                                         Icons.Outlined.Layers,
-                                        contentDescription = "Слои карты",
+                                        contentDescription = context.getString(R.string.a11y_map_layers),
                                         tint = colors.onPrimary
                                     )
                                 }
@@ -3070,7 +3069,7 @@ fun ClearGpsApp(
                                         )
                                         RiskFeedbackStore.append(prefs, record)
                                         riskFeedbackCount = RiskFeedbackStore.count(prefs)
-                                        Toast.makeText(context, "Метка сохранена локально. Она не меняет детектор.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ui_label_saved), Toast.LENGTH_SHORT).show()
                                     },
                                     onExportRiskFeedback = {
                                         exportRiskFeedbackLauncher.launch("clear-gps-risk-feedback.json")
@@ -3078,7 +3077,7 @@ fun ClearGpsApp(
                                     onClearRiskFeedback = {
                                         RiskFeedbackStore.clear(prefs)
                                         riskFeedbackCount = 0
-                                        Toast.makeText(context, "Локальная разметка очищена.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ui_labels_cleared), Toast.LENGTH_SHORT).show()
                                     },
                                     replayRecording = gnssReplayRecording,
                                     replayBytes = gnssReplayBytes,
@@ -3167,9 +3166,9 @@ fun ClearGpsApp(
                                             try {
                                                 val changed = withContext(Dispatchers.IO) { database.setRadioSourceEnabled(source.id, enabled) }
                                                 refreshLocalUiInCurrentCoroutine()
-                                                if (!changed) Toast.makeText(context, "Этот источник нельзя выключить.", Toast.LENGTH_SHORT).show()
+                                                if (!changed) Toast.makeText(context, context.getString(R.string.ui_source_cannot_disable), Toast.LENGTH_SHORT).show()
                                             } catch (error: Exception) {
-                                                Toast.makeText(context, "Не удалось изменить источник: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, context.getString(R.string.ui_source_change_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     },
@@ -3179,7 +3178,7 @@ fun ClearGpsApp(
                                                 withContext(Dispatchers.IO) { database.setRadioSourceTrustWeight(source.id, weight) }
                                                 refreshLocalUiInCurrentCoroutine()
                                             } catch (error: Exception) {
-                                                Toast.makeText(context, "Не удалось изменить доверие: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, context.getString(R.string.ui_source_trust_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     },
@@ -3194,7 +3193,7 @@ fun ClearGpsApp(
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                             } catch (error: Exception) {
-                                                Toast.makeText(context, "Не удалось удалить источник: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, context.getString(R.string.ui_source_delete_error, error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     },
@@ -3262,7 +3261,7 @@ fun ClearGpsApp(
                                                     database.setRadioSourceSegmentEnabled(segment.sourceId, segment.dayKey, segment.radioType, enabled)
                                                 }
                                                 refreshLocalUiInCurrentCoroutine()
-                                                if (!changed) Toast.makeText(context, "Запись источника не найдена.", Toast.LENGTH_SHORT).show()
+                                                if (!changed) Toast.makeText(context, context.getString(R.string.ui_source_record_missing), Toast.LENGTH_SHORT).show()
                                             } catch (error: Exception) {
                                                 Toast.makeText(context, "Не удалось изменить запись: " + (error.message ?: error.javaClass.simpleName), Toast.LENGTH_LONG).show()
                                             }
@@ -3275,7 +3274,7 @@ fun ClearGpsApp(
                                                     database.setRadioSourceSegmentTrustWeight(segment.sourceId, segment.dayKey, segment.radioType, weight)
                                                 }
                                                 refreshLocalUiInCurrentCoroutine()
-                                                if (!changed) Toast.makeText(context, "Запись источника не найдена.", Toast.LENGTH_SHORT).show()
+                                                if (!changed) Toast.makeText(context, context.getString(R.string.ui_source_record_missing), Toast.LENGTH_SHORT).show()
                                             } catch (error: Exception) {
                                                 Toast.makeText(context, "Не удалось изменить доверие записи.", Toast.LENGTH_SHORT).show()
                                             }
@@ -3389,7 +3388,7 @@ fun ClearGpsApp(
                                         points = points.filterNot { it.id == point.id }
                                         mapPoints = mapPoints.filterNot { it.id == point.id }
                                         pointDeletionBatcher.enqueue(point.id)
-                                        Toast.makeText(context, "Точка удалена локально", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ui_point_deleted), Toast.LENGTH_SHORT).show()
                                     },
                                     onImport = { importLauncher.launch(arrayOf("*/*")) },
                                     onExport = { showExportOptions = true },
@@ -3647,7 +3646,7 @@ fun ClearGpsApp(
                                     onSaveDraft = {
                                         if (draftZone.size >= 3) {
                                             zoneName = (if (draftZonePurpose == ZonePurpose.PRIVACY) privacyZoneDefaultName else spoofZoneDefaultName) + " " + (zones.size + 1); showZoneNameDialog = true
-                                        } else Toast.makeText(context, "Нужно минимум 3 точки на карте.", Toast.LENGTH_SHORT).show()
+                                        } else Toast.makeText(context, context.getString(R.string.ui_need_three_points), Toast.LENGTH_SHORT).show()
                                     },
                                     onToggle = { zone, enabled ->
                                         zones = zones.map { if (it.id == zone.id) it.copy(enabled = enabled) else it }
@@ -3741,7 +3740,7 @@ fun ClearGpsApp(
                                     hapticsIntensity = hapticsIntensity,
                                     onTestHaptics = {
                                         if (!premiumHaptics.play(PremiumHapticEvent.SUCCESS)) {
-                                            Toast.makeText(context, "Вибромотор недоступен или Android отклонил запрос.", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ui_vibrator_unavailable), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     onHapticsEnabled = { enabled ->
@@ -3823,7 +3822,7 @@ fun ClearGpsApp(
                                         gnssReplayRecording = GnssReplayRecorder.isRecording(context)
                                         gnssReplayBytes = GnssReplayRecorder.fileSize(context)
                                         gnssReplayStopReason = GnssReplayRecorder.lastStopReason(context)
-                                        if (!ok) Toast.makeText(context, "Не удалось начать запись: проверь мониторинг, режим и предыдущий файл.", Toast.LENGTH_LONG).show()
+                                        if (!ok) Toast.makeText(context, context.getString(R.string.ui_recording_start_error), Toast.LENGTH_LONG).show()
                                     },
                                     onStopAlgorithmRecording = {
                                         GnssReplayRecorder.stop(context, "USER_STOP")
@@ -3866,7 +3865,7 @@ fun ClearGpsApp(
                                         val permitted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
                                             PackageManager.PERMISSION_GRANTED
                                         if (enabled && !permitted) {
-                                            Toast.makeText(context, "Для пассивной записи необходимо разрешение точной геолокации.", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, context.getString(R.string.ui_passive_permission), Toast.LENGTH_LONG).show()
                                             passiveRadioCaptureEnabled = false
                                             prefs.edit().putBoolean(ClearGpsPreferences.KEY_PASSIVE_RADIO_CAPTURE_ENABLED, false).apply()
                                         } else {
@@ -4050,9 +4049,9 @@ fun ClearGpsApp(
                         val accuracy = manualRadioAccuracyText.replace(',', '.').toDoubleOrNull()
                         val coordinate = mapController.cameraTargetCoordinate()
                         if (accuracy == null || !accuracy.isFinite() || accuracy !in 1.0..100_000.0) {
-                            Toast.makeText(context, "Укажи погрешность от 1 до 100000 метров.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.ui_invalid_accuracy), Toast.LENGTH_LONG).show()
                         } else if (coordinate == null) {
-                            Toast.makeText(context, "Карта ещё не готова. Подожди загрузки и попробуй снова.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.ui_map_not_ready), Toast.LENGTH_LONG).show()
                         } else {
                             val signal = pendingManualRadioSignal!!
                             val isGroundTruth = manualRadioPlacementIsGroundTruth
@@ -4126,10 +4125,10 @@ fun ClearGpsApp(
                                 database.groupWifiPoints(listOf(current.id, candidateId))
                             }
                             if (grouped != null) {
-                                Toast.makeText(context, "Точки объединены в одну Wi-Fi сеть вручную", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ui_wifi_grouped), Toast.LENGTH_SHORT).show()
                                 openRadioPointDetails(current.id)
                             } else {
-                                Toast.makeText(context, "Не удалось объединить выбранные Wi-Fi точки", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ui_wifi_group_error), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -4140,7 +4139,7 @@ fun ClearGpsApp(
                                 database.removeWifiPointFromNetworkGroup(current.id)
                             }
                             if (removed) {
-                                Toast.makeText(context, "Точка отделена от Wi-Fi сети", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ui_wifi_ungrouped), Toast.LENGTH_SHORT).show()
                                 openRadioPointDetails(current.id)
                             }
                         }
@@ -4193,13 +4192,13 @@ fun ClearGpsApp(
         AppContentSlot { AlertDialog(
             onDismissRequest = { selectedMapLocation = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Сведения о местоположении") },
+            title = { Text(context.getString(R.string.ui_location_details)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Координаты: " + String.format(Locale.US, "%.6f, %.6f", selected.first.latitude, selected.first.longitude))
-                    Text("Точность: " + (selected.second?.let { "±" + it.toInt() + " м" } ?: "неизвестна"))
-                    Text("Источник: " + primarySource)
-                    Text("Режим: " + positionMode.key)
+                    Text(context.getString(R.string.ui_location_coordinates, String.format(Locale.US, "%.6f, %.6f", selected.first.latitude, selected.first.longitude)))
+                    Text(context.getString(R.string.ui_location_accuracy, selected.second?.let { "±${it.toInt()} м" } ?: context.getString(R.string.ui_location_accuracy_unknown)))
+                    Text(context.getString(R.string.ui_location_source, primarySource))
+                    Text(context.getString(R.string.ui_location_mode, positionMode.key))
                     Text(
                         "Это сведения о текущем маркере положения. Для эталонной координаты передатчика открой карточку самой Wi‑Fi точки или вышки и выбери «Указать физическое место».",
                         style = MaterialTheme.typography.bodySmall,
@@ -4218,8 +4217,8 @@ fun ClearGpsApp(
         AppContentSlot { AlertDialog(
             onDismissRequest = { pendingObservationDeletion = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Удалить наблюдение?") },
-            text = { Text("Вы уверены, что хотите удалить это наблюдение?") },
+            title = { Text(context.getString(R.string.ui_delete_observation_title)) },
+            text = { Text(context.getString(R.string.ui_delete_observation_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingObservationDeletion = null
@@ -4230,9 +4229,9 @@ fun ClearGpsApp(
                         if (deleted) {
                             refreshLocalUi()
                             openRadioPointDetails(pointIdToDelete)
-                            Toast.makeText(context, "Наблюдение удалено.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.ui_observation_deleted), Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Наблюдение уже отсутствует или не принадлежит этой точке.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.ui_observation_missing), Toast.LENGTH_LONG).show()
                         }
                     }
                 }) { Text("Да") }
@@ -4256,7 +4255,7 @@ fun ClearGpsApp(
                     clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS transmitter ground truth", payload))
                     Toast.makeText(context, "Диагностика эталонной точки скопирована.", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_clipboard_unavailable), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -4293,7 +4292,7 @@ fun ClearGpsApp(
                         }
                         draftZone = emptyList(); mapTapMode = MapTapMode.NONE
                         mapController.updateZones(zones, draftZone); showZoneNameDialog = false
-                        Toast.makeText(context, "Зона сохранена на устройстве", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_zone_saved), Toast.LENGTH_SHORT).show()
                     }
                 }) { Text("Сохранить") }
             },
@@ -4311,7 +4310,7 @@ fun ClearGpsApp(
                 zones = ZoneStore.loadAll(context)
                 mapController.updateZones(zones, draftZone)
                 zoneToEdit = null
-                Toast.makeText(context, "Зона обновлена локально", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.ui_zone_updated), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -4326,7 +4325,7 @@ fun ClearGpsApp(
                 pendingSourceExportFileName = null
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Экспорт содержит личные радиоданные") },
+            title = { Text(context.getString(R.string.ui_export_warning_title)) },
             text = {
                 Text(
                     "WiGLE CSV включает реальные идентификаторы радиосетей (в том числе BSSID/MAC), " +
@@ -4386,7 +4385,7 @@ fun ClearGpsApp(
             onCopy = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 if (clipboard == null) {
-                    Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_clipboard_unavailable), Toast.LENGTH_SHORT).show()
                 } else {
                     clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS crash report", report))
                     DiagnosticLogStore.clearPendingCrashReport(context)
@@ -4413,7 +4412,7 @@ fun ClearGpsApp(
                 diagnosticLogText = latestLog
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 if (clipboard == null) {
-                    Toast.makeText(context, "Буфер обмена недоступен.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_clipboard_unavailable), Toast.LENGTH_SHORT).show()
                 } else {
                     clipboard.setPrimaryClip(ClipData.newPlainText("Clear GPS diagnostic log", latestLog))
                     Toast.makeText(context, "Весь актуальный журнал скопирован.", Toast.LENGTH_SHORT).show()
@@ -4427,8 +4426,8 @@ fun ClearGpsApp(
             onDismissRequest = { showDeleteAllDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("Удалить локальную базу?") },
-            text = { Text("Будут удалены все сохранённые радио-точки и история сканирований. Зоны риска и ручной ориентир останутся.") },
+            title = { Text(context.getString(R.string.ui_delete_database_title)) },
+            text = { Text(context.getString(R.string.ui_delete_database_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     database.clearAll(); currentRadioEstimate = null
@@ -4454,9 +4453,9 @@ fun ClearGpsApp(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             icon = { Icon(Icons.Outlined.Info, null) },
-            title = { Text("Режим «Только радио»") },
+            title = { Text(context.getString(R.string.ui_radio_only_title)) },
             text = {
-                Text("Clear GPS не будет запрашивать GPS-провайдер и будет определять положение только по совпадениям с точками из локальной базы. Сначала собери базу в местах с известными координатами или импортируй WiGLE CSV. Без совпадений координат не будет. Обычное приложение Android не может физически выключить GPS-модуль для всей системы; для этого используй системные настройки. Android также может ограничивать Wi‑Fi/Bluetooth-сканирование, когда глобальная геолокация выключена.")
+                Text(context.getString(R.string.ui_radio_only_body))
             },
             confirmButton = { TextButton(onClick = { showRadioOnlyInfo = false }) { Text("Понятно") } }
         ) }

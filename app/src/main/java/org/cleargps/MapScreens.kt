@@ -1399,7 +1399,7 @@ internal fun ManualRadioPlacementOverlay(
         Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
             Icon(
             Icons.Outlined.GpsFixed,
-            contentDescription = if (isGroundTruth) "Прицел места передатчика" else "Прицел места наблюдения",
+            contentDescription = stringResource(if (isGroundTruth) R.string.a11y_transmitter_sight else R.string.a11y_observation_sight),
             tint = colors.primary,
                 modifier = Modifier.size(42.dp).zIndex(10f)
             )
@@ -1414,7 +1414,7 @@ internal fun ManualRadioPlacementOverlay(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (isGroundTruth) "Физическое место передатчика" else "Место наблюдения сигнала",
+                if (isGroundTruth) stringResource(R.string.ui_transmitter_location) else stringResource(R.string.ui_observation_location),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -1427,9 +1427,9 @@ internal fun ManualRadioPlacementOverlay(
             )
             Text(
                 if (isGroundTruth) {
-                    "Перемести карту так, чтобы прицел указывал на физическое место передатчика."
+                    stringResource(R.string.ui_move_map_transmitter)
                 } else {
-                    "Перемести карту так, чтобы прицел указал место, где телефон принял сигнал этой сети."
+                    stringResource(R.string.ui_move_map_observation)
                 },
                 style = MaterialTheme.typography.bodySmall
             )
@@ -1438,14 +1438,14 @@ internal fun ManualRadioPlacementOverlay(
                 onValueChange = { onAccuracyChange(it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Погрешность, метры") }
+                label = { Text(stringResource(R.string.ui_accuracy_m)) }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                    Text("Отмена")
+                    Text(stringResource(R.string.ui_cancel))
                 }
                 FilledTonalButton(onClick = onSave, modifier = Modifier.weight(1f)) {
-                    Text("Сохранить")
+                    Text(stringResource(R.string.ui_save))
                 }
             }
         }
@@ -1473,7 +1473,7 @@ internal fun MapFloatingControls(
             shadowElevation = 6.dp
         ) {
             IconButton(onClick = onCenter, modifier = Modifier.size(50.dp)) {
-                Icon(Icons.Outlined.MyLocation, "Центрировать карту", tint = colors.onPrimaryContainer)
+                Icon(Icons.Outlined.MyLocation, stringResource(R.string.a11y_center_map), tint = colors.onPrimaryContainer)
             }
         }
         if (sourceMode == MapSourceMode.OFFLINE) {
@@ -1487,7 +1487,7 @@ internal fun MapFloatingControls(
                 color = colors.surfaceContainerHigh.copy(alpha = 0.94f)
             ) {
                 Text(
-                    "Офлайн-холст · тайлы не запрашиваются",
+                    stringResource(R.string.ui_offline_canvas),
                     Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurface

@@ -1635,8 +1635,8 @@ internal fun SettingsScreen(
                                 Icon(Icons.Outlined.History, null, tint = colors.primary)
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("Старые добрые логи", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("События приложения, службы и ошибок", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    Text(stringResource(R.string.ui_old_logs_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.ui_old_logs_summary), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                             }
                             SettingSwitch(stringResource(R.string.settings_search_logging), stringResource(R.string.settings_logging_detail), detailedLogging, onDetailedLogging)
@@ -1670,20 +1670,20 @@ internal fun SettingsScreen(
                                 Icon(Icons.Outlined.GpsFixed, null, tint = colors.primary)
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("Данные для улучшения алгоритма", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("GNSS, Wi-Fi, сотовые сети, BLE и датчики", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    Text(stringResource(R.string.ui_algorithm_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.ui_algorithm_data_summary), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                             }
-                            Text("Отдельная запись синхронизирует GNSS, радионаблюдения и IMU. Она запускается только при активном мониторинге и поддерживаемом режиме; экспорт выполняется вручную.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            Text("Файл: ${algorithmRecordingBytes / 1024} КБ", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.ui_algorithm_recording_detail), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.ui_recording_file_size, algorithmRecordingBytes / 1024), style = MaterialTheme.typography.labelLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 if (algorithmRecording) {
                                     OutlinedButton(onClick = onStopAlgorithmRecording, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                                        Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(5.dp)); Text("Остановить")
+                                        Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.ui_stop))
                                     }
                                 } else {
                                     FilledTonalButton(onClick = onStartAlgorithmRecording, enabled = algorithmRecordingCanStart, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                                        Icon(Icons.Outlined.RadioButtonChecked, null); Spacer(Modifier.width(5.dp)); Text("Начать запись")
+                                        Icon(Icons.Outlined.RadioButtonChecked, null); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.ui_start_recording))
                                     }
                                 }
                                 OutlinedButton(onClick = onExportAlgorithmData, enabled = algorithmRecordingBytes > 0L && !algorithmRecording, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
@@ -1707,11 +1707,11 @@ internal fun SettingsScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (findings.isEmpty()) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null)
-                                Spacer(Modifier.width(8.dp)); Text("Самодиагностика", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.ui_self_diagnostics), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             }
-                            if (findings.isEmpty()) Text("По доступным показателям явных проблем не обнаружено.", style = MaterialTheme.typography.bodySmall)
+                            if (findings.isEmpty()) Text(stringResource(R.string.ui_no_issues_found), style = MaterialTheme.typography.bodySmall)
                             else findings.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                            Text("Это эвристическая проверка состояния службы и последнего сканирования, а не гарантия точности GPS.", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.ui_self_diagnostics_disclaimer), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -1727,10 +1727,10 @@ internal fun SettingsScreen(
     if (showAlgorithmReports) AlertDialog(
         onDismissRequest = { showAlgorithmReports = false },
         containerColor = colors.surfaceContainerHigh,
-        title = { Text("Отчёты запусков") },
+        title = { Text(stringResource(R.string.ui_run_reports_title)) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                Text(algorithmReportsText.ifBlank { "Отчётов пока нет." }, style = MaterialTheme.typography.bodySmall)
+                Text(algorithmReportsText.ifBlank { stringResource(R.string.ui_no_reports_yet) }, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
